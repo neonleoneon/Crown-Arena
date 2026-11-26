@@ -1,0 +1,3785 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Crown Arena Royale</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #111827;
+            font-family: 'Nunito', sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+        }
+        .font-clash {
+            font-family: 'Lilita One', cursive;
+            letter-spacing: 0.5px;
+            text-shadow: 0 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+        }
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 460px;
+            height: 100vh;
+            max-height: 900px;
+            background: #1f2937;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 40px rgba(0,0,0,0.8);
+            overflow: hidden;
+        }
+        #arena-wrapper {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            overflow: hidden;
+            background: #4a8c3c;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Card Styling */
+        .card-slot {
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s;
+            cursor: pointer;
+        }
+        .card-slot.selected {
+            transform: translateY(-14px) scale(1.06);
+            box-shadow: 0 0 18px #fbbf24, 0 8px 15px rgba(0,0,0,0.6);
+            border-color: #fbbf24 !important;
+            z-index: 10;
+        }
+        .card-slot.disabled {
+            filter: grayscale(85%) brightness(0.65);
+            cursor: not-allowed;
+        }
+        /* Elixir Bar Animation */
+        .elixir-glow {
+            box-shadow: 0 0 12px #e879f9, inset 0 2px 4px rgba(255,255,255,0.6);
+        }
+        @keyframes pulse-fast {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.12); }
+        }
+        .animate-double-elixir {
+            animation: pulse-fast 0.8s infinite;
+        }
+        /* Custom Scrollbar for Deck/Shop */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .nav-tab {
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .nav-tab.active {
+            flex: 1.45;
+            background: linear-gradient(180deg, #475569 0%, #334155 100%);
+            border-top: 3px solid #38bdf8;
+        }
+        .rarity-common { border-color: #94a3b8; background: linear-gradient(180deg, #475569 0%, #1e293b 100%); }
+        .rarity-rare { border-color: #fb923c; background: linear-gradient(180deg, #9a3412 0%, #431407 100%); }
+        .rarity-epic { border-color: #c084fc; background: linear-gradient(180deg, #6b21a8 0%, #2e1065 100%); }
+        .rarity-legendary { border-color: #2dd4bf; background: linear-gradient(180deg, #0f766e 0%, #134e4a 100%); }
+        @keyframes chest-shake {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(-8deg) scale(1.08); }
+            50% { transform: rotate(8deg) scale(1.12); }
+            75% { transform: rotate(-5deg) scale(1.06); }
+        }
+        .animate-chest-shake {
+            animation: chest-shake 0.45s ease-in-out;
+        }
+        /* Vibrant Animated Clash Royale Lobby Background (Blue / Pink / Magenta Arena Lights) */
+        .clash-lobby-bg {
+            background: radial-gradient(circle at 20% 25%, #38bdf8 0%, transparent 48%),
+                        radial-gradient(circle at 80% 45%, #ec4899 0%, transparent 52%),
+                        radial-gradient(circle at 50% 85%, #a855f7 0%, transparent 55%),
+                        linear-gradient(180deg, #1d4ed8 0%, #3b82f6 38%, #db2777 72%, #7e22ce 100%);
+            background-size: 140% 140%;
+            animation: lobby-bg-shift 10s ease-in-out infinite alternate;
+        }
+        @keyframes lobby-bg-shift {
+            0% { background-position: 0% 0%; }
+            50% { background-position: 100% 40%; }
+            100% { background-position: 20% 100%; }
+        }
+        @keyframes spotlight-sway {
+            0%, 100% { transform: rotate(-14deg) scaleY(1.05); opacity: 0.25; }
+            50% { transform: rotate(14deg) scaleY(1.15); opacity: 0.42; }
+        }
+        .arena-spotlight {
+            transform-origin: top center;
+            animation: spotlight-sway 6s ease-in-out infinite;
+        }
+        @keyframes float-particle {
+            0% { transform: translateY(0px) scale(0.8); opacity: 0; }
+            30% { opacity: 0.85; }
+            100% { transform: translateY(-160px) scale(1.2); opacity: 0; }
+        }
+        .lobby-sparkle {
+            position: absolute;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.75);
+            box-shadow: 0 0 8px #fff, 0 0 14px #f472b6;
+            pointer-events: none;
+            animation: float-particle linear infinite;
+        }
+        /* Authentic 3D Clash Royale Lucky Drop Cube Graphic */
+        .lucky-cube-3d {
+            background: linear-gradient(135deg, #f472b6 0%, #a855f7 45%, #4f46e5 100%);
+            border: 3px solid #fde047;
+            box-shadow: 0 8px 0 #581c87, 0 14px 25px rgba(168, 85, 247, 0.65), inset 0 3px 8px rgba(255,255,255,0.6);
+            border-radius: 22px;
+            position: relative;
+        }
+        .lucky-cube-3d::after {
+            content: '';
+            position: absolute;
+            inset: 5px;
+            border: 2px dashed rgba(253, 224, 71, 0.55);
+            border-radius: 15px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- ==================== IN-GAME BATTLE HUD ==================== -->
+    <div id="battle-hud-top" class="hidden absolute top-0 left-0 right-0 z-20 flex justify-between items-start p-2 pointer-events-none">
+        <!-- Enemy Info -->
+        <div class="bg-black/60 backdrop-blur-sm rounded-xl px-3 py-1.5 border border-white/15 flex items-center gap-2">
+            <div class="w-7 h-7 rounded-full bg-red-600 border-2 border-red-300 flex items-center justify-center font-clash text-white text-xs">KI</div>
+            <div>
+                <div class="text-white font-bold text-xs leading-none">Trainer Max</div>
+                <div id="hud-enemy-arena" class="text-red-400 text-[10px] font-bold">Arena 1</div>
+            </div>
+        </div>
+
+        <!-- Crown Score & Timer -->
+        <div class="flex flex-col items-center gap-1">
+            <div class="bg-black/75 backdrop-blur-md rounded-xl px-3 py-1 border border-white/20 flex items-center gap-3 shadow-lg">
+                <div class="flex items-center gap-1">
+                    <span class="text-blue-400 font-clash text-lg" id="player-crowns">0</span>
+                    <span class="text-sm">👑</span>
+                </div>
+                <div class="h-4 w-[1px] bg-white/20"></div>
+                <div id="timer-box" class="text-center">
+                    <div id="timer-text" class="font-clash text-white text-base leading-none">03:00</div>
+                    <div id="overtime-badge" class="hidden text-[9px] font-black text-red-400 uppercase tracking-wider">Sudden Death</div>
+                </div>
+                <div class="h-4 w-[1px] bg-white/20"></div>
+                <div class="flex items-center gap-1">
+                    <span class="text-sm">👑</span>
+                    <span class="text-red-400 font-clash text-lg" id="enemy-crowns">0</span>
+                </div>
+            </div>
+            <div id="double-elixir-banner" class="hidden bg-fuchsia-600/90 border border-fuchsia-300 text-white font-clash text-xs px-2.5 py-0.5 rounded-full shadow-md animate-double-elixir">
+                ⚡ 2x ELIXIER ⚡
+            </div>
+        </div>
+
+        <!-- Audio Toggle -->
+        <button id="sound-btn" class="pointer-events-auto bg-black/60 hover:bg-black/80 text-white rounded-xl p-2 border border-white/15 text-sm shadow">
+            🔊
+        </button>
+    </div>
+
+    <!-- Main Arena Canvas -->
+    <div id="arena-wrapper">
+        <canvas id="arena-canvas"></canvas>
+    </div>
+
+    <!-- Bottom Deck & Elixir HUD (In-Battle) -->
+    <div id="battle-hud-bottom" class="hidden bg-gradient-to-b from-slate-800 to-slate-950 border-t-2 border-slate-600 p-2 pb-3 z-20 flex flex-col gap-2 shadow-[0_-10px_25px_rgba(0,0,0,0.6)]">
+        <!-- Hand + Next Card -->
+        <div class="flex items-center justify-between gap-2 px-1">
+            <!-- Next Card -->
+            <div class="flex flex-col items-center">
+                <span class="text-[9px] uppercase font-black text-slate-400 tracking-wider mb-0.5">Nächste</span>
+                <div id="next-card-preview" class="w-12 h-14 rounded-lg bg-slate-700 border-2 border-slate-500 flex flex-col items-center justify-center relative shadow-inner opacity-85">
+                    <span id="next-card-icon" class="text-xl">⚔️</span>
+                    <span id="next-card-cost" class="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-fuchsia-600 border border-white text-[10px] font-clash text-white flex items-center justify-center">3</span>
+                </div>
+            </div>
+
+            <!-- 4 Playable Cards -->
+            <div id="hand-container" class="flex-1 grid grid-cols-4 gap-2">
+                <!-- Cards injected via JS -->
+            </div>
+        </div>
+
+        <!-- Elixir Bar -->
+        <div class="flex items-center gap-2 px-1">
+            <div class="relative w-8 h-8 rounded-full bg-gradient-to-br from-fuchsia-400 to-purple-700 border-2 border-white flex items-center justify-center shadow-md shrink-0">
+                <span id="elixir-count" class="font-clash text-white text-base">5</span>
+            </div>
+            <div class="flex-1 h-5 bg-slate-900 rounded-full border-2 border-slate-600 p-0.5 relative overflow-hidden shadow-inner">
+                <div id="elixir-fill" class="h-full bg-gradient-to-r from-purple-600 via-fuchsia-500 to-pink-400 rounded-full elixir-glow transition-all duration-75" style="width: 50%;"></div>
+                <div class="absolute inset-0 grid grid-cols-10 pointer-events-none">
+                    <div class="border-r border-black/40"></div>
+                    <div class="border-r border-black/40"></div>
+                    <div class="border-r border-black/40"></div>
+                    <div class="border-r border-black/40"></div>
+                    <div class="border-r border-black/40"></div>
+                    <div class="border-r border-black/40"></div>
+                    <div class="border-r border-black/40"></div>
+                    <div class="border-r border-black/40"></div>
+                    <div class="border-r border-black/40"></div>
+                    <div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== AUTHENTIC CLASH ROYALE LOBBY / MAIN MENU ==================== -->
+    <div id="main-lobby" class="absolute inset-0 z-30 flex flex-col clash-lobby-bg text-white overflow-hidden">
+        <!-- Animated Stadium Spotlights & Floating Particles -->
+        <div class="absolute inset-0 pointer-events-none overflow-hidden z-0">
+            <div class="arena-spotlight absolute -top-10 left-[15%] w-28 h-[85%] bg-gradient-to-b from-sky-200/40 via-sky-300/10 to-transparent blur-md"></div>
+            <div class="arena-spotlight absolute -top-10 right-[15%] w-28 h-[85%] bg-gradient-to-b from-pink-200/40 via-fuchsia-300/10 to-transparent blur-md" style="animation-delay: -3s;"></div>
+            <div class="lobby-sparkle w-1.5 h-1.5 left-[18%] bottom-[22%]" style="animation-duration: 4.5s;"></div>
+            <div class="lobby-sparkle w-2 h-2 left-[42%] bottom-[18%]" style="animation-duration: 6s; animation-delay: 1.2s;"></div>
+            <div class="lobby-sparkle w-1.5 h-1.5 left-[74%] bottom-[26%]" style="animation-duration: 5s; animation-delay: 2.1s;"></div>
+            <div class="lobby-sparkle w-2.5 h-2.5 left-[85%] bottom-[35%]" style="animation-duration: 7s; animation-delay: 0.7s;"></div>
+            <div class="lobby-sparkle w-1.5 h-1.5 left-[30%] bottom-[40%]" style="animation-duration: 5.5s; animation-delay: 3.0s;"></div>
+        </div>
+        
+        <!-- 1. TOP RESOURCE BAR (Level/Stars, Gold, Gems - Starts at 0) -->
+        <div class="flex items-center justify-between px-2.5 pt-2.5 pb-1.5 gap-2 z-10">
+            <!-- Star/Card Level Bar -->
+            <div class="flex-1 bg-black/50 border border-white/15 rounded-full h-6 flex items-center px-2 relative">
+                <div class="w-6 h-6 -ml-2.5 rounded-md bg-gradient-to-br from-purple-500 to-indigo-700 border border-amber-300 flex items-center justify-center text-xs shadow">👑</div>
+                <div class="flex-1 mx-1.5 h-3 bg-slate-900 rounded-full overflow-hidden">
+                    <div id="hud-xp-fill" class="h-full bg-gradient-to-r from-sky-400 to-blue-500 w-[10%] transition-all"></div>
+                </div>
+                <span id="hud-level" class="font-clash text-xs text-white">1</span>
+            </div>
+
+            <!-- Gold -->
+            <div class="bg-black/50 border border-white/15 rounded-full h-6 flex items-center pl-1.5 pr-2 gap-1.5">
+                <span class="text-sm">🪙</span>
+                <span id="hud-gold" class="font-clash text-xs text-amber-300">0</span>
+            </div>
+
+            <!-- Gems -->
+            <div class="bg-black/50 border border-white/15 rounded-full h-6 flex items-center pl-1.5 pr-2 gap-1.5">
+                <span class="text-sm">💎</span>
+                <span id="hud-gems" class="font-clash text-xs text-emerald-300">0</span>
+            </div>
+        </div>
+
+        <!-- 2. PROFILE BANNER & PASS ROYALE ROW -->
+        <div class="px-2.5 pb-2 flex items-stretch justify-between gap-2 z-10">
+            <!-- Left: Player Banner & Trophies -->
+            <div class="flex-1 rounded-xl bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-700 border-2 border-sky-300/60 p-2 relative overflow-hidden shadow-lg flex flex-col justify-between">
+                <div class="absolute right-1 -bottom-2 text-5xl opacity-30 pointer-events-none">⚔️</div>
+                <div class="relative z-10">
+                    <div class="font-clash text-base leading-tight tracking-wide text-white drop-shadow">• NEON •</div>
+                    <div id="hud-clan-subtitle" class="text-[10px] font-bold text-sky-100/80 leading-tight">Kein Clan</div>
+                </div>
+                <div class="relative z-10 flex items-center gap-1 mt-1.5 bg-black/40 self-start px-2 py-0.5 rounded-full border border-white/15">
+                    <span class="text-xs">🏆</span>
+                    <span id="hud-trophies" class="font-clash text-xs text-amber-300">0</span>
+                </div>
+            </div>
+
+            <!-- Right: Social / News / Menu + Pass Royale -->
+            <div class="flex flex-col justify-between gap-1.5 w-[44%]">
+                <!-- Top Mini Buttons -->
+                <div class="flex justify-end gap-1.5">
+                    <button id="lobby-music-btn" onclick="game.toggleLobbyMusic()" title="Hauptmenü-Musik" class="w-8 h-8 rounded-lg bg-slate-700/90 hover:bg-slate-600 border border-slate-400/50 flex items-center justify-center text-sm shadow relative cursor-pointer">
+                        🎵
+                    </button>
+                    <button onclick="game.switchTab('clan')" class="w-8 h-8 rounded-lg bg-slate-700/90 hover:bg-slate-600 border border-slate-400/50 flex items-center justify-center text-sm shadow relative cursor-pointer">
+                        👥
+                    </button>
+                    <button onclick="game.showToast('Royale News: Gewinne Kämpfe für Truhen!')" class="w-8 h-8 rounded-lg bg-slate-700/90 hover:bg-slate-600 border border-slate-400/50 flex items-center justify-center text-sm shadow cursor-pointer">
+                        📰
+                    </button>
+                    <button onclick="game.showToast('Einstellungen & Kampfhilfe')" class="w-8 h-8 rounded-lg bg-slate-700/90 hover:bg-slate-600 border border-slate-400/50 flex items-center justify-center text-sm shadow relative cursor-pointer">
+                        ☰
+                    </button>
+                </div>
+
+                <!-- Pass Royale Banner -->
+                <div onclick="game.openPassModal()" class="cursor-pointer rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 border-2 border-yellow-200 p-1.5 shadow-lg flex items-center justify-between active:scale-95 transition">
+                    <div>
+                        <div class="text-[10px] font-clash text-amber-950 leading-none mb-0.5" style="text-shadow:none;">Pass Royale</div>
+                        <div class="flex items-center gap-1">
+                            <span id="hud-pass-tier" class="bg-amber-600 text-white font-clash text-[10px] px-1.5 py-0.5 rounded">1</span>
+                            <div id="hud-pass-crowns" class="bg-amber-900/30 rounded-full px-2 py-0.5 text-[10px] font-black text-amber-950">0/3</div>
+                        </div>
+                    </div>
+                    <div class="w-7 h-8 rounded-lg bg-sky-500 border border-white flex items-center justify-center text-sm shadow">👑</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== TAB CONTENT VIEWS ==================== -->
+        <div class="flex-1 relative overflow-hidden flex flex-col">
+
+            <!-- TAB 3 (CENTER): KAMPF (BATTLE ARENA VIEW) -->
+            <div id="tab-battle" class="tab-view flex-1 flex flex-col justify-between px-3 pb-2 relative">
+                <!-- Center 3D-Styled Clash Arena Showcase (Click to open Trophy Road!) -->
+                <div class="flex-1 flex items-center justify-center relative my-1">
+                    <div onclick="game.openTrophyRoadModal()" class="flex flex-col items-center justify-center px-2 cursor-pointer active:scale-95 transition" title="Trophäenpfad öffnen">
+                        <div class="relative w-56 h-52 rounded-3xl bg-gradient-to-b from-amber-500/25 via-sky-900/50 to-slate-950/80 border-2 border-amber-300/60 shadow-[0_12px_35px_rgba(0,0,0,0.65),inset_0_2px_12px_rgba(255,255,255,0.25)] flex flex-col items-center justify-between p-3 overflow-hidden">
+                            <!-- Mini Isometric Arena Preview -->
+                            <div class="w-44 h-28 rounded-2xl bg-gradient-to-b from-emerald-600 to-emerald-700 border-2 border-amber-200/70 shadow-inner relative flex flex-col justify-between p-1.5 overflow-hidden">
+                                <!-- Enemy Towers -->
+                                <div class="flex justify-between px-3 text-xs"><span>🏰</span><span class="text-sm">👑</span><span>🏰</span></div>
+                                <!-- River & Bridges -->
+                                <div class="w-full h-3.5 bg-sky-500 border-y border-sky-300 flex justify-around items-center">
+                                    <div class="w-5 h-4 bg-amber-700 border border-amber-900 rounded-xs"></div>
+                                    <div class="w-5 h-4 bg-amber-700 border border-amber-900 rounded-xs"></div>
+                                </div>
+                                <!-- Player Towers -->
+                                <div class="flex justify-between px-3 text-xs"><span>🏯</span><span class="text-sm">👑</span><span>🏯</span></div>
+                            </div>
+                            <div id="lobby-arena-name" class="px-3 py-0.5 rounded-full bg-black/75 border border-amber-300/60 font-clash text-xs text-amber-200 shadow">
+                                Arena 1 • Koboldstadion
+                            </div>
+                            <!-- Trophy Progress Bar -->
+                            <div class="w-full bg-slate-950/90 border border-amber-400/40 rounded-full h-3 p-0.5 flex items-center">
+                                <div id="lobby-trophy-bar" class="h-full bg-gradient-to-r from-amber-400 to-yellow-300 rounded-full transition-all" style="width: 3%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 CHEST SLOTS (Earned by winning matches - Tap to open!) -->
+                <div class="mb-2.5">
+                    <div class="text-[10px] font-clash text-sky-200 uppercase tracking-wider mb-1 px-1 flex justify-between">
+                        <span>Truhen-Plätze</span>
+                        <span class="text-amber-300">Tippe auf eine Truhe zum Öffnen!</span>
+                    </div>
+                    <div id="chest-slots-grid" class="grid grid-cols-4 gap-2">
+                        <!-- 4 Chest Slots rendered via JS -->
+                    </div>
+                </div>
+
+                <!-- Bottom Battle Action Bar: [Active Deck Preview] [KÄMPFEN] [Trophy Road] -->
+                <div class="flex items-stretch gap-2 h-16">
+                    <!-- Quick Deck Button -->
+                    <button onclick="game.switchTab('cards')" class="w-20 rounded-2xl bg-gradient-to-b from-sky-500 to-blue-700 border-2 border-sky-300 shadow-lg flex flex-col items-center justify-center relative cursor-pointer active:translate-y-0.5">
+                        <span class="text-2xl" id="lobby-deck-lead-icon">🐗</span>
+                        <span class="text-[9px] font-clash text-white">Deck</span>
+                        <span class="absolute bottom-1 right-1 bg-slate-900/90 border border-sky-300 text-[10px] font-clash px-1.5 rounded">8</span>
+                    </button>
+
+                    <!-- MAIN KÄMPFEN BUTTON -->
+                    <button id="start-btn" class="flex-1 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 hover:from-amber-200 hover:to-orange-400 border-2 border-yellow-100 border-b-4 border-b-orange-700 shadow-xl flex flex-col items-center justify-center cursor-pointer active:translate-y-1 transition">
+                        <span class="font-clash text-2xl text-white tracking-wide">Kämpfen</span>
+                        <span class="text-[10px] font-bold text-amber-950 flex items-center gap-1">
+                            🏆 1v1 Trophäenkampf
+                        </span>
+                    </button>
+
+                    <!-- Trophy Road Button -->
+                    <button onclick="game.openTrophyRoadModal()" class="w-16 rounded-2xl bg-gradient-to-b from-rose-500 to-red-700 border-2 border-rose-300 shadow-lg flex flex-col items-center justify-center relative cursor-pointer active:translate-y-0.5">
+                        <span class="text-2xl leading-none">🏆</span>
+                        <span class="text-[8px] font-clash text-amber-200 mt-0.5">Pfad</span>
+                        <span id="trophy-road-badge" class="hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white font-clash text-[10px] text-white flex items-center justify-center animate-bounce">!</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAB 2: KARTEN & DECK BUILDER -->
+            <div id="tab-cards" class="tab-view hidden flex-1 flex flex-col px-3 pb-2 overflow-y-auto no-scrollbar">
+                <!-- Active 8-Card Battle Deck -->
+                <div class="bg-slate-900/85 border-2 border-sky-400/50 rounded-2xl p-2.5 mb-3 shadow-xl">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-clash text-sm text-sky-300">KAMPFDECK (8/8)</span>
+                        <span class="text-xs font-bold bg-fuchsia-900/80 border border-fuchsia-400 px-2 py-0.5 rounded-full text-fuchsia-200">
+                            Ø Elixier: <span id="avg-elixir" class="font-clash text-white">3.6</span> 💧
+                        </span>
+                    </div>
+                    <div id="active-deck-grid" class="grid grid-cols-4 gap-2">
+                        <!-- 8 Selected Deck Cards -->
+                    </div>
+                </div>
+
+                <!-- Card Collection (All 24 Cards) -->
+                <div class="flex justify-between items-center mb-1.5 px-1">
+                    <span class="font-clash text-sm text-amber-300">KARTENSAMMLUNG (<span id="collection-count">24</span>/24)</span>
+                    <span class="text-[10px] text-slate-300">Tippe zum Austauschen</span>
+                </div>
+                <div id="card-collection-grid" class="grid grid-cols-4 gap-2 pb-4">
+                    <!-- Remaining cards in collection -->
+                </div>
+            </div>
+
+            <!-- TAB 1: SHOP -->
+            <div id="tab-shop" class="tab-view hidden flex-1 flex flex-col px-3 pb-2 overflow-y-auto no-scrollbar">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="font-clash text-xl text-amber-300">LUCKY CHEST SHOP</h2>
+                    <span class="text-[10px] font-bold bg-amber-500/20 border border-amber-400/50 text-amber-200 px-2 py-0.5 rounded-full">1⭐ bis 5⭐ Jackpots</span>
+                </div>
+
+                <!-- Row 1: Free & Silver Lucky Chest -->
+                <div class="grid grid-cols-2 gap-2.5 mb-2.5">
+                    <div id="shop-free-chest" onclick="game.buyShopChest('Gratis-Glücksbox', 0, 'free')" class="bg-slate-900/85 border-2 border-emerald-400 rounded-2xl p-2.5 flex flex-col items-center text-center cursor-pointer active:scale-95 transition">
+                        <div class="w-11 h-11 lucky-cube-3d flex items-center justify-center text-2xl mb-1">❓</div>
+                        <div class="font-clash text-sm text-white">Gratis-Box</div>
+                        <div class="text-[10px] text-slate-400 mb-1.5">Tägliches Geschenk</div>
+                        <div id="shop-free-btn" class="w-full py-1 rounded-xl bg-emerald-500 font-clash text-xs text-white border-b-2 border-emerald-700">GRATIS</div>
+                    </div>
+                    <div onclick="game.buyShopChest('Silber-Lucky-Box', 100, 'gold', 'lucky')" class="bg-slate-900/85 border-2 border-slate-400 rounded-2xl p-2.5 flex flex-col items-center text-center cursor-pointer active:scale-95 transition">
+                        <div class="w-11 h-11 lucky-cube-3d flex items-center justify-center text-2xl mb-1" style="background: linear-gradient(135deg, #94a3b8 0%, #475569 100%);">🎲</div>
+                        <div class="font-clash text-sm text-slate-200">Silber-Box</div>
+                        <div class="text-[10px] text-slate-400 mb-1.5">Chance auf 1⭐–5⭐</div>
+                        <div class="w-full py-1 rounded-xl bg-amber-500 font-clash text-xs text-white border-b-2 border-amber-700">100 🪙</div>
+                    </div>
+                </div>
+
+                <!-- Row 2: Gold & Giant Lucky Chest -->
+                <div class="grid grid-cols-2 gap-2.5 mb-2.5">
+                    <div onclick="game.buyShopChest('Gold-Lucky-Box', 200, 'gold', 'gold_lucky')" class="bg-slate-900/85 border-2 border-yellow-400 rounded-2xl p-2.5 flex flex-col items-center text-center cursor-pointer active:scale-95 transition">
+                        <div class="w-11 h-11 lucky-cube-3d flex items-center justify-center text-2xl mb-1" style="background: linear-gradient(135deg, #facc15 0%, #ca8a04 100%);">✨</div>
+                        <div class="font-clash text-sm text-yellow-300">Gold-Lucky-Box</div>
+                        <div class="text-[10px] text-slate-400 mb-1.5">Erhöhte 2⭐–5⭐ Chance</div>
+                        <div class="w-full py-1 rounded-xl bg-amber-500 font-clash text-xs text-white border-b-2 border-amber-700">200 🪙</div>
+                    </div>
+                    <div onclick="game.buyShopChest('Riesen-Glücksbox', 350, 'gold', 'giant')" class="bg-slate-900/85 border-2 border-orange-400 rounded-2xl p-2.5 flex flex-col items-center text-center cursor-pointer active:scale-95 transition">
+                        <div class="w-11 h-11 lucky-cube-3d flex items-center justify-center text-2xl mb-1" style="background: linear-gradient(135deg, #fb923c 0%, #c2410c 100%);">📦</div>
+                        <div class="font-clash text-sm text-orange-300">Riesen-Box</div>
+                        <div class="text-[10px] text-slate-400 mb-1.5">Mindestens 2⭐ garantiert</div>
+                        <div class="w-full py-1 rounded-xl bg-amber-500 font-clash text-xs text-white border-b-2 border-amber-700">350 🪙</div>
+                    </div>
+                </div>
+
+                <!-- Row 3: Gem Lucky Chests -->
+                <div class="flex flex-col gap-2 pb-4">
+                    <div onclick="game.buyShopChest('Magie-Glücksbox', 30, 'gems', 'magic')" class="bg-gradient-to-r from-purple-700 to-indigo-800 rounded-2xl p-2.5 border-2 border-purple-300 flex items-center justify-between cursor-pointer active:scale-95 transition">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-11 h-11 lucky-cube-3d flex items-center justify-center text-2xl">🔮</div>
+                            <div>
+                                <div class="font-clash text-sm text-white">Magie-Glücksbox</div>
+                                <div class="text-[11px] text-purple-200">Garantiert 3⭐ bis 5⭐!</div>
+                            </div>
+                        </div>
+                        <div class="px-3 py-1.5 rounded-xl bg-emerald-500 font-clash text-xs text-white border-b-2 border-emerald-700">30 💎</div>
+                    </div>
+
+                    <div onclick="game.buyShopChest('Legendäre Königs-Box', 75, 'gems', 'legendary_king')" class="bg-gradient-to-r from-amber-600 via-rose-600 to-purple-800 rounded-2xl p-2.5 border-2 border-yellow-200 flex items-center justify-between cursor-pointer active:scale-95 transition shadow-lg">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-11 h-11 lucky-cube-3d flex items-center justify-center text-2xl" style="background: linear-gradient(135deg, #fbbf24 0%, #e11d48 100%);">👑</div>
+                            <div>
+                                <div class="font-clash text-sm text-yellow-200">Legendäre Königs-Box</div>
+                                <div class="text-[11px] text-white font-bold">Extrem hohe 4⭐ & 5⭐ Jackpot-Chance!</div>
+                            </div>
+                        </div>
+                        <div class="px-3 py-1.5 rounded-xl bg-emerald-500 font-clash text-xs text-white border-b-2 border-emerald-700">75 💎</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: CLAN -->
+            <div id="tab-clan" class="tab-view hidden flex-1 flex flex-col px-3 pb-2 overflow-y-auto no-scrollbar">
+                <h2 class="font-clash text-xl text-amber-300 mb-2">CLAN & GEMEINSCHAFT</h2>
+                <div id="no-clan-view" class="bg-slate-900/85 border-2 border-sky-400/50 rounded-2xl p-4 text-center shadow-lg">
+                    <div class="text-4xl mb-2">🛡️</div>
+                    <div class="font-clash text-lg text-white mb-1">Du bist in keinem Clan</div>
+                    <p class="text-xs text-slate-300 mb-4">Tritt einem Clan bei, um Karten zu spenden und Clankriege zu bestreiten!</p>
+                    <div class="flex flex-col gap-2">
+                        <button onclick="game.joinClan('Royal Knights DE')" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 font-clash text-sm text-white border-b-4 border-emerald-700 cursor-pointer">
+                            ⚔️ "Royal Knights DE" beitreten
+                        </button>
+                        <button onclick="game.joinClan('Arena Champions')" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 font-clash text-sm text-white border-b-4 border-sky-700 cursor-pointer">
+                            👑 "Arena Champions" beitreten
+                        </button>
+                    </div>
+                </div>
+                <div id="joined-clan-view" class="hidden bg-slate-900/85 border-2 border-emerald-400 rounded-2xl p-4 shadow-lg">
+                    <div class="flex justify-between items-center mb-3">
+                        <div>
+                            <div id="active-clan-name" class="font-clash text-lg text-emerald-300">Royal Knights DE</div>
+                            <div class="text-xs text-slate-300">Mitglieder: 48/50 • Offen</div>
+                        </div>
+                        <button onclick="game.leaveClan()" class="px-3 py-1.5 rounded-xl bg-rose-600 font-clash text-xs text-white border-b-2 border-rose-800 cursor-pointer">Verlassen</button>
+                    </div>
+                    <div class="bg-slate-950/70 rounded-xl p-3 text-xs text-slate-200 border border-white/10">
+                        💬 <span class="font-bold text-amber-300">Anführer:</span> Willkommen im Clan! Viel Erfolg in der Arena!
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: EREIGNISSE / TURNIERE -->
+            <div id="tab-events" class="tab-view hidden flex-1 flex flex-col px-3 pb-2 overflow-y-auto no-scrollbar">
+                <h2 class="font-clash text-xl text-amber-300 mb-2">EREIGNISSE & HERAUSFORDERUNGEN</h2>
+                <div class="bg-gradient-to-br from-indigo-800 to-purple-950 border-2 border-fuchsia-400 rounded-2xl p-3.5 mb-3 shadow-lg">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <div class="font-clash text-lg text-white">Klassische Herausforderung</div>
+                            <div class="text-xs text-fuchsia-200 font-bold">26 Karten verfügbar</div>
+                        </div>
+                        <span class="bg-fuchsia-500 text-white font-clash text-xs px-2.5 py-1 rounded-full">AKTIV</span>
+                    </div>
+                    <p class="text-xs text-slate-200 mb-3">Spiele mit deinem eigenen 8er-Deck gegen Trainer Max und sammle Kronen für den Pass Royale!</p>
+                    <button onclick="game.switchTab('battle')" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 font-clash text-sm text-amber-950 border-b-4 border-amber-600 cursor-pointer" style="text-shadow:none;">
+                        ZUM KAMPF STARTEN ⚔️
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. AUTHENTIC 5-TAB BOTTOM NAVIGATION BAR (Shop, Karten, Kampf, Clan, Events) -->
+        <div class="h-16 bg-slate-900 border-t-2 border-slate-700 flex items-stretch z-20 shrink-0 shadow-[0_-6px_20px_rgba(0,0,0,0.65)]">
+            <button id="nav-shop" onclick="game.switchTab('shop')" class="nav-tab flex-1 flex flex-col items-center justify-center border-r border-slate-800 cursor-pointer">
+                <span class="text-xl">🛒</span>
+                <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5">Shop</span>
+            </button>
+            <button id="nav-cards" onclick="game.switchTab('cards')" class="nav-tab flex-1 flex flex-col items-center justify-center border-r border-slate-800 cursor-pointer relative">
+                <span class="text-xl">🃏</span>
+                <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5">Karten</span>
+                <span class="absolute top-1.5 right-2 bg-rose-600 text-white font-clash text-[9px] px-1 rounded">26</span>
+            </button>
+            <button id="nav-battle" onclick="game.switchTab('battle')" class="nav-tab active flex-1 flex flex-col items-center justify-center border-r border-slate-800 cursor-pointer">
+                <span class="text-2xl">⚔️</span>
+                <span class="nav-label text-[10px] font-clash text-white mt-0.5">Kampf</span>
+            </button>
+            <button id="nav-clan" onclick="game.switchTab('clan')" class="nav-tab flex-1 flex flex-col items-center justify-center border-r border-slate-800 cursor-pointer relative">
+                <span class="text-xl">🛡️</span>
+                <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5">Clan</span>
+            </button>
+            <button id="nav-events" onclick="game.switchTab('events')" class="nav-tab flex-1 flex flex-col items-center justify-center cursor-pointer">
+                <span class="text-xl">🏆</span>
+                <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5">Events</span>
+            </button>
+        </div>
+
+        <!-- ==================== TROPHY ROAD MODAL ==================== -->
+        <div id="trophy-road-modal" class="hidden absolute inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col text-white">
+            <!-- Trophy Road Header -->
+            <div class="bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-700 px-4 py-3 border-b-2 border-sky-300 flex items-center justify-between shadow-lg">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-amber-400 border-2 border-white flex items-center justify-center text-xl shadow">🏆</div>
+                    <div>
+                        <div class="font-clash text-xl text-white leading-none">TROPHÄENPFAD</div>
+                        <div id="tr-modal-subtitle" class="text-[11px] font-black text-sky-200 mt-0.5">Deine Trophäen: 0 🏆</div>
+                    </div>
+                </div>
+                <button onclick="game.closeTrophyRoadModal()" class="w-9 h-9 rounded-full bg-rose-600 hover:bg-rose-500 border-2 border-white font-clash text-white flex items-center justify-center shadow cursor-pointer">✕</button>
+            </div>
+
+            <!-- Trophy Road Milestones List -->
+            <div id="trophy-road-list" class="flex-1 overflow-y-auto no-scrollbar p-3 flex flex-col gap-2.5">
+                <!-- Milestones injected via JS -->
+            </div>
+        </div>
+
+        <!-- ==================== PASS ROYALE 30-TIER ROAD MODAL ==================== -->
+        <div id="pass-royale-modal" class="hidden absolute inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col text-white">
+            <!-- Pass Header -->
+            <div class="bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 px-4 py-3 border-b-2 border-yellow-200 flex items-center justify-between shadow-lg">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-sky-600 border-2 border-white flex items-center justify-center text-xl shadow">👑</div>
+                    <div>
+                        <div class="font-clash text-xl text-amber-950 leading-none" style="text-shadow:none;">PASS ROYALE</div>
+                        <div class="text-[11px] font-black text-amber-900 mt-0.5">30 Stufen • Neustart nach Stufe 30</div>
+                    </div>
+                </div>
+                <button onclick="game.closePassModal()" class="w-9 h-9 rounded-full bg-rose-600 hover:bg-rose-500 border-2 border-white font-clash text-white flex items-center justify-center shadow cursor-pointer">✕</button>
+            </div>
+
+            <!-- Current Tier Progress Banner -->
+            <div class="bg-slate-900/90 border-b border-amber-400/30 px-4 py-2.5 flex items-center justify-between gap-3">
+                <div>
+                    <div class="text-[10px] font-bold text-slate-400 uppercase">Aktuelle Stufe</div>
+                    <div id="pass-modal-tier-label" class="font-clash text-lg text-amber-300">Stufe 1 / 30</div>
+                </div>
+                <div class="flex-1 max-w-[190px]">
+                    <div class="flex justify-between text-[11px] font-bold mb-1">
+                        <span class="text-sky-300">Kronen</span>
+                        <span id="pass-modal-crown-progress" class="font-clash text-white">0 / 3 👑</span>
+                    </div>
+                    <div class="w-full h-3.5 bg-slate-950 rounded-full border border-slate-700 p-0.5 overflow-hidden">
+                        <div id="pass-modal-bar" class="h-full bg-gradient-to-r from-amber-400 to-yellow-300 rounded-full transition-all" style="width: 0%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 30 Tiers Scrollable Track -->
+            <div id="pass-tiers-list" class="flex-1 overflow-y-auto no-scrollbar p-3 flex flex-col gap-2.5">
+                <!-- 30 Tiers injected via JS -->
+            </div>
+        </div>
+
+        <!-- ==================== JOKER CARD PICKER MODAL (MUST USE IMMEDIATELY) ==================== -->
+        <div id="joker-picker-modal" class="hidden absolute inset-0 z-[60] bg-slate-950/95 backdrop-blur-md flex flex-col p-4 text-white">
+            <div class="bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-700 rounded-2xl p-3 border-2 border-fuchsia-300 text-center mb-3 shadow-xl">
+                <div class="font-clash text-xl text-yellow-200">🃏 KARTEN-JOKER!</div>
+                <div id="joker-picker-subtitle" class="text-xs font-bold text-white mt-0.5">Wähle sofort eine Karte für +8 Kopien aus!</div>
+            </div>
+            <div id="joker-cards-grid" class="flex-1 overflow-y-auto no-scrollbar grid grid-cols-4 gap-2 pb-4">
+                <!-- All 26 Cards rendered via JS -->
+            </div>
+        </div>
+
+        <!-- ==================== AUTHENTIC CLASH ROYALE CARD DETAIL & UPGRADE MODAL ==================== -->
+        <div id="card-detail-modal" class="hidden absolute inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) game.closeCardDetail()">
+            <div class="w-full max-w-sm rounded-3xl bg-gradient-to-b from-slate-800 to-slate-950 border-2 border-sky-400/70 shadow-2xl overflow-hidden flex flex-col">
+                <!-- Header -->
+                <div class="bg-gradient-to-r from-blue-700 to-indigo-800 px-4 py-3 flex items-center justify-between border-b border-white/15">
+                    <div>
+                        <div id="cd-name" class="font-clash text-xl text-white leading-tight">Magier</div>
+                        <div class="flex items-center gap-2 mt-0.5">
+                            <span id="cd-rarity" class="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-black/40 text-amber-300">Selten</span>
+                            <span id="cd-type" class="text-[11px] font-bold text-sky-200">Truppe</span>
+                        </div>
+                    </div>
+                    <button onclick="game.closeCardDetail()" class="w-8 h-8 rounded-full bg-rose-600 hover:bg-rose-500 border border-white/40 font-clash text-white flex items-center justify-center cursor-pointer">✕</button>
+                </div>
+
+                <!-- Card Showcase + Progress Bar -->
+                <div class="p-4 flex items-center gap-4 bg-slate-900/70 border-b border-white/10">
+                    <div id="cd-card-frame" class="w-20 h-24 rounded-2xl border-2 rarity-rare flex flex-col items-center justify-between p-1.5 relative shrink-0 shadow-lg">
+                        <span id="cd-cost" class="absolute -top-2 -left-2 w-6 h-6 rounded-full bg-fuchsia-600 border-2 border-white font-clash text-xs flex items-center justify-center shadow">5</span>
+                        <span id="cd-icon" class="text-4xl mt-2">🧙‍♂️</span>
+                        <span id="cd-level-badge" class="font-clash text-[11px] text-amber-300 bg-black/60 px-2 rounded-full">Level 1</span>
+                    </div>
+                    <div class="flex-1">
+                        <div class="text-xs font-bold text-slate-300 mb-1 flex justify-between">
+                            <span>Kartenfortschritt</span>
+                            <span id="cd-progress-text" class="font-clash text-white">0 / 2</span>
+                        </div>
+                        <div class="w-full h-4 bg-slate-950 rounded-full border border-slate-600 p-0.5 overflow-hidden">
+                            <div id="cd-progress-fill" class="h-full bg-gradient-to-r from-emerald-400 to-green-500 rounded-full transition-all" style="width: 0%;"></div>
+                        </div>
+                        <div id="cd-upgrade-hint" class="text-[11px] font-bold text-emerald-300 mt-1.5">
+                            Sammle Karten aus Glücksboxen!
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Authentic Clash Royale Stats Grid -->
+                <div id="cd-stats-grid" class="p-3.5 grid grid-cols-2 gap-2 text-xs">
+                    <!-- Injected via JS -->
+                </div>
+
+                <!-- Action Buttons: [UPGRADE] & [BENUTZEN / IM DECK] -->
+                <div class="p-3.5 pt-1 flex gap-2.5">
+                    <button id="cd-upgrade-btn" onclick="game.upgradeInspectedCard()" class="flex-1 py-2.5 px-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-300 hover:to-green-500 border-b-4 border-green-800 font-clash text-sm text-white flex flex-col items-center justify-center cursor-pointer active:translate-y-0.5 transition">
+                        <span>VERBESSERN</span>
+                        <span id="cd-upgrade-cost" class="text-[11px] text-yellow-200">50 🪙</span>
+                    </button>
+                    <button id="cd-use-btn" onclick="game.useInspectedCard()" class="flex-1 py-2.5 px-3 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 border-b-4 border-orange-700 font-clash text-sm text-white flex flex-col items-center justify-center cursor-pointer active:translate-y-0.5 transition">
+                        <span id="cd-use-label">BENUTZEN</span>
+                        <span class="text-[10px] text-amber-950 font-black" style="text-shadow:none;">Ins Kampfdeck</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== INTERACTIVE CHEST OPENING MODAL ==================== -->
+        <div id="chest-open-modal" class="hidden absolute inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center select-none cursor-pointer" onclick="game.tapOpenChest()">
+            <div id="chest-modal-title" class="font-clash text-2xl text-amber-300 mb-1">GLÜCKSBOX</div>
+            
+            <!-- 5-Star Upgrade Display (Like real Clash Royale Lucky Drops!) -->
+            <div id="chest-stars-row" class="flex items-center justify-center gap-1.5 text-3xl my-2">
+                <span>⭐</span><span class="opacity-25">⭐</span><span class="opacity-25">⭐</span><span class="opacity-25">⭐</span><span class="opacity-25">⭐</span>
+            </div>
+            <div id="chest-rarity-banner" class="px-3 py-0.5 rounded-full bg-slate-800 border border-slate-500 font-clash text-xs text-slate-200 mb-2">
+                1-STERN STUFE • GEWÖHNLICH
+            </div>
+            <div id="chest-modal-hint" class="text-xs text-sky-300 font-bold mb-4 animate-pulse">TIPPE 4x ZUM VERBESSERN!</div>
+
+            <!-- Authentic 3D Clash Royale Lucky Drop Cube Graphic -->
+            <div id="chest-visual" class="w-32 h-32 lucky-cube-3d flex flex-col items-center justify-center my-3 transition-transform duration-200">
+                <span id="chest-cube-emblem" class="text-6xl drop-shadow-[0_4px_6px_rgba(0,0,0,0.8)]">❓</span>
+                <span class="text-[10px] font-clash text-yellow-200 tracking-widest mt-1">LUCKY DROP</span>
+            </div>
+
+            <!-- Single Revealed Reward Item -->
+            <div id="chest-reward-display" class="hidden flex-col items-center justify-center my-4 bg-slate-900/95 border-2 border-amber-400 rounded-2xl px-8 py-4 shadow-2xl">
+                <div id="reward-item-icon" class="text-5xl mb-1">🪙</div>
+                <div id="reward-item-amount" class="font-clash text-2xl text-amber-300">+120 Gold</div>
+                <div id="reward-item-name" class="text-xs font-bold text-slate-300 mt-0.5">Belohnung erhalten</div>
+            </div>
+
+            <!-- Remaining Taps Counter Badge -->
+            <div id="chest-remaining-badge" class="mt-4 w-10 h-10 rounded-full bg-fuchsia-600 border-2 border-white font-clash text-lg text-white flex items-center justify-center shadow-lg">
+                4
+            </div>
+        </div>
+
+        <!-- Toast Notification -->
+        <div id="lobby-toast" class="hidden absolute top-24 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 border border-amber-400 text-white font-bold text-xs px-4 py-2 rounded-full shadow-2xl whitespace-nowrap">
+            Hinweis
+        </div>
+    </div>
+
+    <!-- ==================== GAME OVER OVERLAY ==================== -->
+    <div id="gameover-overlay" class="hidden absolute inset-0 z-40 bg-slate-950/88 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center text-white">
+        <div id="result-title" class="font-clash text-4xl text-amber-400 mb-2">SIEG!</div>
+        <p id="result-subtitle" class="text-slate-300 text-sm mb-6">Du hast den gegnerischen Königsturm zerstört!</p>
+
+        <div class="flex items-center gap-6 bg-slate-900 border border-slate-700 px-8 py-4 rounded-2xl mb-8 shadow-xl">
+            <div class="flex flex-col items-center">
+                <span class="text-xs font-bold text-blue-400 uppercase mb-1">Du</span>
+                <div class="flex items-center gap-1 font-clash text-3xl text-white">
+                    <span id="final-player-crowns">3</span> 👑
+                </div>
+            </div>
+            <div class="text-slate-500 font-clash text-xl">VS</div>
+            <div class="flex flex-col items-center">
+                <span class="text-xs font-bold text-red-400 uppercase mb-1">Trainer Max</span>
+                <div class="flex items-center gap-1 font-clash text-3xl text-white">
+                    <span id="final-enemy-crowns">0</span> 👑
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col gap-3 w-full max-w-xs">
+            <button id="restart-btn" class="w-full py-3.5 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-white font-clash text-xl shadow-lg border-b-4 border-orange-700 active:translate-y-1 transition cursor-pointer">
+                NOCHMAL SPIELEN
+            </button>
+            <button id="return-lobby-btn" class="w-full py-3 rounded-2xl bg-gradient-to-b from-sky-500 to-blue-700 hover:from-sky-400 hover:to-blue-600 text-white font-clash text-lg shadow-lg border-b-4 border-blue-900 active:translate-y-1 transition cursor-pointer">
+                ZUM HAUPTMENÜ
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- WEB AUDIO SOUND & MAIN MENU MUSIC ENGINE (Tone.js) ---
+class SoundFX {
+    constructor() {
+        this.enabled = true;
+        this.musicEnabled = true;
+        this.initialized = false;
+        this.musicPlaying = false;
+        this.musicInterval = null;
+        this.stepIdx = 0;
+    }
+
+    async init() {
+        if (this.initialized) return;
+        try {
+            await Tone.start();
+            this.synth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "triangle" },
+                envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.2 }
+            }).toDestination();
+            this.synth.volume.value = -8;
+
+            // Royal Brass & Strings Synth for Clash Royale Lobby Music
+            this.musicBrass = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "sawtooth" },
+                envelope: { attack: 0.06, decay: 0.25, sustain: 0.35, release: 0.6 }
+            }).toDestination();
+            this.musicBrass.volume.value = -16;
+
+            this.musicBass = new Tone.Synth({
+                oscillator: { type: "triangle" },
+                envelope: { attack: 0.03, decay: 0.2, sustain: 0.4, release: 0.5 }
+            }).toDestination();
+            this.musicBass.volume.value = -13;
+
+            this.noise = new Tone.NoiseSynth({
+                noise: { type: "brown" },
+                envelope: { attack: 0.01, decay: 0.25, sustain: 0, release: 0.2 }
+            }).toDestination();
+            this.noise.volume.value = -10;
+
+            this.initialized = true;
+        } catch (e) {
+            console.warn("Audio init skipped:", e);
+        }
+    }
+
+    async startLobbyMusic() {
+        if (!this.enabled || !this.musicEnabled) return;
+        await this.init();
+        if (!this.initialized || this.musicPlaying) return;
+
+        this.musicPlaying = true;
+        this.stepIdx = 0;
+
+        // Regal Clash Royale style menu fanfare & loop (D Major / B Minor royal theme)
+        const pattern = [
+            { chord: ["D4", "F#4", "A4"], bass: "D2", dur: "8n" },
+            { chord: ["A4", "D5"], bass: null, dur: "8n" },
+            { chord: ["F#4", "A4", "D5"], bass: "A2", dur: "4n" },
+            { chord: ["E4", "G4", "B4"], bass: "G2", dur: "4n" },
+            { chord: ["F#4", "A4", "D5"], bass: "D2", dur: "4n" },
+            { chord: ["D4", "G4", "B4"], bass: "G2", dur: "8n" },
+            { chord: ["E4", "A4", "C#5"], bass: "A2", dur: "8n" },
+            { chord: ["F#4", "A4", "D5"], bass: "D2", dur: "2n" },
+            { chord: ["B3", "D4", "F#4"], bass: "B1", dur: "4n" },
+            { chord: ["G3", "B3", "D4"], bass: "G1", dur: "4n" },
+            { chord: ["A3", "C#4", "E4", "A4"], bass: "A1", dur: "2n" },
+            { chord: null, bass: "A1", dur: "4n" }
+        ];
+
+        const playStep = () => {
+            if (!this.musicPlaying || !this.enabled || !this.musicEnabled) return;
+            const note = pattern[this.stepIdx % pattern.length];
+            if (note.chord) this.musicBrass.triggerAttackRelease(note.chord, note.dur);
+            if (note.bass) this.musicBass.triggerAttackRelease(note.bass, note.dur);
+            this.stepIdx++;
+        };
+
+        playStep();
+        this.musicInterval = setInterval(playStep, 480);
+    }
+
+    stopLobbyMusic() {
+        this.musicPlaying = false;
+        if (this.musicInterval) {
+            clearInterval(this.musicInterval);
+            this.musicInterval = null;
+        }
+    }
+
+    playDeploy() {
+        if (!this.enabled || !this.initialized) return;
+        this.synth.triggerAttackRelease(["C4", "G4"], "16n");
+    }
+
+    playHit() {
+        if (!this.enabled || !this.initialized) return;
+        this.synth.triggerAttackRelease("A2", "32n");
+    }
+
+    playExplosion() {
+        if (!this.enabled || !this.initialized) return;
+        this.noise.triggerAttackRelease("8n");
+        this.synth.triggerAttackRelease(["C2", "G1"], "8n");
+    }
+
+    playZap() {
+        if (!this.enabled || !this.initialized) return;
+        this.synth.triggerAttackRelease(["E5", "B5"], "32n");
+    }
+
+    playTowerDestroy() {
+        if (!this.enabled || !this.initialized) return;
+        this.noise.triggerAttackRelease("4n");
+        this.synth.triggerAttackRelease(["C3", "E3", "G3", "C4"], "4n");
+    }
+
+    playError() {
+        if (!this.enabled || !this.initialized) return;
+        this.synth.triggerAttackRelease(["F2", "E2"], "16n");
+    }
+}
+
+const sfx = new SoundFX();
+
+// --- COMPLETE 26-CARD DATABASE (INCLUDING 2 DEFENSIVE BUILDINGS!) ---
+const CARD_DEFS = [
+    {
+        id: 'cannon',
+        name: 'Kanone',
+        cost: 3,
+        icon: '💣',
+        rarity: 'common',
+        color: '#475569',
+        type: 'building',
+        count: 1,
+        hp: 824,
+        dmg: 175,
+        hitSpeed: 1.0,
+        speed: 0,
+        range: 5.5,
+        radius: 0.75,
+        mass: 999,
+        lifetime: 30,
+        flying: false,
+        targetType: 'ground',
+        splash: 0,
+        projColor: '#1e293b'
+    },
+    {
+        id: 'tesla',
+        name: 'Tesla',
+        cost: 4,
+        icon: '🗼',
+        rarity: 'common',
+        color: '#0ea5e9',
+        type: 'building',
+        count: 1,
+        hp: 1152,
+        dmg: 220,
+        hitSpeed: 1.1,
+        speed: 0,
+        range: 5.5,
+        radius: 0.65,
+        mass: 999,
+        lifetime: 35,
+        flying: false,
+        targetType: 'all',
+        hiddenWhenIdle: true,
+        splash: 0,
+        projColor: '#38bdf8'
+    },
+    {
+        id: 'hogrider',
+        name: 'Schweinereiter',
+        cost: 4,
+        icon: '🐗',
+        rarity: 'rare',
+        color: '#ea580c',
+        type: 'troop',
+        count: 1,
+        hp: 1408,
+        dmg: 264,
+        hitSpeed: 1.6,
+        speed: 2.55,
+        range: 1.0,
+        radius: 0.45,
+        flying: false,
+        canJumpRiver: true,
+        targetType: 'buildings',
+        splash: 0
+    },
+    {
+        id: 'pekka',
+        name: 'P.E.K.K.A',
+        cost: 7,
+        icon: '🦾',
+        rarity: 'epic',
+        color: '#312e81',
+        type: 'troop',
+        count: 1,
+        hp: 3760,
+        dmg: 816,
+        hitSpeed: 1.8,
+        speed: 1.0,
+        range: 1.2,
+        radius: 0.62,
+        flying: false,
+        targetType: 'ground',
+        splash: 0
+    },
+    {
+        id: 'golem',
+        name: 'Golem',
+        cost: 8,
+        icon: '🗿',
+        rarity: 'epic',
+        color: '#475569',
+        type: 'troop',
+        count: 1,
+        hp: 5120,
+        dmg: 312,
+        hitSpeed: 2.5,
+        speed: 0.85,
+        range: 1.2,
+        radius: 0.72,
+        mass: 10,
+        flying: false,
+        targetType: 'buildings',
+        splash: 0
+    },
+    {
+        id: 'princess',
+        name: 'Prinzessin',
+        cost: 3,
+        icon: '👸',
+        rarity: 'legendary',
+        color: '#e11d48',
+        type: 'troop',
+        count: 1,
+        hp: 261,
+        dmg: 169,
+        hitSpeed: 3.0,
+        speed: 1.45,
+        range: 9.0,
+        radius: 0.36,
+        flying: false,
+        targetType: 'all',
+        splash: 1.8,
+        projColor: '#fb7185'
+    },
+    {
+        id: 'ewiz',
+        name: 'Elektro-Magier',
+        cost: 4,
+        icon: '⚡',
+        rarity: 'legendary',
+        color: '#0284c7',
+        type: 'troop',
+        count: 1,
+        hp: 713,
+        dmg: 218,
+        hitSpeed: 1.8,
+        speed: 1.8,
+        range: 5.0,
+        radius: 0.4,
+        flying: false,
+        targetType: 'all',
+        splash: 0,
+        stunOnHit: 0.5,
+        projColor: '#38bdf8'
+    },
+    {
+        id: 'prince',
+        name: 'Prinz',
+        cost: 5,
+        icon: '🐎',
+        rarity: 'epic',
+        color: '#ca8a04',
+        type: 'troop',
+        count: 1,
+        hp: 1920,
+        dmg: 392,
+        hitSpeed: 1.4,
+        speed: 2.25,
+        range: 1.6,
+        radius: 0.5,
+        flying: false,
+        targetType: 'ground',
+        splash: 0
+    },
+    {
+        id: 'witch',
+        name: 'Hexe',
+        cost: 5,
+        icon: '🧙‍♀️',
+        rarity: 'epic',
+        color: '#7e22ce',
+        type: 'troop',
+        count: 1,
+        hp: 838,
+        dmg: 134,
+        hitSpeed: 1.1,
+        speed: 1.4,
+        range: 5.5,
+        radius: 0.42,
+        mass: 2,
+        flying: false,
+        targetType: 'all',
+        splash: 1.2,
+        spawnInterval: 7.0,
+        spawnCount: 4,
+        projColor: '#d946ef'
+    },
+    {
+        id: 'goblinbarrel',
+        name: 'Koboldfass',
+        cost: 3,
+        icon: '🛢️',
+        rarity: 'epic',
+        color: '#15803d',
+        type: 'spell_barrel',
+        spawnUnitId: 'goblin_token',
+        count: 3
+    },
+    {
+        id: 'rocket',
+        name: 'Rakete',
+        cost: 6,
+        icon: '🚀',
+        rarity: 'rare',
+        color: '#b91c1c',
+        type: 'spell',
+        dmg: 1484,
+        towerDmg: 445,
+        radius: 2.0
+    },
+    {
+        id: 'arrows',
+        name: 'Pfeile',
+        cost: 3,
+        icon: '🏹',
+        rarity: 'common',
+        color: '#0d9488',
+        type: 'spell',
+        dmg: 366,
+        towerDmg: 110,
+        radius: 4.0
+    },
+    {
+        id: 'speargoblins',
+        name: 'Speerkobolde',
+        cost: 2,
+        icon: '👺',
+        rarity: 'common',
+        color: '#16a34a',
+        type: 'troop',
+        count: 3,
+        hp: 133,
+        dmg: 81,
+        hitSpeed: 1.7,
+        speed: 2.1,
+        range: 5.0,
+        radius: 0.3,
+        flying: false,
+        targetType: 'all',
+        splash: 0,
+        projColor: '#86efac'
+    },
+    {
+        id: 'valkyrie',
+        name: 'Walküre',
+        cost: 4,
+        icon: '🪓',
+        rarity: 'rare',
+        color: '#f97316',
+        type: 'troop',
+        count: 1,
+        hp: 1548,
+        dmg: 221,
+        hitSpeed: 1.5,
+        speed: 1.45,
+        range: 1.1,
+        radius: 0.48,
+        flying: false,
+        targetType: 'ground',
+        meleeSplashRadius: 1.8,
+        splash: 0
+    },
+    {
+        id: 'wizard',
+        name: 'Magier',
+        cost: 5,
+        icon: '🧙‍♂️',
+        rarity: 'rare',
+        color: '#2563eb',
+        type: 'troop',
+        count: 1,
+        hp: 598,
+        dmg: 234,
+        hitSpeed: 1.4,
+        speed: 1.45,
+        range: 5.5,
+        radius: 0.42,
+        flying: false,
+        targetType: 'all',
+        splash: 1.5,
+        projColor: '#f97316'
+    },
+    {
+        id: 'thelog',
+        name: 'Kampfholz',
+        cost: 2,
+        icon: '🪵',
+        rarity: 'legendary',
+        color: '#92400e',
+        type: 'spell_log',
+        dmg: 240,
+        towerDmg: 72,
+        width: 3.9,
+        rollDistance: 10.1
+    },
+    {
+        id: 'zap',
+        name: 'Knall',
+        cost: 2,
+        icon: '🌩️',
+        rarity: 'common',
+        color: '#38bdf8',
+        type: 'spell_zap',
+        dmg: 159,
+        towerDmg: 48,
+        radius: 2.5,
+        stunDuration: 0.5
+    },
+    {
+        id: 'minionhorde',
+        name: 'Lakaienhorde',
+        cost: 5,
+        icon: '🦇',
+        rarity: 'common',
+        color: '#4f46e5',
+        type: 'troop',
+        count: 6,
+        hp: 190,
+        dmg: 84,
+        hitSpeed: 1.0,
+        speed: 2.2,
+        range: 2.0,
+        radius: 0.3,
+        flying: true,
+        targetType: 'all',
+        splash: 0
+    },
+    {
+        id: 'knight',
+        name: 'Ritter',
+        cost: 3,
+        icon: '⚔️',
+        rarity: 'common',
+        color: '#3b82f6',
+        type: 'troop',
+        count: 1,
+        hp: 1452,
+        dmg: 167,
+        hitSpeed: 1.2,
+        speed: 1.5,
+        range: 1.1,
+        radius: 0.45,
+        flying: false,
+        targetType: 'ground',
+        splash: 0
+    },
+    {
+        id: 'archers',
+        name: 'Bogenschützen',
+        cost: 3,
+        icon: '🎯',
+        rarity: 'common',
+        color: '#ec4899',
+        type: 'troop',
+        count: 2,
+        hp: 252,
+        dmg: 89,
+        hitSpeed: 0.9,
+        speed: 1.5,
+        range: 5.0,
+        radius: 0.35,
+        flying: false,
+        targetType: 'all',
+        splash: 0,
+        projColor: '#f472b6'
+    },
+    {
+        id: 'giant',
+        name: 'Riese',
+        cost: 5,
+        icon: '🦍',
+        rarity: 'rare',
+        color: '#d97706',
+        type: 'troop',
+        count: 1,
+        hp: 3420,
+        dmg: 211,
+        hitSpeed: 1.5,
+        speed: 1.0,
+        range: 1.2,
+        radius: 0.65,
+        mass: 8,
+        flying: false,
+        targetType: 'buildings',
+        splash: 0
+    },
+    {
+        id: 'minipekka',
+        name: 'Mini-P.E.K.K.A',
+        cost: 4,
+        icon: '🤖',
+        rarity: 'rare',
+        color: '#06b6d4',
+        type: 'troop',
+        count: 1,
+        hp: 1129,
+        dmg: 598,
+        hitSpeed: 1.6,
+        speed: 2.1,
+        range: 1.1,
+        radius: 0.45,
+        flying: false,
+        targetType: 'ground',
+        splash: 0
+    },
+    {
+        id: 'skarmy',
+        name: 'Skelettarmee',
+        cost: 3,
+        icon: '💀',
+        rarity: 'epic',
+        color: '#a855f7',
+        type: 'troop',
+        count: 12,
+        hp: 67,
+        dmg: 67,
+        hitSpeed: 1.0,
+        speed: 2.1,
+        range: 0.9,
+        radius: 0.25,
+        flying: false,
+        targetType: 'ground',
+        splash: 0
+    },
+    {
+        id: 'musketeer',
+        name: 'Musketierin',
+        cost: 4,
+        icon: '🔫',
+        rarity: 'rare',
+        color: '#8b5cf6',
+        type: 'troop',
+        count: 1,
+        hp: 598,
+        dmg: 181,
+        hitSpeed: 1.0,
+        speed: 1.5,
+        range: 6.0,
+        radius: 0.4,
+        flying: false,
+        targetType: 'all',
+        splash: 0,
+        projColor: '#fde047'
+    },
+    {
+        id: 'babydragon',
+        name: 'Drachenbaby',
+        cost: 4,
+        icon: '🐲',
+        rarity: 'epic',
+        color: '#10b981',
+        type: 'troop',
+        count: 1,
+        hp: 957,
+        dmg: 133,
+        hitSpeed: 1.5,
+        speed: 2.0,
+        range: 3.5,
+        radius: 0.48,
+        flying: true,
+        targetType: 'all',
+        splash: 1.4,
+        projColor: '#fb923c'
+    },
+    {
+        id: 'fireball',
+        name: 'Feuerball',
+        cost: 4,
+        icon: '🔥',
+        rarity: 'rare',
+        color: '#ef4444',
+        type: 'spell',
+        dmg: 572,
+        towerDmg: 172,
+        radius: 2.5
+    }
+];
+
+const GOBLIN_UNIT_DEF = {
+    id: 'goblin',
+    name: 'Kobold',
+    icon: '👺',
+    color: '#22c55e',
+    hp: 202,
+    dmg: 120,
+    hitSpeed: 1.1,
+    speed: 2.3,
+    range: 0.9,
+    radius: 0.3,
+    mass: 1,
+    flying: false,
+    targetType: 'ground',
+    splash: 0
+};
+
+const SKELETON_UNIT_DEF = {
+    id: 'skeleton_token',
+    name: 'Skelett',
+    icon: '💀',
+    color: '#a855f7',
+    hp: 67,
+    dmg: 67,
+    hitSpeed: 1.0,
+    speed: 2.1,
+    range: 0.9,
+    radius: 0.25,
+    mass: 0.5,
+    flying: false,
+    targetType: 'ground',
+    splash: 0
+};
+
+// --- ARENA CONSTANTS (18 x 32 Grid) ---
+const GRID_W = 18;
+const GRID_H = 32;
+const RIVER_Y = 16;
+const BRIDGE_LEFT_X = 3.5;
+const BRIDGE_RIGHT_X = 14.5;
+
+// --- MAIN GAME ENGINE ---
+class ClashGame {
+    constructor() {
+        this.canvas = document.getElementById('arena-canvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.wrapper = document.getElementById('arena-wrapper');
+
+        this.tileSize = 20;
+        this.offsetX = 0;
+        this.offsetY = 0;
+
+        this.running = false;
+        this.lastTime = 0;
+        this.timeLeft = 180;
+        this.overtime = false;
+
+        // Lobby Resources & Customizable 8-Card Deck (Starts at 0!)
+        this.gold = 0;
+        this.gems = 0;
+        this.trophies = 0;
+        this.claimedTrophyMilestones = [];
+        this.passCrowns = 0;
+        this.claimedPassTiers = [];
+        this.pendingJoker = null;
+        this.kingXp = 0;
+        this.clanName = null;
+        this.freeChestClaimed = false;
+        this.chestSlots = [null, null, null, null];
+        this.openingChest = null;
+        this.inspectedCardId = null;
+        this.pendingEquipCardId = null;
+        this.matchEnemyLevel = 1;
+
+        this.cardProgress = {};
+        CARD_DEFS.forEach(c => {
+            this.cardProgress[c.id] = { level: 1, count: 0 };
+        });
+
+        this.selectedDeckIds = ['hogrider', 'valkyrie', 'wizard', 'thelog', 'zap', 'minionhorde', 'knight', 'cannon'];
+
+        this.playerElixir = 5;
+        this.aiElixir = 5;
+        this.playerCrowns = 0;
+        this.aiCrowns = 0;
+
+        this.playerDeck = [];
+        this.playerHand = [];
+        this.playerNext = null;
+        this.selectedCardIndex = null;
+        this.pointerGrid = null;
+
+        this.aiDeck = [];
+        this.aiHand = [];
+        this.aiNext = null;
+        this.aiTimer = 2.0;
+
+        this.towers = [];
+        this.units = [];
+        this.projectiles = [];
+        this.logs = [];
+        this.effects = [];
+
+        this.resize();
+        this.bindEvents();
+        this.updateLobbyUI();
+        this.renderLobbyDeckBuilder();
+    }
+
+    // --- LOBBY NAVIGATION, CHESTS & DECK BUILDER ---
+    switchTab(tabName) {
+        document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+        const target = document.getElementById(`tab-${tabName}`);
+        if (target) target.classList.remove('hidden');
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+            btn.classList.remove('active');
+            const lbl = btn.querySelector('.nav-label');
+            if (lbl) lbl.classList.add('hidden');
+        });
+
+        const activeBtn = document.getElementById(`nav-${tabName}`);
+        if (activeBtn) {
+            activeBtn.classList.add('active');
+            const lbl = activeBtn.querySelector('.nav-label');
+            if (lbl) lbl.classList.remove('hidden');
+        }
+
+        if (tabName === 'cards') {
+            this.renderLobbyDeckBuilder();
+        }
+    }
+
+    showToast(msg) {
+        const toast = document.getElementById('lobby-toast');
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => toast.classList.add('hidden'), 2400);
+    }
+
+    joinClan(name) {
+        this.clanName = name;
+        this.updateLobbyUI();
+        this.showToast(`Du bist "${name}" beigetreten! 🛡️`);
+    }
+
+    leaveClan() {
+        this.clanName = null;
+        this.updateLobbyUI();
+        this.showToast('Du hast den Clan verlassen.');
+    }
+
+    awardVictoryChest() {
+        const emptyIdx = this.chestSlots.findIndex(slot => slot === null);
+        if (emptyIdx === -1) return false;
+        const isGoldLucky = Math.random() < 0.35;
+        this.chestSlots[emptyIdx] = isGoldLucky
+            ? { name: 'Gold-Lucky-Box', icon: '✨', tier: 'gold_lucky' }
+            : { name: 'Silber-Lucky-Box', icon: '🎲', tier: 'lucky' };
+        this.renderChestSlots();
+        return true;
+    }
+
+    renderChestSlots() {
+        const grid = document.getElementById('chest-slots-grid');
+        if (!grid) return;
+        grid.innerHTML = this.chestSlots.map((chest, idx) => {
+            if (!chest) {
+                return `
+                    <div class="h-20 rounded-xl bg-slate-900/50 border-2 border-dashed border-white/20 flex flex-col items-center justify-center text-center p-1">
+                        <span class="text-xs text-slate-400 font-bold">Leer</span>
+                        <span class="text-[8px] text-slate-500">Gewinne Kampf</span>
+                    </div>
+                `;
+            }
+            return `
+                <div onclick="game.openChestSlot(${idx})" class="h-20 rounded-xl bg-gradient-to-b from-purple-700 to-indigo-950 border-2 border-amber-300 shadow-lg flex flex-col items-center justify-center text-center p-1 cursor-pointer active:scale-95 transition animate-pulse">
+                    <span class="text-2xl drop-shadow">${chest.icon}</span>
+                    <span class="text-[9px] font-clash text-white leading-tight truncate w-full">${chest.name}</span>
+                    <span class="mt-0.5 px-1.5 py-0.2 rounded bg-emerald-500 font-clash text-[8px] text-white">ÖFFNEN</span>
+                </div>
+            `;
+        }).join('');
+    }
+
+    openChestSlot(idx) {
+        const chest = this.chestSlots[idx];
+        if (!chest) return;
+        this.chestSlots[idx] = null;
+        this.renderChestSlots();
+        this.triggerChestModal(chest);
+    }
+
+    getStarLevelMeta(stars) {
+        const map = {
+            1: { label: '1-STERN STUFE • GEWÖHNLICH', emblem: '❓', cubeBg: 'linear-gradient(135deg, #64748b 0%, #334155 100%)', border: '#94a3b8' },
+            2: { label: '2-STERNE STUFE • SELTEN', emblem: '💠', cubeBg: 'linear-gradient(135deg, #f97316 0%, #9a3412 100%)', border: '#fdba74' },
+            3: { label: '3-STERNE STUFE • EPISCH', emblem: '🔮', cubeBg: 'linear-gradient(135deg, #c084fc 0%, #6b21a8 100%)', border: '#f0abfc' },
+            4: { label: '4-STERNE STUFE • LEGENDÄR', emblem: '🌟', cubeBg: 'linear-gradient(135deg, #2dd4bf 0%, #0f766e 100%)', border: '#99f6e4' },
+            5: { label: '5-STERNE STUFE • CHAMPION JACKPOT!', emblem: '👑', cubeBg: 'linear-gradient(135deg, #fde047 0%, #e11d48 55%, #7e22ce 100%)', border: '#fef08a' }
+        };
+        return map[stars] || map[1];
+    }
+
+    buildSingleLuckyReward(stars) {
+        const roll = Math.random();
+        const randomCard = CARD_DEFS[Math.floor(Math.random() * CARD_DEFS.length)];
+
+        if (stars === 1) {
+            if (roll < 0.5) return { icon: '🪙', amount: '+120 Gold', name: '1⭐ Gold-Beutel', type: 'gold', val: 120 };
+            return { icon: randomCard.icon, amount: `x5 ${randomCard.name}`, name: '1⭐ Karten-Paket', type: 'card', cardId: randomCard.id, val: 5 };
+        }
+        if (stars === 2) {
+            if (roll < 0.45) return { icon: '🪙', amount: '+350 Gold', name: '2⭐ Schatzkiste', type: 'gold', val: 350 };
+            if (roll < 0.7) return { icon: '💎', amount: '+8 Juwelen', name: '2⭐ Edelstein-Beutel', type: 'gems', val: 8 };
+            return { icon: randomCard.icon, amount: `x15 ${randomCard.name}`, name: '2⭐ Karten-Stapel', type: 'card', cardId: randomCard.id, val: 15 };
+        }
+        if (stars === 3) {
+            if (roll < 0.4) return { icon: '🪙', amount: '+1.000 Gold', name: '3⭐ Epischer Goldschatz', type: 'gold', val: 1000 };
+            if (roll < 0.7) return { icon: '💎', amount: '+22 Juwelen', name: '3⭐ Epische Juwelen', type: 'gems', val: 22 };
+            return { icon: randomCard.icon, amount: `x40 ${randomCard.name}`, name: '3⭐ Episches Kartenpaket', type: 'card', cardId: randomCard.id, val: 40 };
+        }
+        if (stars === 4) {
+            if (roll < 0.4) return { icon: '🪙', amount: '+2.800 Gold', name: '4⭐ Legendärer Tresor', type: 'gold', val: 2800 };
+            if (roll < 0.7) return { icon: '💎', amount: '+55 Juwelen', name: '4⭐ Legendäre Juwelen', type: 'gems', val: 55 };
+            return { icon: randomCard.icon, amount: `x100 ${randomCard.name}`, name: '4⭐ Legendäres Kartenpaket', type: 'card', cardId: randomCard.id, val: 100 };
+        }
+        if (roll < 0.35) return { icon: '🪙', amount: '+7.500 Gold', name: '5⭐ CHAMPION JACKPOT!', type: 'gold', val: 7500 };
+        if (roll < 0.7) return { icon: '💎', amount: '+150 Juwelen', name: '5⭐ CHAMPION JUWELEN!', type: 'gems', val: 150 };
+        return { icon: randomCard.icon, amount: `x250 ${randomCard.name}`, name: '5⭐ CHAMPION MEGA-KARTEN!', type: 'card', cardId: randomCard.id, val: 250 };
+    }
+
+    triggerChestModal(chest) {
+        let initialStars = 1;
+        if (chest.tier === 'giant') initialStars = 2;
+        if (chest.tier === 'magic') initialStars = 3;
+        if (chest.tier === 'legendary_king') initialStars = 4;
+
+        this.openingChest = {
+            name: chest.name,
+            tier: chest.tier || 'lucky',
+            tapsLeft: 4,
+            stars: initialStars,
+            revealed: false,
+            reward: null
+        };
+
+        document.getElementById('chest-modal-title').textContent = chest.name.toUpperCase();
+        document.getElementById('chest-reward-display').classList.add('hidden');
+        document.getElementById('chest-reward-display').classList.remove('flex');
+        document.getElementById('chest-visual').classList.remove('hidden');
+        document.getElementById('chest-remaining-badge').classList.remove('hidden');
+        this.renderChestUpgradeState();
+
+        document.getElementById('chest-open-modal').classList.remove('hidden');
+    }
+
+    renderChestUpgradeState() {
+        const oc = this.openingChest;
+        if (!oc) return;
+        const meta = this.getStarLevelMeta(oc.stars);
+
+        const starsRow = document.getElementById('chest-stars-row');
+        starsRow.innerHTML = [1, 2, 3, 4, 5].map(s =>
+            `<span class="${s <= oc.stars ? 'scale-110 drop-shadow-[0_0_8px_#fde047]' : 'opacity-25'} transition-all">⭐</span>`
+        ).join('');
+
+        const banner = document.getElementById('chest-rarity-banner');
+        banner.textContent = meta.label;
+        banner.style.borderColor = meta.border;
+
+        const cube = document.getElementById('chest-visual');
+        cube.style.background = meta.cubeBg;
+        cube.style.borderColor = meta.border;
+        document.getElementById('chest-cube-emblem').textContent = meta.emblem;
+
+        document.getElementById('chest-remaining-badge').textContent = oc.tapsLeft;
+        document.getElementById('chest-modal-hint').textContent = oc.tapsLeft > 0
+            ? `TIPPE ${oc.tapsLeft}x ZUM VERBESSERN!`
+            : 'TIPPE ZUM EINSAMMELN!';
+    }
+
+    tapOpenChest() {
+        if (!this.openingChest) return;
+        const oc = this.openingChest;
+        const visual = document.getElementById('chest-visual');
+        visual.classList.remove('animate-chest-shake');
+        void visual.offsetWidth;
+        visual.classList.add('animate-chest-shake');
+
+        if (oc.tapsLeft > 0) {
+            oc.tapsLeft--;
+            let upgradeChance = 0.42;
+            if (oc.tier === 'gold_lucky') upgradeChance = 0.55;
+            if (oc.tier === 'giant') upgradeChance = 0.62;
+            if (oc.tier === 'magic') upgradeChance = 0.68;
+            if (oc.tier === 'legendary_king') upgradeChance = 0.78;
+
+            if (oc.stars < 5 && Math.random() < upgradeChance) {
+                oc.stars++;
+                sfx.playTowerDestroy();
+            } else {
+                sfx.playDeploy();
+            }
+            this.renderChestUpgradeState();
+
+            if (oc.tapsLeft === 0) {
+                oc.revealed = true;
+                oc.reward = this.buildSingleLuckyReward(oc.stars);
+                if (oc.reward.type === 'gold') this.gold += oc.reward.val;
+                if (oc.reward.type === 'gems') this.gems += oc.reward.val;
+                if (oc.reward.type === 'card' && oc.reward.cardId) {
+                    const prog = this.getCardProg(oc.reward.cardId);
+                    prog.count += oc.reward.val;
+                }
+
+                visual.classList.add('hidden');
+                document.getElementById('chest-remaining-badge').classList.add('hidden');
+                const rewardBox = document.getElementById('chest-reward-display');
+                rewardBox.classList.remove('hidden');
+                rewardBox.classList.add('flex');
+                document.getElementById('reward-item-icon').textContent = oc.reward.icon;
+                document.getElementById('reward-item-amount').textContent = oc.reward.amount;
+                document.getElementById('reward-item-name').textContent = oc.reward.name;
+            }
+            return;
+        }
+
+        document.getElementById('chest-open-modal').classList.add('hidden');
+        this.openingChest = null;
+        this.renderLobbyDeckBuilder();
+        this.updateLobbyUI();
+    }
+
+    getPassTiers() {
+        const tiers = [];
+        let cumulativeCrowns = 0;
+        for (let t = 1; t <= 30; t++) {
+            const crownsNeeded = Math.min(15, 3 + Math.floor((t - 1) * 0.45));
+            cumulativeCrowns += crownsNeeded;
+
+            let reward;
+            if (t === 30) {
+                reward = { icon: '👑', title: 'Mega-Königsbox (4⭐–5⭐)', desc: 'Finale Hauptbelohnung!', type: 'chest', tier: 'legendary_king' };
+            } else if (t % 5 === 0) {
+                const jokerAmt = 8 + Math.floor(t / 5) * 6;
+                reward = { icon: '🃏', title: `${jokerAmt}x Karten-Joker`, desc: 'Sofort auf beliebige Karte anwenden!', type: 'joker', val: jokerAmt };
+            } else if (t % 3 === 0) {
+                const chestTier = t >= 20 ? 'magic' : (t >= 10 ? 'gold_lucky' : 'lucky');
+                const chestLabel = t >= 20 ? 'Magie-Glücksbox' : (t >= 10 ? 'Gold-Lucky-Box' : 'Silber-Lucky-Box');
+                reward = { icon: t >= 20 ? '🔮' : '🎲', title: chestLabel, desc: '4x Tippen für 1⭐ bis 5⭐!', type: 'chest', tier: chestTier };
+            } else if (t % 2 === 0) {
+                const goldAmt = 150 + t * 45;
+                reward = { icon: '🪙', title: `${goldAmt.toLocaleString('de-DE')} Gold`, desc: 'Für Karten-Upgrades & Shop', type: 'gold', val: goldAmt };
+            } else {
+                const gemAmt = 5 + Math.floor(t * 0.8);
+                reward = { icon: '💎', title: `${gemAmt} Juwelen`, desc: 'Seltene Edelsteine', type: 'gems', val: gemAmt };
+            }
+
+            tiers.push({ tier: t, crownsNeeded, cumulativeCrowns, reward });
+        }
+        return tiers;
+    }
+
+    openPassModal() {
+        this.renderPassRoyaleModal();
+        document.getElementById('pass-royale-modal').classList.remove('hidden');
+    }
+
+    closePassModal() {
+        document.getElementById('pass-royale-modal').classList.add('hidden');
+    }
+
+    renderPassRoyaleModal() {
+        const tiers = this.getPassTiers();
+        const currentTierObj = tiers.find(t => this.passCrowns < t.cumulativeCrowns) || tiers[tiers.length - 1];
+        const prevCum = currentTierObj.cumulativeCrowns - currentTierObj.crownsNeeded;
+        const crownsInTier = Math.max(0, Math.min(currentTierObj.crownsNeeded, this.passCrowns - prevCum));
+
+        document.getElementById('pass-modal-tier-label').textContent = `Stufe ${currentTierObj.tier} / 30`;
+        document.getElementById('pass-modal-crown-progress').textContent = `${crownsInTier} / ${currentTierObj.crownsNeeded} 👑`;
+        document.getElementById('pass-modal-bar').style.width = `${Math.round((crownsInTier / currentTierObj.crownsNeeded) * 100)}%`;
+
+        const listEl = document.getElementById('pass-tiers-list');
+        listEl.innerHTML = tiers.map(item => {
+            const unlocked = this.passCrowns >= item.cumulativeCrowns;
+            const claimed = this.claimedPassTiers.includes(item.tier);
+            const isFinal = item.tier === 30;
+
+            let actionBtn = '';
+            if (claimed) {
+                actionBtn = `<span class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 font-clash text-xs text-emerald-400">ABGEHOLT ✓</span>`;
+            } else if (unlocked) {
+                actionBtn = `<button onclick="game.claimPassTier(${item.tier})" class="px-3.5 py-2 rounded-xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-300 hover:to-green-500 border-b-4 border-green-800 font-clash text-xs text-white animate-bounce cursor-pointer">EINSAMMELN</button>`;
+            } else {
+                actionBtn = `<span class="px-2.5 py-1 rounded-xl bg-slate-950/80 border border-white/10 font-clash text-xs text-slate-400">🔒 ${item.cumulativeCrowns} 👑</span>`;
+            }
+
+            return `
+                <div class="rounded-2xl p-2.5 border-2 ${isFinal ? 'bg-gradient-to-r from-amber-900/90 via-rose-900/80 to-purple-900/90 border-yellow-300' : (unlocked && !claimed ? 'bg-slate-800/95 border-amber-400' : 'bg-slate-900/85 border-slate-700')} flex items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl ${unlocked ? 'bg-amber-400 text-amber-950' : 'bg-slate-800 text-slate-300'} border border-white/30 font-clash text-sm flex items-center justify-center shrink-0" style="${unlocked ? 'text-shadow:none;' : ''}">
+                            ${item.tier}
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-slate-950/80 border border-amber-300/40 flex items-center justify-center text-2xl shrink-0">
+                            ${item.reward.icon}
+                        </div>
+                        <div>
+                            <div class="font-clash text-sm text-white leading-tight">${item.reward.title}</div>
+                            <div class="text-[10px] font-bold text-slate-300">${item.reward.desc}</div>
+                        </div>
+                    </div>
+                    <div class="shrink-0">${actionBtn}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    claimPassTier(tierNum) {
+        const tiers = this.getPassTiers();
+        const item = tiers.find(t => t.tier === tierNum);
+        if (!item || this.passCrowns < item.cumulativeCrowns || this.claimedPassTiers.includes(tierNum)) return;
+
+        this.claimedPassTiers.push(tierNum);
+
+        if (item.reward.type === 'gold') {
+            this.gold += item.reward.val;
+            sfx.playDeploy();
+            this.showToast(`+${item.reward.val.toLocaleString('de-DE')} Gold aus Pass Royale! 🪙`);
+            this.checkPassLoopReset();
+        } else if (item.reward.type === 'gems') {
+            this.gems += item.reward.val;
+            sfx.playDeploy();
+            this.showToast(`+${item.reward.val} Juwelen aus Pass Royale! 💎`);
+            this.checkPassLoopReset();
+        } else if (item.reward.type === 'chest') {
+            this.triggerChestModal({ name: item.reward.title, icon: item.reward.icon, tier: item.reward.tier });
+            this.checkPassLoopReset();
+        } else if (item.reward.type === 'joker') {
+            this.openJokerPicker(item.reward.val, tierNum);
+        }
+
+        this.renderPassRoyaleModal();
+        this.updateLobbyUI();
+    }
+
+    updateLobbyUI() {
+        const goldEl = document.getElementById('hud-gold');
+        const gemsEl = document.getElementById('hud-gems');
+        const trophiesEl = document.getElementById('hud-trophies');
+        if (goldEl) goldEl.textContent = this.gold.toLocaleString('de-DE');
+        if (gemsEl) gemsEl.textContent = this.gems.toLocaleString('de-DE');
+        if (trophiesEl) trophiesEl.textContent = this.trophies.toLocaleString('de-DE');
+
+        const kingLvl = 1 + Math.floor(this.kingXp / 100);
+        const lvlEl = document.getElementById('hud-level');
+        const xpFillEl = document.getElementById('hud-xp-fill');
+        if (lvlEl) lvlEl.textContent = kingLvl;
+        if (xpFillEl) xpFillEl.style.width = `${Math.max(8, this.kingXp % 100)}%`;
+
+        const tiers = this.getPassTiers();
+        const currentTierObj = tiers.find(t => this.passCrowns < t.cumulativeCrowns) || tiers[tiers.length - 1];
+        const prevCum = currentTierObj.cumulativeCrowns - currentTierObj.crownsNeeded;
+        const crownsInTier = Math.max(0, Math.min(currentTierObj.crownsNeeded, this.passCrowns - prevCum));
+        const tierEl = document.getElementById('hud-pass-tier');
+        const crownsEl = document.getElementById('hud-pass-crowns');
+        if (tierEl) tierEl.textContent = currentTierObj.tier;
+        if (crownsEl) crownsEl.textContent = `${crownsInTier}/${currentTierObj.crownsNeeded}`;
+
+        const subEl = document.getElementById('hud-clan-subtitle');
+        const noClanView = document.getElementById('no-clan-view');
+        const joinedClanView = document.getElementById('joined-clan-view');
+        if (this.clanName) {
+            if (subEl) subEl.textContent = this.clanName;
+            if (noClanView) noClanView.classList.add('hidden');
+            if (joinedClanView) joinedClanView.classList.remove('hidden');
+            const activeClanNameEl = document.getElementById('active-clan-name');
+            if (activeClanNameEl) activeClanNameEl.textContent = this.clanName;
+        } else {
+            if (subEl) subEl.textContent = 'Kein Clan';
+            if (noClanView) noClanView.classList.remove('hidden');
+            if (joinedClanView) joinedClanView.classList.add('hidden');
+        }
+
+        // Arena Progress
+        const arenaNum = 1 + Math.floor(this.trophies / 300);
+        const arenaNames = ['Koboldstadion', 'Knochengrube', 'Barbarenschüssel', 'P.E.K.K.A-Spielplatz', 'Zaubertal', 'Königliche Arena'];
+        const arenaTitle = arenaNames[Math.min(arenaNames.length - 1, arenaNum - 1)];
+        const arenaEl = document.getElementById('lobby-arena-name');
+        if (arenaEl) arenaEl.textContent = `Arena ${arenaNum} • ${arenaTitle}`;
+        const barEl = document.getElementById('lobby-trophy-bar');
+        if (barEl) barEl.style.width = `${Math.max(4, ((this.trophies % 300) / 300) * 100)}%`;
+
+        // Trophy Road unclaimed reward badge
+        const unclaimedTr = this.getTrophyRoadMilestones().filter(m => this.trophies >= m.trophies && !this.claimedTrophyMilestones.includes(m.trophies)).length;
+        const trBadge = document.getElementById('trophy-road-badge');
+        if (trBadge) {
+            if (unclaimedTr > 0) {
+                trBadge.textContent = unclaimedTr;
+                trBadge.classList.remove('hidden');
+            } else {
+                trBadge.classList.add('hidden');
+            }
+        }
+
+        this.renderChestSlots();
+    }
+
+    getTrophyRoadMilestones() {
+        return [
+            { trophies: 30, arena: 'Arena 1 • Koboldstadion', icon: '🪙', title: '200 Gold', type: 'gold', val: 200 },
+            { trophies: 60, arena: 'Arena 1 • Koboldstadion', icon: '🎲', title: 'Silber-Lucky-Box', type: 'chest', tier: 'lucky' },
+            { trophies: 100, arena: 'Arena 1 • Koboldstadion', icon: '🃏', title: '10x Karten-Joker', type: 'joker', val: 10 },
+            { trophies: 150, arena: 'Arena 1 • Koboldstadion', icon: '💎', title: '15 Juwelen', type: 'gems', val: 15 },
+            { trophies: 220, arena: 'Arena 1 • Koboldstadion', icon: '✨', title: 'Gold-Lucky-Box', type: 'chest', tier: 'gold_lucky' },
+            { trophies: 300, arena: 'Arena 2 • Knochengrube', icon: '🪙', title: '500 Gold', type: 'gold', val: 500 },
+            { trophies: 400, arena: 'Arena 2 • Knochengrube', icon: '🃏', title: '20x Karten-Joker', type: 'joker', val: 20 },
+            { trophies: 500, arena: 'Arena 2 • Knochengrube', icon: '📦', title: 'Riesen-Glücksbox', type: 'chest', tier: 'giant' },
+            { trophies: 600, arena: 'Arena 3 • Barbarenschüssel', icon: '💎', title: '30 Juwelen', type: 'gems', val: 30 },
+            { trophies: 750, arena: 'Arena 3 • Barbarenschüssel', icon: '🪙', title: '1.000 Gold', type: 'gold', val: 1000 },
+            { trophies: 900, arena: 'Arena 4 • P.E.K.K.A-Spielplatz', icon: '🔮', title: 'Magie-Glücksbox', type: 'chest', tier: 'magic' },
+            { trophies: 1050, arena: 'Arena 4 • P.E.K.K.A-Spielplatz', icon: '🃏', title: '40x Karten-Joker', type: 'joker', val: 40 },
+            { trophies: 1200, arena: 'Arena 5 • Zaubertal', icon: '🪙', title: '2.000 Gold', type: 'gold', val: 2000 },
+            { trophies: 1350, arena: 'Arena 5 • Zaubertal', icon: '💎', title: '50 Juwelen', type: 'gems', val: 50 },
+            { trophies: 1500, arena: 'Arena 6 • Königliche Arena', icon: '👑', title: 'Legendäre Königs-Box', type: 'chest', tier: 'legendary_king' },
+            { trophies: 1800, arena: 'Arena 6 • Königliche Arena', icon: '🃏', title: '75x Karten-Joker', type: 'joker', val: 75 },
+            { trophies: 2100, arena: 'Arena 6 • Königliche Arena', icon: '🪙', title: '4.000 Gold', type: 'gold', val: 4000 },
+            { trophies: 2500, arena: 'Arena 6 • Königliche Arena', icon: '👑', title: 'Champion-Königsbox', type: 'chest', tier: 'legendary_king' }
+        ];
+    }
+
+    openTrophyRoadModal() {
+        this.renderTrophyRoadModal();
+        document.getElementById('trophy-road-modal').classList.remove('hidden');
+    }
+
+    closeTrophyRoadModal() {
+        document.getElementById('trophy-road-modal').classList.add('hidden');
+    }
+
+    renderTrophyRoadModal() {
+        const milestones = this.getTrophyRoadMilestones();
+        document.getElementById('tr-modal-subtitle').textContent = `Deine Trophäen: ${this.trophies.toLocaleString('de-DE')} 🏆`;
+
+        const listEl = document.getElementById('trophy-road-list');
+        let lastArena = '';
+        listEl.innerHTML = milestones.map(m => {
+            const unlocked = this.trophies >= m.trophies;
+            const claimed = this.claimedTrophyMilestones.includes(m.trophies);
+            let headerHtml = '';
+            if (m.arena !== lastArena) {
+                lastArena = m.arena;
+                headerHtml = `
+                    <div class="mt-1 mb-0.5 px-3 py-1 rounded-xl bg-sky-900/80 border border-sky-400/50 font-clash text-xs text-amber-300 flex items-center justify-between">
+                        <span>🏟️ ${m.arena}</span>
+                        <span class="text-[10px] text-sky-200">${m.trophies} 🏆</span>
+                    </div>
+                `;
+            }
+
+            let actionBtn = '';
+            if (claimed) {
+                actionBtn = `<span class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 font-clash text-xs text-emerald-400">ABGEHOLT ✓</span>`;
+            } else if (unlocked) {
+                actionBtn = `<button onclick="game.claimTrophyMilestone(${m.trophies})" class="px-3.5 py-2 rounded-xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-300 hover:to-green-500 border-b-4 border-green-800 font-clash text-xs text-white animate-bounce cursor-pointer">EINSAMMELN</button>`;
+            } else {
+                actionBtn = `<span class="px-2.5 py-1 rounded-xl bg-slate-950/80 border border-white/10 font-clash text-xs text-slate-400">🔒 ${m.trophies} 🏆</span>`;
+            }
+
+            return `
+                ${headerHtml}
+                <div class="rounded-2xl p-2.5 border-2 ${unlocked && !claimed ? 'bg-slate-800/95 border-amber-400 shadow-lg' : 'bg-slate-900/85 border-slate-700'} flex items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-2.5">
+                        <div class="px-2.5 py-1.5 rounded-xl ${unlocked ? 'bg-amber-400 text-amber-950' : 'bg-slate-800 text-slate-400'} border border-white/25 font-clash text-xs shrink-0" style="${unlocked ? 'text-shadow:none;' : ''}">
+                            ${m.trophies} 🏆
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-slate-950/80 border border-sky-400/40 flex items-center justify-center text-2xl shrink-0">
+                            ${m.icon}
+                        </div>
+                        <div>
+                            <div class="font-clash text-sm text-white leading-tight">${m.title}</div>
+                            <div class="text-[10px] font-bold text-slate-400">Trophäen-Meilenstein</div>
+                        </div>
+                    </div>
+                    <div class="shrink-0">${actionBtn}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    claimTrophyMilestone(trophiesReq) {
+        const m = this.getTrophyRoadMilestones().find(item => item.trophies === trophiesReq);
+        if (!m || this.trophies < m.trophies || this.claimedTrophyMilestones.includes(trophiesReq)) return;
+
+        this.claimedTrophyMilestones.push(trophiesReq);
+
+        if (m.type === 'gold') {
+            this.gold += m.val;
+            sfx.playDeploy();
+            this.showToast(`+${m.val.toLocaleString('de-DE')} Gold vom Trophäenpfad! 🪙`);
+        } else if (m.type === 'gems') {
+            this.gems += m.val;
+            sfx.playDeploy();
+            this.showToast(`+${m.val} Juwelen vom Trophäenpfad! 💎`);
+        } else if (m.type === 'chest') {
+            this.triggerChestModal({ name: m.title, icon: m.icon, tier: m.tier });
+        } else if (m.type === 'joker') {
+            this.openJokerPicker(m.val);
+        }
+
+        this.renderTrophyRoadModal();
+        this.updateLobbyUI();
+    }
+
+    openJokerPicker(amount, sourceTier = null) {
+        this.pendingJoker = { amount, sourceTier };
+        document.getElementById('joker-picker-subtitle').textContent = `Wähle sofort eine Karte für +${amount} Kopien aus!`;
+
+        const grid = document.getElementById('joker-cards-grid');
+        grid.innerHTML = CARD_DEFS.map(c => {
+            const prog = this.getCardProg(c.id);
+            const req = this.getUpgradeRequirement(prog.level);
+            return `
+                <div onclick="game.applyJokerToCard('${c.id}')" class="cursor-pointer rounded-xl border-2 rarity-${c.rarity} p-1.5 flex flex-col items-center relative shadow-md hover:scale-105 active:scale-95 transition">
+                    <span class="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-fuchsia-600 border border-white font-clash text-[10px] flex items-center justify-center">${c.cost}</span>
+                    <span class="text-2xl my-0.5">${c.icon}</span>
+                    <span class="text-[9px] font-black text-white truncate w-full text-center">${c.name}</span>
+                    <span class="text-[8px] font-bold text-amber-300">Lvl ${prog.level} (${prog.count}/${req.cardsNeeded})</span>
+                </div>
+            `;
+        }).join('');
+
+        document.getElementById('joker-picker-modal').classList.remove('hidden');
+    }
+
+    applyJokerToCard(cardId) {
+        if (!this.pendingJoker) return;
+        const { amount } = this.pendingJoker;
+        const card = CARD_DEFS.find(c => c.id === cardId);
+        const prog = this.getCardProg(cardId);
+        prog.count += amount;
+
+        this.pendingJoker = null;
+        document.getElementById('joker-picker-modal').classList.add('hidden');
+
+        sfx.playTowerDestroy();
+        this.showToast(`+${amount}x ${card.name} durch Joker erhalten! 🃏`);
+
+        this.checkPassLoopReset();
+        if (!document.getElementById('pass-royale-modal').classList.contains('hidden')) {
+            this.renderPassRoyaleModal();
+        }
+        this.renderLobbyDeckBuilder();
+        this.updateLobbyUI();
+    }
+
+    checkPassLoopReset() {
+        // When all 30 tiers have been claimed, Pass Royale restarts cleanly from Tier 1!
+        if (this.claimedPassTiers.length >= 30) {
+            const tiers = this.getPassTiers();
+            const maxNeeded = tiers[tiers.length - 1].cumulativeCrowns;
+            this.passCrowns = Math.max(0, this.passCrowns - maxNeeded);
+            this.claimedPassTiers = [];
+            this.showToast('🎉 Alle 30 Stufen geschafft! Pass Royale startet von vorne! 🔄');
+        }
+    }
+
+    getCardProg(cardId) {
+        if (!this.cardProgress[cardId]) {
+            this.cardProgress[cardId] = { level: 1, count: 0 };
+        }
+        return this.cardProgress[cardId];
+    }
+
+    getUpgradeRequirement(level) {
+        // Real Clash Royale style scaling: Level 1->2 needs 2 cards & 50 Gold, Level 2->3 needs 4 cards & 150 Gold, etc.
+        const cardsNeeded = Math.min(400, Math.pow(2, level));
+        const goldNeeded = level * level * 50;
+        return { cardsNeeded, goldNeeded };
+    }
+
+    getStatMultiplier(level) {
+        // +10% HP & Damage per level just like real Clash Royale!
+        return Math.pow(1.10, level - 1);
+    }
+
+    renderLobbyDeckBuilder() {
+        const deckGrid = document.getElementById('active-deck-grid');
+        const collGrid = document.getElementById('card-collection-grid');
+        if (!deckGrid || !collGrid) return;
+
+        const deckCards = this.selectedDeckIds.map(id => CARD_DEFS.find(c => c.id === id));
+        const avg = (deckCards.reduce((sum, c) => sum + c.cost, 0) / 8).toFixed(1);
+        document.getElementById('avg-elixir').textContent = avg;
+        document.getElementById('lobby-deck-lead-icon').textContent = deckCards[0].icon;
+        document.getElementById('collection-count').textContent = CARD_DEFS.length;
+
+        const renderCardTile = (c, onClickFn, isDeckSlot = false) => {
+            const prog = this.getCardProg(c.id);
+            const req = this.getUpgradeRequirement(prog.level);
+            const canUpgrade = prog.count >= req.cardsNeeded;
+            const pct = Math.min(100, Math.round((prog.count / req.cardsNeeded) * 100));
+            const highlightClass = isDeckSlot && this.pendingEquipCardId ? 'ring-4 ring-emerald-400 animate-pulse' : '';
+
+            return `
+                <div onclick="${onClickFn}" class="cursor-pointer rounded-xl border-2 rarity-${c.rarity} p-1.5 flex flex-col items-center relative shadow-md hover:scale-105 transition ${highlightClass}">
+                    <span class="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-fuchsia-600 border border-white font-clash text-[10px] flex items-center justify-center">${c.cost}</span>
+                    ${canUpgrade ? `<span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-emerald-500 border border-white font-clash text-[10px] text-white flex items-center justify-center animate-bounce">⬆</span>` : ''}
+                    <span class="text-2xl my-0.5">${c.icon}</span>
+                    <span class="text-[9px] font-black text-white truncate w-full text-center">${c.name}</span>
+                    <span class="text-[8px] font-bold text-amber-300">Lvl ${prog.level}</span>
+                    <div class="w-full h-2.5 bg-slate-950/90 rounded-full border border-white/20 mt-0.5 overflow-hidden relative flex items-center justify-center">
+                        <div class="absolute left-0 top-0 bottom-0 ${canUpgrade ? 'bg-emerald-500' : 'bg-sky-500'}" style="width: ${pct}%;"></div>
+                        <span class="relative z-10 text-[7px] font-black text-white leading-none">${prog.count}/${req.cardsNeeded}</span>
+                    </div>
+                </div>
+            `;
+        };
+
+        deckGrid.innerHTML = deckCards.map((c, idx) =>
+            renderCardTile(c, `game.handleDeckCardTap('${c.id}', ${idx})`, true)
+        ).join('');
+
+        const benchCards = CARD_DEFS.filter(c => !this.selectedDeckIds.includes(c.id));
+        collGrid.innerHTML = benchCards.map(c =>
+            renderCardTile(c, `game.openCardDetail('${c.id}')`, false)
+        ).join('');
+    }
+
+    handleDeckCardTap(cardId, deckIdx) {
+        if (this.pendingEquipCardId) {
+            const newId = this.pendingEquipCardId;
+            this.selectedDeckIds[deckIdx] = newId;
+            this.pendingEquipCardId = null;
+            this.renderLobbyDeckBuilder();
+            this.updateLobbyUI();
+            const newCard = CARD_DEFS.find(c => c.id === newId);
+            this.showToast(`${newCard.name} ins Deck eingewechselt! ✅`);
+            return;
+        }
+        this.openCardDetail(cardId);
+    }
+
+    openCardDetail(cardId) {
+        const card = CARD_DEFS.find(c => c.id === cardId);
+        if (!card) return;
+        this.inspectedCardId = cardId;
+
+        const prog = this.getCardProg(cardId);
+        const req = this.getUpgradeRequirement(prog.level);
+        const mult = this.getStatMultiplier(prog.level);
+        const nextMult = this.getStatMultiplier(prog.level + 1);
+        const canUpgrade = prog.count >= req.cardsNeeded && this.gold >= req.goldNeeded;
+        const hasEnoughCards = prog.count >= req.cardsNeeded;
+
+        const rarityLabels = {
+            common: 'Gewöhnlich',
+            rare: 'Selten',
+            epic: 'Episch',
+            legendary: 'Legendär'
+        };
+        const typeLabels = {
+            troop: 'Truppe',
+            building: 'Gebäude',
+            spell: 'Zauber',
+            spell_zap: 'Zauber',
+            spell_log: 'Zauber',
+            spell_barrel: 'Zauber'
+        };
+
+        document.getElementById('cd-name').textContent = card.name;
+        document.getElementById('cd-rarity').textContent = rarityLabels[card.rarity] || 'Gewöhnlich';
+        document.getElementById('cd-type').textContent = typeLabels[card.type] || 'Truppe';
+        document.getElementById('cd-cost').textContent = card.cost;
+        document.getElementById('cd-icon').textContent = card.icon;
+        document.getElementById('cd-level-badge').textContent = `Level ${prog.level}`;
+
+        const frame = document.getElementById('cd-card-frame');
+        frame.className = `w-20 h-24 rounded-2xl border-2 rarity-${card.rarity} flex flex-col items-center justify-between p-1.5 relative shrink-0 shadow-lg`;
+
+        document.getElementById('cd-progress-text').textContent = `${prog.count} / ${req.cardsNeeded}`;
+        const pct = Math.min(100, Math.round((prog.count / req.cardsNeeded) * 100));
+        document.getElementById('cd-progress-fill').style.width = `${pct}%`;
+
+        const hint = document.getElementById('cd-upgrade-hint');
+        if (canUpgrade) {
+            hint.textContent = 'Bereit zum Verbessern! ⬆️';
+            hint.className = 'text-[11px] font-bold text-emerald-300 mt-1.5';
+        } else if (hasEnoughCards) {
+            hint.textContent = `Noch ${req.goldNeeded - this.gold} Gold nötig!`;
+            hint.className = 'text-[11px] font-bold text-amber-300 mt-1.5';
+        } else {
+            hint.textContent = `Noch ${req.cardsNeeded - prog.count} Karten nötig`;
+            hint.className = 'text-[11px] font-bold text-slate-300 mt-1.5';
+        }
+
+        const stats = [];
+        if (card.hp) {
+            const curHp = Math.round(card.hp * mult);
+            const bonusHp = Math.round(card.hp * nextMult) - curHp;
+            stats.push({ icon: '❤️', label: 'Trefferpunkte', val: `${curHp}`, bonus: `+${bonusHp}` });
+        }
+        if (card.dmg) {
+            const curDmg = Math.round(card.dmg * mult);
+            const bonusDmg = Math.round(card.dmg * nextMult) - curDmg;
+            stats.push({ icon: '⚔️', label: 'Schaden', val: `${curDmg}`, bonus: `+${bonusDmg}` });
+        }
+        if (card.dmg && card.hitSpeed) {
+            const dps = Math.round((card.dmg * mult) / card.hitSpeed);
+            stats.push({ icon: '💥', label: 'Schaden/Sek.', val: `${dps}`, bonus: '' });
+        }
+        if (card.towerDmg) {
+            const curTd = Math.round(card.towerDmg * mult);
+            const bonusTd = Math.round(card.towerDmg * nextMult) - curTd;
+            stats.push({ icon: '🏰', label: 'Turmschaden', val: `${curTd}`, bonus: `+${bonusTd}` });
+        }
+        if (card.range) {
+            stats.push({ icon: '🎯', label: 'Reichweite', val: `${card.range}`, bonus: '' });
+        }
+        if (card.speed) {
+            const spdTxt = card.speed >= 2.2 ? 'Sehr schnell' : (card.speed >= 1.7 ? 'Schnell' : (card.speed >= 1.3 ? 'Mittel' : 'Langsam'));
+            stats.push({ icon: '👟', label: 'Tempo', val: spdTxt, bonus: '' });
+        }
+        if (card.targetType) {
+            const tgtTxt = card.targetType === 'all' ? 'Luft & Boden' : (card.targetType === 'buildings' ? 'Nur Gebäude' : 'Boden');
+            stats.push({ icon: '👁️', label: 'Ziele', val: tgtTxt, bonus: '' });
+        }
+        if (card.count && card.count > 1) {
+            stats.push({ icon: '👥', label: 'Anzahl', val: `x${card.count}`, bonus: '' });
+        }
+
+        document.getElementById('cd-stats-grid').innerHTML = stats.map(s => `
+            <div class="bg-slate-900/90 border border-white/10 rounded-xl px-2.5 py-2 flex items-center gap-2">
+                <span class="text-lg">${s.icon}</span>
+                <div>
+                    <div class="text-[10px] text-slate-400 font-bold leading-none">${s.label}</div>
+                    <div class="font-clash text-sm text-white leading-tight mt-0.5">
+                        ${s.val} ${s.bonus ? `<span class="text-emerald-400 text-[11px]">${s.bonus}</span>` : ''}
+                    </div>
+                </div>
+            </div>
+        `).join('');
+
+        const upgBtn = document.getElementById('cd-upgrade-btn');
+        document.getElementById('cd-upgrade-cost').textContent = `${req.goldNeeded.toLocaleString('de-DE')} 🪙`;
+        if (canUpgrade) {
+            upgBtn.classList.remove('opacity-50', 'grayscale');
+        } else {
+            upgBtn.classList.add('opacity-50', 'grayscale');
+        }
+
+        const inDeck = this.selectedDeckIds.includes(cardId);
+        const useBtn = document.getElementById('cd-use-btn');
+        const useLbl = document.getElementById('cd-use-label');
+        if (inDeck) {
+            useLbl.textContent = 'IM DECK ✓';
+            useBtn.classList.add('opacity-60');
+        } else {
+            useLbl.textContent = 'BENUTZEN';
+            useBtn.classList.remove('opacity-60');
+        }
+
+        document.getElementById('card-detail-modal').classList.remove('hidden');
+    }
+
+    closeCardDetail() {
+        document.getElementById('card-detail-modal').classList.add('hidden');
+        this.inspectedCardId = null;
+    }
+
+    upgradeInspectedCard() {
+        if (!this.inspectedCardId) return;
+        const card = CARD_DEFS.find(c => c.id === this.inspectedCardId);
+        const prog = this.getCardProg(this.inspectedCardId);
+        const req = this.getUpgradeRequirement(prog.level);
+
+        if (prog.count < req.cardsNeeded) {
+            sfx.playError();
+            this.showToast(`Nicht genug ${card.name}-Karten!`);
+            return;
+        }
+        if (this.gold < req.goldNeeded) {
+            sfx.playError();
+            this.showToast(`Nicht genug Gold (${req.goldNeeded} 🪙 benötigt)!`);
+            return;
+        }
+
+        prog.count -= req.cardsNeeded;
+        this.gold -= req.goldNeeded;
+        prog.level += 1;
+        this.kingXp += prog.level * 15;
+
+        sfx.playTowerDestroy();
+        this.showToast(`${card.name} auf Level ${prog.level} verbessert! ⬆️`);
+        this.openCardDetail(this.inspectedCardId);
+        this.renderLobbyDeckBuilder();
+        this.updateLobbyUI();
+    }
+
+    useInspectedCard() {
+        if (!this.inspectedCardId) return;
+        if (this.selectedDeckIds.includes(this.inspectedCardId)) {
+            this.showToast('Diese Karte ist bereits in deinem Deck!');
+            this.closeCardDetail();
+            return;
+        }
+        this.pendingEquipCardId = this.inspectedCardId;
+        this.closeCardDetail();
+        this.renderLobbyDeckBuilder();
+        this.showToast('Tippe oben auf eine Karte im Deck zum Ersetzen! 🔄');
+    }
+
+    toggleLobbyMusic() {
+        sfx.musicEnabled = !sfx.musicEnabled;
+        const btn = document.getElementById('lobby-music-btn');
+        if (btn) btn.textContent = sfx.musicEnabled ? '🎵' : '🔇';
+        if (sfx.musicEnabled) {
+            sfx.startLobbyMusic();
+            this.showToast('Hauptmenü-Musik an 🎵');
+        } else {
+            sfx.stopLobbyMusic();
+            this.showToast('Hauptmenü-Musik aus 🔇');
+        }
+    }
+
+    buyShopChest(name, cost, currency, tier = 'lucky') {
+        if (currency === 'free') {
+            if (this.freeChestClaimed) {
+                this.showToast('Gratis-Box wurde bereits abgeholt!');
+                return;
+            }
+            this.freeChestClaimed = true;
+            const btn = document.getElementById('shop-free-btn');
+            if (btn) {
+                btn.textContent = 'ABGEHOLT';
+                btn.classList.replace('bg-emerald-500', 'bg-slate-600');
+            }
+            this.triggerChestModal({ name: 'Gratis-Glücksbox', icon: '🎲', tier: 'free' });
+            return;
+        }
+        if (currency === 'gold') {
+            if (this.gold < cost) {
+                this.showToast('Nicht genug Gold! Gewinne Kämpfe für Boxen.');
+                return;
+            }
+            this.gold -= cost;
+            this.updateLobbyUI();
+            this.triggerChestModal({ name, icon: '🎲', tier });
+            return;
+        }
+        if (currency === 'gems') {
+            if (this.gems < cost) {
+                this.showToast('Nicht genug Juwelen!');
+                return;
+            }
+            this.gems -= cost;
+            this.updateLobbyUI();
+            this.triggerChestModal({ name, icon: '👑', tier });
+        }
+    }
+
+    // --- ARENA COORDINATES & RESIZING ---
+    resize() {
+        const rect = this.wrapper.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        this.canvas.width = rect.width * dpr;
+        this.canvas.height = rect.height * dpr;
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const scaleX = rect.width / GRID_W;
+        const scaleY = rect.height / GRID_H;
+        this.tileSize = Math.min(scaleX, scaleY);
+        this.offsetX = (rect.width - GRID_W * this.tileSize) / 2;
+        this.offsetY = (rect.height - GRID_H * this.tileSize) / 2;
+    }
+
+    screenToGrid(sx, sy) {
+        const rect = this.canvas.getBoundingClientRect();
+        const x = sx - rect.left - this.offsetX;
+        const y = sy - rect.top - this.offsetY;
+        return {
+            gx: x / this.tileSize,
+            gy: y / this.tileSize
+        };
+    }
+
+    bindEvents() {
+        window.addEventListener('resize', () => this.resize());
+
+        const unlockLobbyAudio = () => {
+            if (!this.running && sfx.musicEnabled && !sfx.musicPlaying) {
+                sfx.startLobbyMusic();
+            }
+        };
+        document.getElementById('main-lobby').addEventListener('pointerdown', unlockLobbyAudio);
+
+        document.getElementById('sound-btn').addEventListener('click', () => {
+            sfx.enabled = !sfx.enabled;
+            document.getElementById('sound-btn').textContent = sfx.enabled ? '🔊' : '🔇';
+            if (!sfx.enabled) sfx.stopLobbyMusic();
+        });
+
+        document.getElementById('start-btn').addEventListener('click', async () => {
+            await sfx.init();
+            sfx.stopLobbyMusic();
+            document.getElementById('main-lobby').classList.add('hidden');
+            document.getElementById('battle-hud-top').classList.remove('hidden');
+            document.getElementById('battle-hud-bottom').classList.remove('hidden');
+            this.resize();
+            this.startMatch();
+        });
+
+        document.getElementById('restart-btn').addEventListener('click', () => {
+            document.getElementById('gameover-overlay').classList.add('hidden');
+            this.startMatch();
+        });
+
+        document.getElementById('return-lobby-btn').addEventListener('click', () => {
+            document.getElementById('gameover-overlay').classList.add('hidden');
+            document.getElementById('battle-hud-top').classList.add('hidden');
+            document.getElementById('battle-hud-bottom').classList.add('hidden');
+            document.getElementById('main-lobby').classList.remove('hidden');
+            sfx.startLobbyMusic();
+            this.updateLobbyUI();
+            this.renderLobbyDeckBuilder();
+        });
+
+        const handleMove = (clientX, clientY) => {
+            if (!this.running || this.selectedCardIndex === null) {
+                this.pointerGrid = null;
+                return;
+            }
+            this.pointerGrid = this.screenToGrid(clientX, clientY);
+        };
+
+        const handleDeploy = (clientX, clientY) => {
+            if (!this.running || this.selectedCardIndex === null) return;
+            const pos = this.screenToGrid(clientX, clientY);
+            this.tryPlayPlayerCard(this.selectedCardIndex, pos.gx, pos.gy);
+        };
+
+        this.canvas.addEventListener('mousemove', (e) => handleMove(e.clientX, e.clientY));
+        this.canvas.addEventListener('mousedown', (e) => handleDeploy(e.clientX, e.clientY));
+
+        this.canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                handleMove(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+
+        this.canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                handleMove(e.touches[0].clientX, e.touches[0].clientY);
+                handleDeploy(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+    }
+
+    startMatch() {
+        this.running = true;
+        this.timeLeft = 180;
+        this.overtime = false;
+        this.playerElixir = 5;
+        this.aiElixir = 5;
+        this.playerCrowns = 0;
+        this.aiCrowns = 0;
+        this.selectedCardIndex = null;
+        this.units = [];
+        this.projectiles = [];
+        this.logs = [];
+        this.effects = [];
+        document.getElementById('overtime-badge').classList.add('hidden');
+
+        const chosenCards = this.selectedDeckIds.map(id => CARD_DEFS.find(c => c.id === id));
+        const shuffled = [...chosenCards].sort(() => Math.random() - 0.5);
+        this.playerHand = shuffled.slice(0, 4);
+        this.playerNext = shuffled[4];
+        this.playerDeck = shuffled.slice(5);
+
+        const aiShuffled = [...CARD_DEFS].sort(() => Math.random() - 0.5).slice(0, 8);
+        this.aiHand = aiShuffled.slice(0, 4);
+        this.aiNext = aiShuffled[4];
+        this.aiDeck = aiShuffled.slice(5);
+
+        // Realistic Clash Royale Matchmaking:
+        // Scales with BOTH your Trophies AND your average Deck Level, with +/- 1 level variance (never exact mirror!)
+        const playerAvgLvl = this.selectedDeckIds.reduce((sum, id) => sum + this.getCardProg(id).level, 0) / 8;
+        const trophyBaseLvl = 1 + Math.floor(this.trophies / 150);
+        const blendedLvl = Math.round((playerAvgLvl * 0.65) + (trophyBaseLvl * 0.35));
+        const varianceOptions = [-1, 0, 1];
+        const variance = varianceOptions[Math.floor(Math.random() * varianceOptions.length)];
+        this.matchEnemyLevel = Math.max(1, blendedLvl + variance);
+
+        const arenaNum = 1 + Math.floor(this.trophies / 300);
+        const enemyHudEl = document.getElementById('hud-enemy-arena');
+        if (enemyHudEl) enemyHudEl.textContent = `Arena ${arenaNum} • Lvl ${this.matchEnemyLevel}`;
+
+        this.initTowers();
+        this.updateHUD();
+        this.renderHand();
+
+        this.lastTime = performance.now();
+        requestAnimationFrame((t) => this.loop(t));
+    }
+
+    initTowers() {
+        const playerKingLvl = 1 + Math.floor(this.kingXp / 100);
+        const pMult = this.getStatMultiplier(playerKingLvl);
+        const eMult = this.getStatMultiplier(this.matchEnemyLevel || 1);
+
+        this.towers = [
+            { id: 'p_left', team: 'player', kind: 'princess', gx: 3.5, gy: 25.5, radius: 1.3, hp: Math.round(2534 * pMult), maxHp: Math.round(2534 * pMult), dmg: Math.round(90 * pMult), range: 7.5, hitSpeed: 0.8, cooldown: 0, active: true, destroyed: false },
+            { id: 'p_right', team: 'player', kind: 'princess', gx: 14.5, gy: 25.5, radius: 1.3, hp: Math.round(2534 * pMult), maxHp: Math.round(2534 * pMult), dmg: Math.round(90 * pMult), range: 7.5, hitSpeed: 0.8, cooldown: 0, active: true, destroyed: false },
+            { id: 'p_king', team: 'player', kind: 'king', gx: 9.0, gy: 29.0, radius: 1.7, hp: Math.round(4008 * pMult), maxHp: Math.round(4008 * pMult), dmg: Math.round(109 * pMult), range: 7.0, hitSpeed: 1.0, cooldown: 0, active: false, destroyed: false },
+
+            { id: 'e_left', team: 'enemy', kind: 'princess', gx: 3.5, gy: 6.5, radius: 1.3, hp: Math.round(2534 * eMult), maxHp: Math.round(2534 * eMult), dmg: Math.round(90 * eMult), range: 7.5, hitSpeed: 0.8, cooldown: 0, active: true, destroyed: false },
+            { id: 'e_right', team: 'enemy', kind: 'princess', gx: 14.5, gy: 6.5, radius: 1.3, hp: Math.round(2534 * eMult), maxHp: Math.round(2534 * eMult), dmg: Math.round(90 * eMult), range: 7.5, hitSpeed: 0.8, cooldown: 0, active: true, destroyed: false },
+            { id: 'e_king', team: 'enemy', kind: 'king', gx: 9.0, gy: 3.0, radius: 1.7, hp: Math.round(4008 * eMult), maxHp: Math.round(4008 * eMult), dmg: Math.round(109 * eMult), range: 7.0, hitSpeed: 1.0, cooldown: 0, active: false, destroyed: false }
+        ];
+    }
+
+    isValidDeployZone(team, gx, gy, card) {
+        if (gx < 0.5 || gx > GRID_W - 0.5 || gy < 0.5 || gy > GRID_H - 0.5) return false;
+        if (card.type === 'spell' || card.type === 'spell_zap' || card.type === 'spell_barrel') return true;
+
+        if (card.type === 'spell_log') {
+            return team === 'player' ? gy >= RIVER_Y + 0.5 : gy <= RIVER_Y - 0.5;
+        }
+
+        if (gy > RIVER_Y - 1.1 && gy < RIVER_Y + 1.1) return false;
+
+        if (team === 'player') {
+            if (gy >= RIVER_Y + 1.1) return true;
+            const eLeftDown = this.towers.find(t => t.id === 'e_left').destroyed;
+            const eRightDown = this.towers.find(t => t.id === 'e_right').destroyed;
+            if (eLeftDown && gx <= 9 && gy >= 11) return true;
+            if (eRightDown && gx >= 9 && gy >= 11) return true;
+            return false;
+        } else {
+            return gy <= RIVER_Y - 1.1;
+        }
+    }
+
+    tryPlayPlayerCard(handIdx, gx, gy) {
+        const card = this.playerHand[handIdx];
+        if (!card) return;
+
+        if (this.playerElixir < card.cost) {
+            sfx.playError();
+            this.spawnFloatingText(gx, gy, "Nicht genug Elixier!", "#f87171");
+            return;
+        }
+
+        if (!this.isValidDeployZone('player', gx, gy, card)) {
+            sfx.playError();
+            this.spawnFloatingText(gx, gy, "Ungültige Zone!", "#fbbf24");
+            return;
+        }
+
+        this.playerElixir -= card.cost;
+        this.deployCard('player', card, gx, gy);
+
+        this.playerDeck.push(card);
+        this.playerHand[handIdx] = this.playerNext;
+        this.playerNext = this.playerDeck.shift();
+
+        this.selectedCardIndex = null;
+        this.pointerGrid = null;
+        this.renderHand();
+    }
+
+    deployCard(team, card, gx, gy) {
+        // Player uses exact upgraded card levels; Enemy uses Matchmaking level with slight per-card variation (+/- 1, never exact mirror!)
+        let level;
+        if (team === 'player') {
+            level = this.getCardProg(card.id).level;
+        } else {
+            const cardHash = card.id.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+            const cardOffset = (cardHash % 3) - 1; // -1, 0, or +1 per card
+            level = Math.max(1, (this.matchEnemyLevel || 1) + cardOffset);
+        }
+        const mult = this.getStatMultiplier(level);
+
+        if (card.type === 'spell_barrel') {
+            sfx.playDeploy();
+            const king = this.towers.find(t => t.team === team && t.kind === 'king');
+            this.projectiles.push({
+                kind: 'barrel',
+                team,
+                mult,
+                x: king.gx,
+                y: king.gy,
+                tx: gx,
+                ty: gy,
+                speed: 13,
+                color: '#15803d'
+            });
+            return;
+        }
+
+        if (card.type === 'spell_zap') {
+            sfx.playZap();
+            this.effects.push({
+                type: 'explosion',
+                gx,
+                gy,
+                radius: 0.4,
+                maxRadius: card.radius,
+                alpha: 1,
+                color: '#38bdf8'
+            });
+            for (const u of this.units) {
+                if (u.team !== team && Math.hypot(u.gx - gx, u.gy - gy) <= card.radius + u.def.radius) {
+                    this.damageEntity(u, Math.round(card.dmg * mult));
+                    u.stunTimer = card.stunDuration;
+                    u.cooldown = Math.max(u.cooldown, 0.5);
+                }
+            }
+            for (const t of this.towers) {
+                if (!t.destroyed && t.team !== team && Math.hypot(t.gx - gx, t.gy - gy) <= card.radius + t.radius) {
+                    this.damageEntity(t, Math.round(card.towerDmg * mult));
+                    t.cooldown = Math.max(t.cooldown, 0.5);
+                }
+            }
+            return;
+        }
+
+        if (card.type === 'spell_log') {
+            sfx.playDeploy();
+            this.logs.push({
+                team,
+                gx,
+                gy,
+                dirY: team === 'player' ? -1 : 1,
+                traveled: 0,
+                maxDist: card.rollDistance,
+                speed: 7.5,
+                width: card.width,
+                dmg: Math.round(card.dmg * mult),
+                towerDmg: Math.round(card.towerDmg * mult),
+                hitIds: new Set()
+            });
+            return;
+        }
+
+        if (card.type === 'spell') {
+            sfx.playDeploy();
+            const king = this.towers.find(t => t.team === team && t.kind === 'king');
+            this.projectiles.push({
+                kind: 'fireball',
+                team,
+                x: king.gx,
+                y: king.gy,
+                tx: gx,
+                ty: gy,
+                speed: 14,
+                dmg: Math.round(card.dmg * mult),
+                towerDmg: Math.round(card.towerDmg * mult),
+                radius: card.radius,
+                color: '#f97316'
+            });
+            return;
+        }
+
+        sfx.playDeploy();
+        const scaledDef = {
+            ...card,
+            hp: Math.round(card.hp * mult),
+            dmg: Math.round(card.dmg * mult)
+        };
+        const count = card.count || 1;
+        for (let i = 0; i < count; i++) {
+            let ox = 0;
+            let oy = 0;
+            if (count > 1) {
+                const angle = (i / count) * Math.PI * 2;
+                const spread = count > 6 ? 1.0 : 0.65;
+                ox = Math.cos(angle) * spread;
+                oy = Math.sin(angle) * spread;
+            }
+            const spawnX = Math.max(1, Math.min(GRID_W - 1, gx + ox));
+            const spawnY = Math.max(1, Math.min(GRID_H - 1, gy + oy));
+
+            this.units.push({
+                id: Math.random().toString(36).substr(2, 9),
+                team,
+                def: scaledDef,
+                level,
+                gx: spawnX,
+                gy: spawnY,
+                hp: scaledDef.hp,
+                maxHp: scaledDef.hp,
+                cooldown: 0.4,
+                deployTimer: 0.5,
+                spawnTimer: card.spawnInterval ? 1.0 : 0,
+                stunTimer: 0,
+                hitFlash: 0
+            });
+        }
+
+        this.effects.push({
+            type: 'ring',
+            gx,
+            gy,
+            radius: 0.2,
+            maxRadius: 1.4,
+            alpha: 1,
+            color: team === 'player' ? '#60a5fa' : '#f87171'
+        });
+    }
+
+    spawnWitchSkeletons(witch) {
+        const count = witch.def.spawnCount || 4;
+        const mult = this.getStatMultiplier(witch.level || 1);
+        const scaledSkelDef = {
+            ...SKELETON_UNIT_DEF,
+            hp: Math.round(SKELETON_UNIT_DEF.hp * mult),
+            dmg: Math.round(SKELETON_UNIT_DEF.dmg * mult)
+        };
+        const offsets = [
+            { x: -0.95, y: 0 },
+            { x: 0.95, y: 0 },
+            { x: 0, y: -0.95 },
+            { x: 0, y: 0.95 }
+        ];
+        for (let i = 0; i < count; i++) {
+            const off = offsets[i % offsets.length];
+            const sx = Math.max(0.8, Math.min(GRID_W - 0.8, witch.gx + off.x));
+            let sy = Math.max(0.8, Math.min(GRID_H - 0.8, witch.gy + off.y));
+            // Keep spawned skeletons out of the river
+            if (Math.abs(sy - RIVER_Y) < 1.0) {
+                sy = witch.gy < RIVER_Y ? RIVER_Y - 1.1 : RIVER_Y + 1.1;
+            }
+            this.units.push({
+                id: Math.random().toString(36).substr(2, 9),
+                team: witch.team,
+                def: scaledSkelDef,
+                gx: sx,
+                gy: sy,
+                hp: scaledSkelDef.hp,
+                maxHp: scaledSkelDef.hp,
+                cooldown: 0.3,
+                deployTimer: 0.35,
+                spawnTimer: 0,
+                stunTimer: 0,
+                hitFlash: 0
+            });
+        }
+        this.effects.push({
+            type: 'ring',
+            gx: witch.gx,
+            gy: witch.gy,
+            radius: 0.3,
+            maxRadius: 1.5,
+            alpha: 0.9,
+            color: '#d946ef'
+        });
+    }
+
+    updateAI(dt) {
+        this.aiTimer -= dt;
+        if (this.aiTimer > 0) return;
+
+        const affordable = this.aiHand.filter(c => c.cost <= this.aiElixir);
+        if (affordable.length === 0) {
+            this.aiTimer = 0.5;
+            return;
+        }
+
+        const threats = this.units.filter(u => u.team === 'player' && u.gy < RIVER_Y + 4);
+        let chosenCard = affordable[Math.floor(Math.random() * affordable.length)];
+        let spawnX = Math.random() < 0.5 ? BRIDGE_LEFT_X : BRIDGE_RIGHT_X;
+        let spawnY = 10 + Math.random() * 3;
+
+        if (threats.length > 0 && this.aiElixir >= 2) {
+            const threat = threats[0];
+            spawnX = Math.max(2, Math.min(GRID_W - 2, threat.gx + (Math.random() - 0.5)));
+            spawnY = Math.max(4, Math.min(RIVER_Y - 1.5, threat.gy - 2.5));
+
+            if (threats.length >= 4) {
+                const counters = affordable.filter(c => ['valkyrie', 'wizard', 'thelog', 'zap', 'babydragon', 'fireball', 'arrows'].includes(c.id));
+                if (counters.length > 0) {
+                    chosenCard = counters[Math.floor(Math.random() * counters.length)];
+                    if (chosenCard.type === 'spell' || chosenCard.type === 'spell_zap') {
+                        spawnX = threat.gx;
+                        spawnY = threat.gy;
+                    }
+                }
+            } else if (threat.def.targetType === 'buildings') {
+                const killers = affordable.filter(c => ['minipekka', 'skarmy', 'minionhorde', 'pekka'].includes(c.id));
+                if (killers.length > 0) chosenCard = killers[0];
+            }
+        } else {
+            if (this.aiElixir >= 7.5) {
+                const tanks = affordable.filter(c => ['giant', 'golem', 'pekka', 'hogrider', 'valkyrie', 'knight'].includes(c.id));
+                if (tanks.length > 0) {
+                    chosenCard = tanks[Math.floor(Math.random() * tanks.length)];
+                    spawnY = chosenCard.id === 'hogrider' ? RIVER_Y - 1.5 : 5.0;
+                }
+            } else if (this.aiElixir < 6.5) {
+                this.aiTimer = 0.8;
+                return;
+            }
+        }
+
+        if (!this.isValidDeployZone('enemy', spawnX, spawnY, chosenCard)) {
+            spawnY = 12;
+        }
+
+        const handIdx = this.aiHand.indexOf(chosenCard);
+        if (handIdx !== -1) {
+            this.aiDeck.push(chosenCard);
+            this.aiHand[handIdx] = this.aiNext;
+            this.aiNext = this.aiDeck.shift();
+        }
+
+        this.aiElixir -= chosenCard.cost;
+        this.deployCard('enemy', chosenCard, spawnX, spawnY);
+        this.aiTimer = this.timeLeft <= 60 ? 1.8 : 2.8;
+    }
+
+    loop(now) {
+        if (!this.running) return;
+        const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+        this.lastTime = now;
+
+        this.update(dt);
+        this.render();
+
+        requestAnimationFrame((t) => this.loop(t));
+    }
+
+    update(dt) {
+        this.timeLeft -= dt;
+        const isDoubleElixir = this.timeLeft <= 60 || this.overtime;
+        const elixirRate = (1 / 2.8) * (isDoubleElixir ? 2 : 1);
+
+        this.playerElixir = Math.min(10, this.playerElixir + elixirRate * dt);
+        this.aiElixir = Math.min(10, this.aiElixir + elixirRate * dt);
+
+        if (this.timeLeft <= 0) {
+            if (!this.overtime && this.playerCrowns === this.aiCrowns) {
+                this.overtime = true;
+                this.timeLeft = 60;
+                document.getElementById('overtime-badge').classList.remove('hidden');
+            } else {
+                this.endMatch();
+                return;
+            }
+        }
+
+        this.updateAI(dt);
+
+        for (let i = this.logs.length - 1; i >= 0; i--) {
+            const log = this.logs[i];
+            const step = log.speed * dt;
+            log.gy += log.dirY * step;
+            log.traveled += step;
+
+            for (const u of this.units) {
+                if (u.team === log.team || u.def.flying || log.hitIds.has(u.id)) continue;
+                if (Math.abs(u.gx - log.gx) <= log.width / 2 + u.def.radius && Math.abs(u.gy - log.gy) <= 0.7) {
+                    log.hitIds.add(u.id);
+                    this.damageEntity(u, log.dmg);
+                    u.gy += log.dirY * 1.1;
+                    u.stunTimer = 0.35;
+                }
+            }
+
+            for (const t of this.towers) {
+                if (t.destroyed || t.team === log.team || log.hitIds.has(t.id)) continue;
+                if (Math.abs(t.gx - log.gx) <= log.width / 2 + t.radius && Math.abs(t.gy - log.gy) <= t.radius) {
+                    log.hitIds.add(t.id);
+                    this.damageEntity(t, log.towerDmg);
+                }
+            }
+
+            if (log.traveled >= log.maxDist || log.gy < 1 || log.gy > GRID_H - 1) {
+                this.logs.splice(i, 1);
+            }
+        }
+
+        for (const t of this.towers) {
+            if (t.destroyed || !t.active) continue;
+            if (t.cooldown > 0) t.cooldown -= dt;
+
+            if (t.cooldown <= 0) {
+                // Tower range is measured from its outer edge (t.range + t.radius) so the King Tower hits Witches/Wizards while Princess outranges it!
+                const target = this.findNearestEnemyUnit(t.team, t.gx, t.gy, t.range + t.radius, 'all');
+                if (target) {
+                    t.cooldown = t.hitSpeed;
+                    this.projectiles.push({
+                        kind: 'shot',
+                        team: t.team,
+                        x: t.gx,
+                        y: t.gy - 0.5,
+                        targetUnit: target,
+                        speed: 16,
+                        dmg: t.dmg,
+                        color: t.team === 'player' ? '#38bdf8' : '#f87171'
+                    });
+                }
+            }
+        }
+
+        for (let i = this.units.length - 1; i >= 0; i--) {
+            const u = this.units[i];
+            if (u.hitFlash > 0) u.hitFlash -= dt;
+            if (u.stunTimer > 0) {
+                u.stunTimer -= dt;
+                continue;
+            }
+            if (u.deployTimer > 0) {
+                u.deployTimer -= dt;
+                continue;
+            }
+            if (u.cooldown > 0) u.cooldown -= dt;
+
+            // Defensive Buildings lose HP gradually over their lifetime (just like real Clash Royale!)
+            if (u.def.type === 'building' && u.def.lifetime) {
+                u.hp -= (u.maxHp / u.def.lifetime) * dt;
+                if (u.hp <= 0) continue;
+            }
+
+            // Witch periodic skeleton summoning
+            if (u.def.spawnInterval) {
+                u.spawnTimer -= dt;
+                if (u.spawnTimer <= 0) {
+                    u.spawnTimer = u.def.spawnInterval;
+                    this.spawnWitchSkeletons(u);
+                }
+            }
+
+            const aggroRange = u.def.type === 'building' ? u.def.range : (u.def.targetType === 'buildings' ? 35 : 6.0);
+            const target = this.findBestTargetForUnit(u, aggroRange);
+
+            // Tesla hides underground when no enemy is within range (invulnerable while hidden!)
+            if (u.def.hiddenWhenIdle) {
+                u.isHidden = !target;
+            }
+
+            if (target) {
+                const targetRadius = target.radius || (target.def ? target.def.radius : 0);
+                const dist = Math.hypot(target.gx - u.gx, target.gy - u.gy) - targetRadius;
+                if (dist <= u.def.range) {
+                    if (u.cooldown <= 0) {
+                        u.cooldown = u.def.hitSpeed;
+                        this.performUnitAttack(u, target);
+                    }
+                } else if (u.def.type !== 'building') {
+                    this.moveUnitToward(u, target.gx, target.gy, dt);
+                }
+            } else if (u.def.type !== 'building') {
+                const laneX = u.gx < 9 ? BRIDGE_LEFT_X : BRIDGE_RIGHT_X;
+                const goalY = u.team === 'player' ? 3.0 : 29.0;
+                this.moveUnitToward(u, laneX, goalY, dt);
+            }
+        }
+
+        for (let i = 0; i < this.units.length; i++) {
+            for (let j = i + 1; j < this.units.length; j++) {
+                const a = this.units[i];
+                const b = this.units[j];
+                if (a.def.flying !== b.def.flying) continue;
+                const dx = b.gx - a.gx;
+                const dy = b.gy - a.gy;
+                const dist = Math.hypot(dx, dy);
+                const minDist = a.def.radius + b.def.radius;
+                if (dist > 0 && dist < minDist) {
+                    const overlap = minDist - dist;
+                    const massA = a.def.type === 'building' ? 9999 : (a.def.mass || (a.def.radius * 4));
+                    const massB = b.def.type === 'building' ? 9999 : (b.def.mass || (b.def.radius * 4));
+                    const totalMass = massA + massB;
+                    const ratioA = massB / totalMass;
+                    const ratioB = massA / totalMass;
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    a.gx -= nx * overlap * ratioA;
+                    a.gy -= ny * overlap * ratioA;
+                    b.gx += nx * overlap * ratioB;
+                    b.gy += ny * overlap * ratioB;
+                }
+            }
+        }
+
+        // Strict Arena Boundary Clamp so units can never be pushed outside the map
+        for (const u of this.units) {
+            const pad = u.def.radius + 0.25;
+            u.gx = Math.max(pad, Math.min(GRID_W - pad, u.gx));
+            u.gy = Math.max(pad, Math.min(GRID_H - pad, u.gy));
+        }
+
+        this.units = this.units.filter(u => u.hp > 0);
+
+        for (let i = this.projectiles.length - 1; i >= 0; i--) {
+            const p = this.projectiles[i];
+            let tx = p.tx;
+            let ty = p.ty;
+
+            if (p.targetUnit) {
+                if (p.targetUnit.hp <= 0) {
+                    this.projectiles.splice(i, 1);
+                    continue;
+                }
+                tx = p.targetUnit.gx;
+                ty = p.targetUnit.gy;
+            }
+
+            const dx = tx - p.x;
+            const dy = ty - p.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist <= p.speed * dt + 0.2) {
+                if (p.kind === 'barrel') {
+                    sfx.playDeploy();
+                    const gMult = p.mult || 1;
+                    const scaledGobDef = {
+                        ...GOBLIN_UNIT_DEF,
+                        hp: Math.round(GOBLIN_UNIT_DEF.hp * gMult),
+                        dmg: Math.round(GOBLIN_UNIT_DEF.dmg * gMult)
+                    };
+                    for (let k = 0; k < 3; k++) {
+                        const ang = (k / 3) * Math.PI * 2;
+                        this.units.push({
+                            id: Math.random().toString(36).substr(2, 9),
+                            team: p.team,
+                            def: scaledGobDef,
+                            gx: Math.max(1, Math.min(GRID_W - 1, tx + Math.cos(ang) * 0.75)),
+                            gy: Math.max(1, Math.min(GRID_H - 1, ty + Math.sin(ang) * 0.75)),
+                            hp: scaledGobDef.hp,
+                            maxHp: scaledGobDef.hp,
+                            cooldown: 0.5,
+                            deployTimer: 0.4,
+                            stunTimer: 0,
+                            hitFlash: 0
+                        });
+                    }
+                    this.effects.push({ type: 'ring', gx: tx, gy: ty, radius: 0.2, maxRadius: 1.5, alpha: 1, color: '#22c55e' });
+                } else if (p.kind === 'fireball') {
+                    sfx.playExplosion();
+                    this.effects.push({
+                        type: 'explosion',
+                        gx: tx,
+                        gy: ty,
+                        radius: 0.3,
+                        maxRadius: p.radius,
+                        alpha: 1,
+                        color: '#f97316'
+                    });
+                    for (const u of this.units) {
+                        if (u.team !== p.team && Math.hypot(u.gx - tx, u.gy - ty) <= p.radius + u.def.radius) {
+                            this.damageEntity(u, p.dmg);
+                        }
+                    }
+                    for (const t of this.towers) {
+                        if (!t.destroyed && t.team !== p.team && Math.hypot(t.gx - tx, t.gy - ty) <= p.radius + t.radius) {
+                            this.damageEntity(t, p.towerDmg);
+                        }
+                    }
+                } else if (p.splash && p.splash > 0) {
+                    this.effects.push({
+                        type: 'explosion',
+                        gx: tx,
+                        gy: ty,
+                        radius: 0.2,
+                        maxRadius: p.splash,
+                        alpha: 0.85,
+                        color: '#fb923c'
+                    });
+                    for (const u of this.units) {
+                        if (u.team !== p.team && Math.hypot(u.gx - tx, u.gy - ty) <= p.splash + u.def.radius) {
+                            this.damageEntity(u, p.dmg);
+                        }
+                    }
+                    for (const t of this.towers) {
+                        if (!t.destroyed && t.team !== p.team && Math.hypot(t.gx - tx, t.gy - ty) <= p.splash + t.radius) {
+                            this.damageEntity(t, p.dmg);
+                        }
+                    }
+                } else if (p.targetUnit) {
+                    this.damageEntity(p.targetUnit, p.dmg);
+                    if (p.stunOnHit) {
+                        p.targetUnit.stunTimer = p.stunOnHit;
+                    }
+                }
+                this.projectiles.splice(i, 1);
+            } else {
+                p.x += (dx / dist) * p.speed * dt;
+                p.y += (dy / dist) * p.speed * dt;
+            }
+        }
+
+        for (let i = this.effects.length - 1; i >= 0; i--) {
+            const ef = this.effects[i];
+            if (ef.type === 'text') {
+                ef.gy -= 1.2 * dt;
+                ef.alpha -= 1.1 * dt;
+            } else {
+                ef.radius += (ef.maxRadius - ef.radius) * 8 * dt;
+                ef.alpha -= 2.2 * dt;
+            }
+            if (ef.alpha <= 0) this.effects.splice(i, 1);
+        }
+
+        this.updateHUD();
+    }
+
+    moveUnitToward(u, destX, destY, dt) {
+        let targetX = destX;
+        let targetY = destY;
+
+        if (!u.def.flying && !u.def.canJumpRiver) {
+            const crossesRiver = (u.gy > RIVER_Y && destY < RIVER_Y) || (u.gy < RIVER_Y && destY > RIVER_Y);
+            if (crossesRiver) {
+                const distLeft = Math.abs(u.gx - BRIDGE_LEFT_X);
+                const distRight = Math.abs(u.gx - BRIDGE_RIGHT_X);
+                const bridgeX = distLeft < distRight ? BRIDGE_LEFT_X : BRIDGE_RIGHT_X;
+
+                if (Math.abs(u.gx - bridgeX) > 0.7) {
+                    targetX = bridgeX;
+                    targetY = u.gy > RIVER_Y ? RIVER_Y + 1.2 : RIVER_Y - 1.2;
+                }
+            }
+        }
+
+        const dx = targetX - u.gx;
+        const dy = targetY - u.gy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0.05) {
+            u.gx += (dx / dist) * u.def.speed * dt;
+            u.gy += (dy / dist) * u.def.speed * dt;
+        }
+    }
+
+    findNearestEnemyUnit(team, gx, gy, maxRange, targetType) {
+        let best = null;
+        let bestDist = maxRange;
+        for (const u of this.units) {
+            if (u.team === team || u.hp <= 0 || u.isHidden) continue;
+            if (targetType === 'ground' && u.def.flying) continue;
+            const d = Math.hypot(u.gx - gx, u.gy - gy);
+            if (d <= bestDist) {
+                bestDist = d;
+                best = u;
+            }
+        }
+        return best;
+    }
+
+    findBestTargetForUnit(u, aggroRange) {
+        let best = null;
+        let bestDist = Infinity;
+
+        if (u.def.targetType !== 'buildings') {
+            for (const enemy of this.units) {
+                if (enemy.team === u.team || enemy.hp <= 0 || enemy.isHidden) continue;
+                if (u.def.targetType === 'ground' && enemy.def.flying) continue;
+                const d = Math.hypot(enemy.gx - u.gx, enemy.gy - u.gy);
+                if (d <= aggroRange && d < bestDist) {
+                    bestDist = d;
+                    best = enemy;
+                }
+            }
+        } else {
+            // Building-targeting troops (Hog Rider, Giant, Golem) also target enemy defensive buildings!
+            for (const enemy of this.units) {
+                if (enemy.team === u.team || enemy.hp <= 0 || enemy.isHidden || enemy.def.type !== 'building') continue;
+                const d = Math.hypot(enemy.gx - u.gx, enemy.gy - u.gy) - enemy.def.radius;
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = enemy;
+                }
+            }
+        }
+
+        if (u.def.type !== 'building') {
+            for (const t of this.towers) {
+                if (t.team === u.team || t.destroyed) continue;
+                const d = Math.hypot(t.gx - u.gx, t.gy - u.gy) - t.radius;
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = t;
+                }
+            }
+        }
+
+        return best;
+    }
+
+    performUnitAttack(u, target) {
+        if (u.def.range > 1.8) {
+            this.projectiles.push({
+                kind: 'shot',
+                team: u.team,
+                x: u.gx,
+                y: u.gy,
+                targetUnit: target,
+                speed: 14,
+                dmg: u.def.dmg,
+                splash: u.def.splash || 0,
+                stunOnHit: u.def.stunOnHit || 0,
+                color: u.def.projColor || '#fff'
+            });
+        } else if (u.def.meleeSplashRadius) {
+            sfx.playHit();
+            this.effects.push({
+                type: 'ring',
+                gx: u.gx,
+                gy: u.gy,
+                radius: 0.3,
+                maxRadius: u.def.meleeSplashRadius,
+                alpha: 0.95,
+                color: '#fb923c'
+            });
+            for (const enemy of this.units) {
+                if (enemy.team !== u.team && !enemy.def.flying && Math.hypot(enemy.gx - u.gx, enemy.gy - u.gy) <= u.def.meleeSplashRadius + enemy.def.radius) {
+                    this.damageEntity(enemy, u.def.dmg);
+                }
+            }
+            for (const t of this.towers) {
+                if (!t.destroyed && t.team !== u.team && Math.hypot(t.gx - u.gx, t.gy - u.gy) <= u.def.meleeSplashRadius + t.radius) {
+                    this.damageEntity(t, u.def.dmg);
+                }
+            }
+        } else {
+            sfx.playHit();
+            this.damageEntity(target, u.def.dmg);
+            this.effects.push({
+                type: 'ring',
+                gx: target.gx,
+                gy: target.gy,
+                radius: 0.1,
+                maxRadius: 0.7,
+                alpha: 0.9,
+                color: '#ffffff'
+            });
+        }
+    }
+
+    damageEntity(entity, amount) {
+        // Hidden underground Tesla is completely immune to ALL damage (including Fireball, Arrows, Rocket, Zap, Log)!
+        if (entity.isHidden) return;
+
+        entity.hp -= amount;
+        entity.hitFlash = 0.12;
+
+        if (entity.kind === 'king' && !entity.active) {
+            entity.active = true;
+            this.spawnFloatingText(entity.gx, entity.gy - 1, "KÖNIG AKTIV!", "#fbbf24");
+        }
+
+        if (entity.kind && entity.hp <= 0 && !entity.destroyed) {
+            entity.hp = 0;
+            entity.destroyed = true;
+            sfx.playTowerDestroy();
+
+            this.effects.push({
+                type: 'explosion',
+                gx: entity.gx,
+                gy: entity.gy,
+                radius: 0.5,
+                maxRadius: 3.2,
+                alpha: 1,
+                color: '#fbbf24'
+            });
+
+            const friendlyKing = this.towers.find(t => t.team === entity.team && t.kind === 'king');
+            if (friendlyKing) friendlyKing.active = true;
+
+            if (entity.team === 'enemy') {
+                if (entity.kind === 'king') {
+                    this.playerCrowns = 3;
+                    this.updateHUD();
+                    this.endMatch();
+                } else {
+                    this.playerCrowns++;
+                }
+            } else {
+                if (entity.kind === 'king') {
+                    this.aiCrowns = 3;
+                    this.updateHUD();
+                    this.endMatch();
+                } else {
+                    this.aiCrowns++;
+                }
+            }
+
+            if (this.overtime && this.playerCrowns !== this.aiCrowns) {
+                this.endMatch();
+            }
+        }
+    }
+
+    spawnFloatingText(gx, gy, text, color) {
+        this.effects.push({
+            type: 'text',
+            gx,
+            gy,
+            text,
+            color,
+            alpha: 1
+        });
+    }
+
+    endMatch() {
+        this.running = false;
+        const overlay = document.getElementById('gameover-overlay');
+        overlay.classList.remove('hidden');
+
+        document.getElementById('final-player-crowns').textContent = this.playerCrowns;
+        document.getElementById('final-enemy-crowns').textContent = this.aiCrowns;
+
+        const title = document.getElementById('result-title');
+        const sub = document.getElementById('result-subtitle');
+
+        this.passCrowns += this.playerCrowns;
+
+        if (this.playerCrowns > this.aiCrowns) {
+            this.trophies += 30;
+            const gotChest = this.awardVictoryChest();
+            title.textContent = "SIEG! (+30 🏆)";
+            title.className = "font-clash text-4xl text-amber-400 mb-2";
+            sub.textContent = gotChest
+                ? "Du hast eine neue Glücksbox gewonnen! Öffne sie im Hauptmenü! 🎲"
+                : "Glänzende Strategie! (Alle 4 Boxen-Plätze sind voll)";
+        } else if (this.playerCrowns < this.aiCrowns) {
+            this.trophies = Math.max(0, this.trophies - 15);
+            title.textContent = "NIEDERLAGE";
+            title.className = "font-clash text-3xl text-red-500 mb-2";
+            sub.textContent = "Trainer Max hat deine Türme überrannt.";
+        } else {
+            title.textContent = "UNENTSCHIEDEN";
+            title.className = "font-clash text-4xl text-slate-300 mb-2";
+            sub.textContent = "Ein ausgeglichener Kampf!";
+        }
+
+        this.updateLobbyUI();
+    }
+
+    // --- UI UPDATES ---
+    updateHUD() {
+        const wholeElixir = Math.floor(this.playerElixir);
+        document.getElementById('elixir-count').textContent = wholeElixir;
+        document.getElementById('elixir-fill').style.width = `${(this.playerElixir / 10) * 100}%`;
+
+        document.getElementById('player-crowns').textContent = this.playerCrowns;
+        document.getElementById('enemy-crowns').textContent = this.aiCrowns;
+
+        const mins = Math.max(0, Math.floor(this.timeLeft / 60));
+        const secs = Math.max(0, Math.floor(this.timeLeft % 60));
+        document.getElementById('timer-text').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+        if (this.timeLeft <= 60 || this.overtime) {
+            document.getElementById('double-elixir-banner').classList.remove('hidden');
+        } else {
+            document.getElementById('double-elixir-banner').classList.add('hidden');
+        }
+
+        const cardEls = document.querySelectorAll('.card-slot');
+        cardEls.forEach((el, idx) => {
+            const card = this.playerHand[idx];
+            if (card && this.playerElixir < card.cost) {
+                el.classList.add('disabled');
+            } else {
+                el.classList.remove('disabled');
+            }
+        });
+    }
+
+    renderHand() {
+        const container = document.getElementById('hand-container');
+        container.innerHTML = '';
+
+        this.playerHand.forEach((card, idx) => {
+            const div = document.createElement('div');
+            div.className = `card-slot relative h-20 rounded-xl rarity-${card.rarity || 'common'} border-2 flex flex-col items-center justify-between p-1.5 shadow-md ${this.selectedCardIndex === idx ? 'selected' : ''}`;
+            div.innerHTML = `
+                <div class="absolute -top-2 -left-1.5 w-5 h-5 rounded-full bg-gradient-to-br from-fuchsia-400 to-purple-700 border border-white flex items-center justify-center font-clash text-white text-xs shadow">
+                    ${card.cost}
+                </div>
+                <div class="text-2xl mt-1 drop-shadow">${card.icon}</div>
+                <div class="text-[10px] font-black text-white leading-tight text-center truncate w-full">${card.name}</div>
+            `;
+            div.addEventListener('click', () => {
+                this.selectedCardIndex = this.selectedCardIndex === idx ? null : idx;
+                this.renderHand();
+            });
+            container.appendChild(div);
+        });
+
+        if (this.playerNext) {
+            document.getElementById('next-card-icon').textContent = this.playerNext.icon;
+            document.getElementById('next-card-cost').textContent = this.playerNext.cost;
+        }
+    }
+
+    // --- CANVAS RENDERER ---
+    render() {
+        const ctx = this.ctx;
+        const ts = this.tileSize;
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+        ctx.save();
+        ctx.translate(this.offsetX, this.offsetY);
+
+        // 1. Rich Checkerboard Grass Turf
+        for (let y = 0; y < GRID_H; y++) {
+            for (let x = 0; x < GRID_W; x++) {
+                ctx.fillStyle = (x + y) % 2 === 0 ? '#58a844' : '#4e993b';
+                ctx.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
+            }
+        }
+        ctx.strokeStyle = '#78716c';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(0, 0, GRID_W * ts, GRID_H * ts);
+
+        // 2. Dirt Paths with Stone Curb Trim
+        const pathW = ts * 1.45;
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(BRIDGE_LEFT_X * ts - pathW / 2 - 2, 6 * ts - 2, pathW + 4, 20 * ts + 4);
+        ctx.fillRect(BRIDGE_RIGHT_X * ts - pathW / 2 - 2, 6 * ts - 2, pathW + 4, 20 * ts + 4);
+        ctx.fillStyle = '#d6b47c';
+        ctx.fillRect(BRIDGE_LEFT_X * ts - pathW / 2, 6 * ts, pathW, 20 * ts);
+        ctx.fillRect(BRIDGE_RIGHT_X * ts - pathW / 2, 6 * ts, pathW, 20 * ts);
+        ctx.fillRect(BRIDGE_LEFT_X * ts - pathW / 2, 6.5 * ts - pathW / 2, (BRIDGE_RIGHT_X - BRIDGE_LEFT_X) * ts + pathW, pathW);
+        ctx.fillRect(BRIDGE_LEFT_X * ts - pathW / 2, 25.5 * ts - pathW / 2, (BRIDGE_RIGHT_X - BRIDGE_LEFT_X) * ts + pathW, pathW);
+
+        // 3. Animated Shimmering River
+        const riverTop = (RIVER_Y - 1) * ts;
+        const riverH = 2 * ts;
+        const waterGrad = ctx.createLinearGradient(0, riverTop, 0, riverTop + riverH);
+        waterGrad.addColorStop(0, '#1d4ed8');
+        waterGrad.addColorStop(0.5, '#3b82f6');
+        waterGrad.addColorStop(1, '#1e40af');
+        ctx.fillStyle = waterGrad;
+        ctx.fillRect(0, riverTop, GRID_W * ts, riverH);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        const waveShift = (performance.now() / 40) % (ts * 3);
+        for (let wx = -ts * 3 + waveShift; wx < GRID_W * ts; wx += ts * 3) {
+            ctx.fillRect(wx, riverTop + ts * 0.45, ts * 1.2, 2.5);
+            ctx.fillRect(wx + ts * 1.1, riverTop + ts * 1.35, ts * 0.9, 2);
+        }
+
+        // 4. Bridges
+        [BRIDGE_LEFT_X, BRIDGE_RIGHT_X].forEach(bx => {
+            const bw = ts * 2.2;
+            const left = bx * ts - bw / 2;
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(left - 2, riverTop - 2, bw + 4, riverH + 4);
+            ctx.fillStyle = '#b45309';
+            ctx.fillRect(left, riverTop, bw, riverH);
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 1.5;
+            for (let py = riverTop + 4; py < riverTop + riverH; py += 6) {
+                ctx.beginPath();
+                ctx.moveTo(left, py);
+                ctx.lineTo(left + bw, py);
+                ctx.stroke();
+            }
+        });
+
+        // 5. Deployment Zone & Spell Reticle
+        if (this.selectedCardIndex !== null) {
+            const card = this.playerHand[this.selectedCardIndex];
+            if (card && !['spell', 'spell_zap', 'spell_barrel'].includes(card.type)) {
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
+                ctx.fillRect(0, 0, GRID_W * ts, (RIVER_Y + 0.5) * ts);
+            }
+
+            if (this.pointerGrid) {
+                const { gx, gy } = this.pointerGrid;
+                const valid = this.isValidDeployZone('player', gx, gy, card);
+
+                if (card.type === 'spell_log') {
+                    const w = card.width * ts;
+                    const h = card.rollDistance * ts;
+                    ctx.fillStyle = valid ? 'rgba(255, 255, 255, 0.28)' : 'rgba(239, 68, 68, 0.4)';
+                    ctx.fillRect(gx * ts - w / 2, (gy - card.rollDistance) * ts, w, h);
+                    ctx.strokeStyle = valid ? '#ffffff' : '#ef4444';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(gx * ts - w / 2, (gy - card.rollDistance) * ts, w, h);
+                } else {
+                    const r = (card.radius || 0.8) * ts;
+                    ctx.beginPath();
+                    ctx.arc(gx * ts, gy * ts, r, 0, Math.PI * 2);
+                    ctx.fillStyle = valid ? 'rgba(255, 255, 255, 0.35)' : 'rgba(239, 68, 68, 0.45)';
+                    ctx.fill();
+                    ctx.lineWidth = 2;
+                    ctx.strokeStyle = valid ? '#ffffff' : '#ef4444';
+                    ctx.stroke();
+                }
+            }
+        }
+
+        // 6. Detailed 3D-Styled Stone Towers
+        for (const t of this.towers) {
+            const cx = t.gx * ts;
+            const cy = t.gy * ts;
+            const r = t.radius * ts;
+
+            if (t.destroyed) {
+                ctx.fillStyle = '#334155';
+                ctx.beginPath();
+                ctx.arc(cx, cy, r * 0.92, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.font = `${ts * 1.15}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🏚️', cx, cy);
+                continue;
+            }
+
+            ctx.fillStyle = 'rgba(0,0,0,0.42)';
+            ctx.beginPath();
+            ctx.arc(cx + 2, cy + 6, r * 1.04, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = t.hitFlash > 0 ? '#ffffff' : '#94a3b8';
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 3.5;
+            ctx.strokeStyle = t.team === 'player' ? '#38bdf8' : '#f87171';
+            ctx.stroke();
+
+            ctx.fillStyle = t.team === 'player' ? '#1d4ed8' : '#b91c1c';
+            ctx.beginPath();
+            ctx.arc(cx, cy - 3, r * 0.74, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#fde047';
+            ctx.stroke();
+
+            ctx.font = `${t.kind === 'king' ? ts * 1.35 : ts * 1.05}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(t.kind === 'king' ? (t.active ? '👑' : '💤') : '🏹', cx, cy - 3);
+
+            // Enemy King Tower health bar is placed BELOW the tower so it is never hidden by the top HUD!
+            const hpBarY = (t.team === 'enemy' && t.kind === 'king') ? (cy + r + 8) : (cy - r - 8);
+            this.drawHealthBar(cx, hpBarY, r * 1.65, 5, t.hp, t.maxHp, t.team);
+        }
+
+        // 7. Rolling Logs
+        for (const log of this.logs) {
+            const w = log.width * ts;
+            const h = ts * 0.85;
+            const x = log.gx * ts - w / 2;
+            const y = log.gy * ts - h / 2;
+            ctx.fillStyle = '#78350f';
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, 6);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        // 8. Units
+        const sortedUnits = [...this.units].sort((a, b) => (a.def.flying === b.def.flying ? a.gy - b.gy : a.def.flying ? 1 : -1));
+
+        for (const u of sortedUnits) {
+            const cx = u.gx * ts;
+            const cy = u.gy * ts;
+            const r = u.def.radius * ts;
+            const isJumpingRiver = u.def.canJumpRiver && Math.abs(u.gy - RIVER_Y) < 1.2;
+            const flyOffset = u.def.flying ? -ts * 0.65 : (isJumpingRiver ? -ts * 0.5 : 0);
+
+            if (u.def.type === 'building') {
+                // Render Defensive Building with Stone Base Platform
+                ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                ctx.beginPath();
+                ctx.arc(cx, cy + 4, r * 1.08, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = u.isHidden ? '#334155' : (u.hitFlash > 0 ? '#ffffff' : '#64748b');
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = u.team === 'player' ? '#38bdf8' : '#f87171';
+                ctx.stroke();
+
+                ctx.font = `${Math.max(14, r * 1.35)}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(u.isHidden ? '🕳️' : u.def.icon, cx, cy);
+
+                this.drawHealthBar(cx, cy - r - 7, Math.max(24, r * 2.1), 4.5, u.hp, u.maxHp, u.team);
+                continue;
+            }
+
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.beginPath();
+            ctx.ellipse(cx, cy + r * 0.5, r * 0.85, r * 0.45, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = u.hitFlash > 0 ? '#ffffff' : (u.stunTimer > 0 ? '#38bdf8' : u.def.color);
+            ctx.beginPath();
+            ctx.arc(cx, cy + flyOffset, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = u.team === 'player' ? '#60a5fa' : '#f87171';
+            ctx.stroke();
+
+            ctx.font = `${Math.max(12, r * 1.45)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(u.def.icon, cx, cy + flyOffset);
+
+            if (u.hp < u.maxHp) {
+                this.drawHealthBar(cx, cy + flyOffset - r - 6, Math.max(18, r * 2), 4, u.hp, u.maxHp, u.team);
+            }
+        }
+
+        // 9. Projectiles
+        for (const p of this.projectiles) {
+            const px = p.x * ts;
+            const py = p.y * ts;
+            if (p.kind === 'barrel') {
+                ctx.font = `${ts * 1.1}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🛢️', px, py);
+                continue;
+            }
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(px, py, p.kind === 'fireball' ? ts * 0.45 : ts * 0.18, 0, Math.PI * 2);
+            ctx.fill();
+            if (p.kind === 'fireball') {
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+
+        // 10. Effects & Floating Text
+        for (const ef of this.effects) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, ef.alpha);
+            if (ef.type === 'text') {
+                ctx.font = `900 ${ts * 0.65}px Nunito, sans-serif`;
+                ctx.fillStyle = ef.color;
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 3;
+                ctx.textAlign = 'center';
+                ctx.strokeText(ef.text, ef.gx * ts, ef.gy * ts);
+                ctx.fillText(ef.text, ef.gx * ts, ef.gy * ts);
+            } else {
+                ctx.beginPath();
+                ctx.arc(ef.gx * ts, ef.gy * ts, ef.radius * ts, 0, Math.PI * 2);
+                if (ef.type === 'explosion') {
+                    ctx.fillStyle = ef.color;
+                    ctx.fill();
+                } else {
+                    ctx.strokeStyle = ef.color;
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                }
+            }
+            ctx.restore();
+        }
+
+        ctx.restore();
+    }
+
+    drawHealthBar(cx, cy, w, h, hp, maxHp, team) {
+        const ctx = this.ctx;
+        const pct = Math.max(0, Math.min(1, hp / maxHp));
+        ctx.fillStyle = 'rgba(0,0,0,0.75)';
+        ctx.fillRect(cx - w / 2 - 1, cy - 1, w + 2, h + 2);
+        ctx.fillStyle = team === 'player' ? '#3b82f6' : '#ef4444';
+        ctx.fillRect(cx - w / 2, cy, w * pct, h);
+    }
+}
+
+window.onload = () => {
+    window.game = new ClashGame();
+};
+</script>
+
+<!-- Automatic Cloud Save System (Persists Gold, Gems, Trophies, Chests, Clan & Deck) -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+async function setupCloudPersistence() {
+    try {
+        if (typeof __firebase_config === 'undefined') return;
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // RULE 3: Authenticate FIRST before any Firestore operations
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+            await signInAnonymously(auth);
+        }
+
+        const user = auth.currentUser;
+        if (!user) return;
+
+        // RULE 1: Strict private user data path
+        const saveRef = doc(db, 'artifacts', appId, 'users', user.uid, 'playerData', 'profile');
+
+        // Wait until window.game is initialized
+        const waitForGame = () => new Promise(resolve => {
+            if (window.game) return resolve(window.game);
+            const iv = setInterval(() => {
+                if (window.game) {
+                    clearInterval(iv);
+                    resolve(window.game);
+                }
+            }, 50);
+        });
+
+        const game = await waitForGame();
+
+        // Load existing saved progress if available
+        const snap = await getDoc(saveRef);
+        if (snap.exists()) {
+            const data = snap.data();
+            if (typeof data.gold === 'number') game.gold = data.gold;
+            if (typeof data.gems === 'number') game.gems = data.gems;
+            if (typeof data.trophies === 'number') game.trophies = data.trophies;
+            if (Array.isArray(data.claimedTrophyMilestones)) game.claimedTrophyMilestones = data.claimedTrophyMilestones;
+            if (typeof data.passCrowns === 'number') game.passCrowns = data.passCrowns;
+            if (Array.isArray(data.claimedPassTiers)) game.claimedPassTiers = data.claimedPassTiers;
+            if (typeof data.kingXp === 'number') game.kingXp = data.kingXp;
+            if (typeof data.clanName !== 'undefined') game.clanName = data.clanName;
+            if (typeof data.freeChestClaimed === 'boolean') {
+                game.freeChestClaimed = data.freeChestClaimed;
+                if (game.freeChestClaimed) {
+                    const btn = document.getElementById('shop-free-btn');
+                    if (btn) {
+                        btn.textContent = 'ABGEHOLT';
+                        btn.classList.replace('bg-emerald-500', 'bg-slate-600');
+                    }
+                }
+            }
+            if (typeof data.chestSlotsJson === 'string') {
+                try {
+                    const parsed = JSON.parse(data.chestSlotsJson);
+                    if (Array.isArray(parsed) && parsed.length === 4) {
+                        game.chestSlots = parsed;
+                    }
+                } catch (e) {}
+            }
+            if (typeof data.cardProgressJson === 'string') {
+                try {
+                    const parsedProg = JSON.parse(data.cardProgressJson);
+                    if (parsedProg && typeof parsedProg === 'object') {
+                        Object.assign(game.cardProgress, parsedProg);
+                    }
+                } catch (e) {}
+            }
+            if (Array.isArray(data.selectedDeckIds) && data.selectedDeckIds.length === 8) {
+                game.selectedDeckIds = data.selectedDeckIds;
+            }
+            game.updateLobbyUI();
+            game.renderLobbyDeckBuilder();
+        }
+
+        // Save helper function
+        const saveProgress = async () => {
+            if (!auth.currentUser) return;
+            try {
+                await setDoc(saveRef, {
+                    gold: game.gold,
+                    gems: game.gems,
+                    trophies: game.trophies,
+                    claimedTrophyMilestones: game.claimedTrophyMilestones,
+                    passCrowns: game.passCrowns,
+                    claimedPassTiers: game.claimedPassTiers,
+                    kingXp: game.kingXp,
+                    clanName: game.clanName || null,
+                    freeChestClaimed: Boolean(game.freeChestClaimed),
+                    chestSlotsJson: JSON.stringify(game.chestSlots),
+                    cardProgressJson: JSON.stringify(game.cardProgress),
+                    selectedDeckIds: game.selectedDeckIds,
+                    updatedAt: Date.now()
+                });
+            } catch (err) {
+                console.warn("Speichern fehlgeschlagen:", err);
+            }
+        };
+
+        // Hook into updateLobbyUI so every progress change is automatically persisted
+        const originalUpdateLobbyUI = game.updateLobbyUI.bind(game);
+        game.updateLobbyUI = function (...args) {
+            originalUpdateLobbyUI(...args);
+            saveProgress();
+        };
+    } catch (e) {
+        console.warn("Cloud-Speicher nicht aktiv:", e);
+    }
+}
+
+setupCloudPersistence();
+</script>
+</body>
+</html>
