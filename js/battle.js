@@ -1,0 +1,2118 @@
+import { sfx } from './audio.js';
+import {
+    CARD_DEFS,
+    GOBLIN_UNIT_DEF,
+    SKELETON_UNIT_DEF,
+    LAVAPUP_UNIT_DEF,
+    GOBLIN_BRAWLER_DEF,
+    GRID_W,
+    GRID_H,
+    RIVER_Y,
+    BRIDGE_LEFT_X,
+    BRIDGE_RIGHT_X,
+} from './cards.js';
+
+export function attachBattleMethods(ClashGame) {
+    Object.assign(ClashGame.prototype, {
+    startMatch(options = {}) {
+        this.running = true;
+        this.matchMode = options.mode || 'solo';
+        this.timeLeft = 180;
+        this.overtime = false;
+        this.playerElixir = 5;
+        this.aiElixir = 5;
+        this.playerCrowns = 0;
+        this.aiCrowns = 0;
+        this.selectedCardIndex = null;
+        this.selectedArenaBuilding = null;
+        this.units = [];
+        this.projectiles = [];
+        this.logs = [];
+        this.effects = [];
+        this.beams = [];
+        this.burrowers = [];
+        this.boulders = [];
+        this.rageZones = [];
+        this.poisonZones = [];
+        this.graveyards = [];
+        document.getElementById('overtime-badge').classList.add('hidden');
+
+        const chosenCards = this.selectedDeckIds.map(id => CARD_DEFS.find(c => c.id === id));
+        const shuffled = [...chosenCards].sort(() => Math.random() - 0.5);
+        this.playerHand = shuffled.slice(0, 4);
+        this.playerNext = shuffled[4];
+        this.playerDeck = shuffled.slice(5);
+
+        const aiShuffled = [...CARD_DEFS].sort(() => Math.random() - 0.5).slice(0, 8);
+        this.aiHand = aiShuffled.slice(0, 4);
+        this.aiNext = aiShuffled[4];
+        this.aiDeck = aiShuffled.slice(5);
+
+        if (this.matchMode === 'online_mp') {
+            this.enemyDisplayName = options.enemyName || 'Online-Gegner';
+            this.matchEnemyLevel = options.enemyLevel || 1;
+            document.getElementById('hud-enemy-badge').textContent = '1v1';
+            document.getElementById('hud-enemy-name').textContent = this.enemyDisplayName;
+            document.getElementById('hud-enemy-arena').textContent = `Online • Lvl ${this.matchEnemyLevel}`;
+        } else if (this.matchMode === 'clan_friendly') {
+            this.enemyDisplayName = options.enemyName || 'Lukas_CR (Clan)';
+            this.matchEnemyLevel = options.enemyLevel || 1;
+            document.getElementById('hud-enemy-badge').textContent = 'CLAN';
+            document.getElementById('hud-enemy-name').textContent = this.enemyDisplayName;
+            document.getElementById('hud-enemy-arena').textContent = `Testkampf • Lvl ${this.matchEnemyLevel}`;
+        } else {
+            this.enemyDisplayName = 'Trainer Max';
+            const playerAvgLvl = this.selectedDeckIds.reduce((sum, id) => sum + this.getCardProg(id).level, 0) / 8;
+            const trophyBaseLvl = 1 + Math.floor(this.trophies / 150);
+            const blendedLvl = Math.round((playerAvgLvl * 0.65) + (trophyBaseLvl * 0.35));
+            const varianceOptions = [-1, 0, 1];
+            const variance = varianceOptions[Math.floor(Math.random() * varianceOptions.length)];
+            this.matchEnemyLevel = Math.max(1, blendedLvl + variance);
+
+            const arenaNum = 1 + Math.floor(this.trophies / 300);
+            document.getElementById('hud-enemy-badge').textContent = 'KI';
+            document.getElementById('hud-enemy-name').textContent = 'Trainer Max';
+            document.getElementById('hud-enemy-arena').textContent = `Arena ${arenaNum} • Lvl ${this.matchEnemyLevel}`;
+        }
+
+        this.initTowers();
+        this.updateHUD();
+        this.renderHand();
+
+        this.lastTime = performance.now();
+        requestAnimationFrame((t) => this.loop(t));
+    },
+
+    initTowers() {
+        const playerKingLvl = 1 + Math.floor(this.kingXp / 100);
+        const pMult = this.getStatMultiplier(playerKingLvl);
+        const eMult = this.getStatMultiplier(this.matchEnemyLevel || 1);
+
+        // Authentic Clash Royale Level-11 Tournament Standard Tower HP & Damage (3052 Princess / 4824 King / 109 Dmg)
+        this.towers = [
+            { id: 'p_left', team: 'player', kind: 'princess', gx: 3.5, gy: 25.5, radius: 1.3, hp: Math.round(3052 * pMult), maxHp: Math.round(3052 * pMult), dmg: Math.round(109 * pMult), range: 7.5, hitSpeed: 0.8, cooldown: 0, slowTimer: 0, lockedTarget: null, active: true, destroyed: false },
+            { id: 'p_right', team: 'player', kind: 'princess', gx: 14.5, gy: 25.5, radius: 1.3, hp: Math.round(3052 * pMult), maxHp: Math.round(3052 * pMult), dmg: Math.round(109 * pMult), range: 7.5, hitSpeed: 0.8, cooldown: 0, slowTimer: 0, lockedTarget: null, active: true, destroyed: false },
+            { id: 'p_king', team: 'player', kind: 'king', gx: 9.0, gy: 29.0, radius: 1.7, hp: Math.round(4824 * pMult), maxHp: Math.round(4824 * pMult), dmg: Math.round(109 * pMult), range: 7.0, hitSpeed: 1.0, cooldown: 0, slowTimer: 0, lockedTarget: null, active: false, destroyed: false },
+
+            { id: 'e_left', team: 'enemy', kind: 'princess', gx: 3.5, gy: 6.5, radius: 1.3, hp: Math.round(3052 * eMult), maxHp: Math.round(3052 * eMult), dmg: Math.round(109 * eMult), range: 7.5, hitSpeed: 0.8, cooldown: 0, slowTimer: 0, lockedTarget: null, active: true, destroyed: false },
+            { id: 'e_right', team: 'enemy', kind: 'princess', gx: 14.5, gy: 6.5, radius: 1.3, hp: Math.round(3052 * eMult), maxHp: Math.round(3052 * eMult), dmg: Math.round(109 * eMult), range: 7.5, hitSpeed: 0.8, cooldown: 0, slowTimer: 0, lockedTarget: null, active: true, destroyed: false },
+            { id: 'e_king', team: 'enemy', kind: 'king', gx: 9.0, gy: 3.0, radius: 1.7, hp: Math.round(4824 * eMult), maxHp: Math.round(4824 * eMult), dmg: Math.round(109 * eMult), range: 7.0, hitSpeed: 1.0, cooldown: 0, slowTimer: 0, lockedTarget: null, active: false, destroyed: false }
+        ];
+    },
+
+    isValidDeployZone(team, gx, gy, card) {
+        if (gx < 0.5 || gx > GRID_W - 0.5 || gy < 0.5 || gy > GRID_H - 0.5) return false;
+        if (card.type === 'spell' || card.type === 'spell_zap' || card.type === 'spell_barrel' || card.type === 'spell_poison' || card.type === 'spell_graveyard' || card.canDeployAnywhere) return true;
+
+        if (card.type === 'spell_log') {
+            return team === 'player' ? gy >= RIVER_Y + 0.5 : gy <= RIVER_Y - 0.5;
+        }
+
+        if (gy > RIVER_Y - 1.1 && gy < RIVER_Y + 1.1) return false;
+
+        if (team === 'player') {
+            if (gy >= RIVER_Y + 1.1) return true;
+            const eLeftDown = this.towers.find(t => t.id === 'e_left').destroyed;
+            const eRightDown = this.towers.find(t => t.id === 'e_right').destroyed;
+            if (eLeftDown && gx <= 9 && gy >= 11) return true;
+            if (eRightDown && gx >= 9 && gy >= 11) return true;
+            return false;
+        } else {
+            return gy <= RIVER_Y - 1.1;
+        }
+    },
+
+    tryPlayPlayerCard(handIdx, gx, gy) {
+        const card = this.playerHand[handIdx];
+        if (!card) return;
+
+        if (this.playerElixir < card.cost) {
+            sfx.playError();
+            this.spawnFloatingText(gx, gy, "Nicht genug Elixier!", "#f87171");
+            return;
+        }
+
+        if (!this.isValidDeployZone('player', gx, gy, card)) {
+            sfx.playError();
+            this.spawnFloatingText(gx, gy, "Ungültige Zone!", "#fbbf24");
+            return;
+        }
+
+        this.playerElixir -= card.cost;
+        const myLevel = this.getCardProg(card.id).level;
+        this.deployCard('player', card, gx, gy, myLevel);
+
+        // Broadcast deploy to online opponent if in Online 1v1 mode!
+        if (this.matchMode === 'online_mp' && typeof this.mpState.onSendDeploy === 'function') {
+            this.mpState.onSendDeploy(card.id, gx, gy, myLevel);
+        }
+
+        this.playerDeck.push(card);
+        this.playerHand[handIdx] = this.playerNext;
+        this.playerNext = this.playerDeck.shift();
+
+        this.selectedCardIndex = null;
+        this.selectedArenaBuilding = null;
+        this.pointerGrid = null;
+        this.renderHand();
+    },
+
+    deployCard(team, card, gx, gy, explicitLevel = null) {
+        let level;
+        if (explicitLevel !== null) {
+            level = explicitLevel;
+        } else if (team === 'player') {
+            level = this.getCardProg(card.id).level;
+        } else {
+            const cardHash = card.id.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+            const cardOffset = (cardHash % 3) - 1;
+            level = Math.max(1, (this.matchEnemyLevel || 1) + cardOffset);
+        }
+        const mult = this.getStatMultiplier(level);
+
+        if (card.type === 'spell_barrel') {
+            sfx.playDeploy();
+            const king = this.towers.find(t => t.team === team && t.kind === 'king');
+            this.projectiles.push({
+                kind: 'barrel',
+                team,
+                mult,
+                x: king.gx,
+                y: king.gy,
+                sx: king.gx,
+                sy: king.gy,
+                tx: gx,
+                ty: gy,
+                speed: 13,
+                color: '#15803d'
+            });
+            return;
+        }
+
+        if (card.type === 'spell_zap') {
+            sfx.playZap();
+            // Sky-to-ground Thunderstrike Bolt + Electric Shockwave
+            this.effects.push({
+                type: 'skybolt',
+                gx,
+                gy,
+                alpha: 1,
+                color: '#38bdf8'
+            });
+            this.effects.push({
+                type: 'explosion',
+                gx,
+                gy,
+                radius: 0.4,
+                maxRadius: card.radius,
+                alpha: 1,
+                color: '#38bdf8'
+            });
+            for (const u of this.units) {
+                if (u.team !== team && Math.hypot(u.gx - gx, u.gy - gy) <= card.radius + u.def.radius) {
+                    this.damageEntity(u, Math.round(card.dmg * mult));
+                    u.stunTimer = card.stunDuration;
+                    u.cooldown = Math.max(u.cooldown, 0.5);
+                    u.lockedTarget = null; // Zap resets locked target like real Clash Royale!
+                }
+            }
+            for (const t of this.towers) {
+                if (!t.destroyed && t.team !== team && Math.hypot(t.gx - gx, t.gy - gy) <= card.radius + t.radius) {
+                    this.damageEntity(t, Math.round(card.towerDmg * mult));
+                    t.cooldown = Math.max(t.cooldown, 0.5);
+                    t.lockedTarget = null; // Zap retargets towers!
+                }
+            }
+            return;
+        }
+
+        if (card.type === 'spell_log') {
+            sfx.playDeploy();
+            this.logs.push({
+                team,
+                gx,
+                gy,
+                dir: team === 'player' ? -1 : 1,
+                width: card.width || 3.9,
+                distLeft: card.rollDistance || 10.1,
+                speed: 7.5,
+                dmg: Math.round(card.dmg * mult),
+                towerDmg: Math.round(card.towerDmg * mult),
+                hitIds: new Set()
+            });
+            return;
+        }
+
+        if (card.type === 'spell') {
+            sfx.playDeploy();
+            const king = this.towers.find(t => t.team === team && t.kind === 'king');
+            const isRocket = card.id === 'rocket';
+            const isArrows = card.id === 'arrows';
+            this.projectiles.push({
+                kind: 'fireball',
+                isRocket,
+                isArrows,
+                team,
+                x: king.gx,
+                y: king.gy,
+                sx: king.gx,
+                sy: king.gy,
+                tx: gx,
+                ty: gy,
+                speed: isRocket ? 11.5 : (isArrows ? 19.5 : 15.0),
+                dmg: Math.round(card.dmg * mult),
+                towerDmg: Math.round(card.towerDmg * mult),
+                radius: card.radius,
+                color: card.color || '#f97316'
+            });
+            return;
+        }
+
+        if (card.type === 'spell_poison') {
+            sfx.playDeploy();
+            this.poisonZones.push({
+                team,
+                gx,
+                gy,
+                radius: card.radius || 3.5,
+                timer: card.duration || 8.0,
+                maxTimer: card.duration || 8.0,
+                tickTimer: 0.1,
+                dmgPerSec: Math.round(card.dmg * mult),
+                towerDmgPerSec: Math.round(card.towerDmg * mult)
+            });
+            this.effects.push({
+                type: 'explosion',
+                gx,
+                gy,
+                radius: 0.4,
+                maxRadius: card.radius || 3.5,
+                alpha: 0.75,
+                color: '#a855f7'
+            });
+            return;
+        }
+
+        if (card.type === 'spell_graveyard') {
+            sfx.playDeploy();
+            this.graveyards.push({
+                team,
+                gx,
+                gy,
+                radius: card.radius || 4.0,
+                timer: card.duration || 9.5,
+                spawnTimer: 1.4,
+                level
+            });
+            this.effects.push({
+                type: 'ring',
+                gx,
+                gy,
+                radius: 0.4,
+                maxRadius: card.radius || 4.0,
+                alpha: 0.9,
+                color: '#c084fc'
+            });
+            return;
+        }
+
+        // Human-like AI reaction delay whenever the player deploys a troop/building
+        if (team === 'player') {
+            this.aiTimer = Math.max(this.aiTimer, 0.95 + Math.random() * 0.55);
+        }
+
+        // Miner burrows underground from King Tower to target position with 0 deploy time!
+        if (card.id === 'miner') {
+            sfx.playDeploy();
+            const king = this.towers.find(t => t.team === team && t.kind === 'king');
+            this.burrowers.push({
+                team,
+                def: card,
+                level,
+                x: king.gx,
+                y: king.gy,
+                tx: gx,
+                ty: gy,
+                speed: 14.5,
+                dirtTimer: 0
+            });
+            return;
+        }
+
+        // Standard Troop or Building Spawn
+        sfx.playDeploy();
+        const count = card.count || 1;
+        for (let i = 0; i < count; i++) {
+            let ox = 0;
+            let oy = 0;
+            if (count > 1) {
+                const ang = (i / count) * Math.PI * 2;
+                const spread = count >= 10 ? 1.15 : (count >= 6 ? 0.9 : 0.65);
+                ox = Math.cos(ang) * spread;
+                oy = Math.sin(ang) * spread;
+            }
+            const sx = Math.max(0.8, Math.min(GRID_W - 0.8, gx + ox));
+            const sy = Math.max(0.8, Math.min(GRID_H - 0.8, gy + oy));
+            this.spawnUnit(team, card, sx, sy, level);
+        }
+
+        // Authentic Ice Wizard Spawn Frost Nova (damages & slows nearby enemies immediately!)
+        if (card.id === 'icewizard') {
+            const frostRadius = 2.6;
+            const spawnDmg = Math.round((card.dmg || 54) * mult);
+            this.effects.push({
+                type: 'explosion',
+                gx,
+                gy,
+                radius: 0.35,
+                maxRadius: frostRadius,
+                alpha: 0.95,
+                color: '#7dd3fc'
+            });
+            this.effects.push({
+                type: 'ring',
+                gx,
+                gy,
+                radius: 0.25,
+                maxRadius: frostRadius,
+                alpha: 1,
+                color: '#e0f2fe'
+            });
+            for (const enemy of this.units) {
+                if (enemy.team !== team && Math.hypot(enemy.gx - gx, enemy.gy - gy) <= frostRadius + enemy.def.radius) {
+                    this.damageEntity(enemy, spawnDmg);
+                    enemy.slowTimer = Math.max(enemy.slowTimer || 0, 2.5);
+                }
+            }
+            for (const t of this.towers) {
+                if (!t.destroyed && t.team !== team && Math.hypot(t.gx - gx, t.gy - gy) <= frostRadius + t.radius) {
+                    this.damageEntity(t, spawnDmg);
+                    t.slowTimer = Math.max(t.slowTimer || 0, 2.5);
+                }
+            }
+        }
+
+        // Authentic Mega Knight Spawn Smash (heavy area slam + knockback on landing!)
+        if (card.id === 'megaknight') {
+            sfx.playExplosion();
+            const slamRadius = 2.4;
+            const slamDmg = Math.round((card.dashDmg || 320) * mult);
+            this.effects.push({
+                type: 'explosion',
+                gx,
+                gy,
+                radius: 0.35,
+                maxRadius: slamRadius,
+                alpha: 0.95,
+                color: '#f97316'
+            });
+            this.effects.push({
+                type: 'ring',
+                gx,
+                gy,
+                radius: 0.3,
+                maxRadius: slamRadius * 1.15,
+                alpha: 1,
+                color: '#facc15'
+            });
+            for (const enemy of this.units) {
+                if (enemy.team !== team && !enemy.def.flying && Math.hypot(enemy.gx - gx, enemy.gy - gy) <= slamRadius + enemy.def.radius) {
+                    this.damageEntity(enemy, slamDmg);
+                    if (enemy.def.type !== 'building' && (enemy.def.mass || 2) < 7) {
+                        const ang = Math.atan2(enemy.gy - gy, enemy.gx - gx);
+                        enemy.gx = Math.max(0.8, Math.min(GRID_W - 0.8, enemy.gx + Math.cos(ang) * 0.85));
+                        enemy.gy = Math.max(0.8, Math.min(GRID_H - 0.8, enemy.gy + Math.sin(ang) * 0.85));
+                    }
+                }
+            }
+            for (const t of this.towers) {
+                if (!t.destroyed && t.team !== team && Math.hypot(t.gx - gx, t.gy - gy) <= slamRadius + t.radius) {
+                    this.damageEntity(t, slamDmg);
+                }
+            }
+        }
+    },
+
+    spawnUnit(team, baseDef, gx, gy, level = 1) {
+        const mult = this.getStatMultiplier(level);
+        const scaledDef = {
+            ...baseDef,
+            hp: Math.round((baseDef.hp || 100) * mult),
+            dmg: Math.round((baseDef.dmg || 0) * mult),
+            towerDmg: baseDef.towerDmg ? Math.round(baseDef.towerDmg * mult) : 0,
+            dashDmg: baseDef.dashDmg ? Math.round(baseDef.dashDmg * mult) : 0,
+            sparkDmg: baseDef.sparkDmg ? Math.round(baseDef.sparkDmg * mult) : 0,
+            shieldHp: baseDef.shieldHp ? Math.round(baseDef.shieldHp * mult) : 0
+        };
+        const deployDur = baseDef.deployTime !== undefined ? baseDef.deployTime : 1.0;
+
+        const u = {
+            uid: 'u_' + Math.random().toString(36).slice(2, 9),
+            team,
+            level,
+            def: scaledDef,
+            gx,
+            gy,
+            hp: scaledDef.hp,
+            maxHp: scaledDef.hp,
+            shieldHp: scaledDef.shieldHp,
+            maxShieldHp: scaledDef.shieldHp,
+            cooldown: baseDef.id === 'sparky' ? baseDef.hitSpeed : 0.25,
+            deployTimer: deployDur,
+            maxDeployTimer: deployDur,
+            lifetime: baseDef.lifetime || null,
+            maxLifetime: baseDef.lifetime || null,
+            stunTimer: 0,
+            slowTimer: 0,
+            hitFlash: 0,
+            spawnTimer: baseDef.spawnInterval ? 1.5 : 0,
+            isHidden: Boolean(baseDef.hiddenWhenIdle),
+            isDashing: false,
+            dashTarget: null,
+            isJumping: false,
+            jumpStartX: 0,
+            jumpStartY: 0,
+            jumpTargetX: 0,
+            jumpTargetY: 0,
+            jumpProgress: 0,
+            beamTarget: null,
+            beamTime: 0,
+            lockedTarget: null
+        };
+
+        this.units.push(u);
+        return u;
+    },
+
+    loop(timestamp) {
+        if (!this.running) return;
+        const dt = Math.min(0.05, Math.max(0.001, (timestamp - this.lastTime) / 1000));
+        this.lastTime = timestamp;
+
+        this.update(dt);
+        this.render();
+
+        if (this.running) {
+            requestAnimationFrame((t) => this.loop(t));
+        }
+    },
+
+    update(dt) {
+        // 1. Match Clock, Double Elixir & Overtime
+        this.timeLeft -= dt;
+        const isDoubleElixir = this.overtime || this.timeLeft <= 60;
+        const elixirRate = isDoubleElixir ? (1 / 1.4) : (1 / 2.8);
+
+        this.playerElixir = Math.min(10, this.playerElixir + elixirRate * dt);
+        this.aiElixir = Math.min(10, this.aiElixir + elixirRate * dt);
+
+        if (this.timeLeft <= 0) {
+            if (!this.overtime && this.playerCrowns === this.aiCrowns) {
+                this.overtime = true;
+                this.timeLeft = 60;
+                document.getElementById('overtime-badge').classList.remove('hidden');
+                this.spawnFloatingText(GRID_W / 2, GRID_H / 2, "SUDDEN DEATH!", "#f87171");
+            } else {
+                if (this.playerCrowns > this.aiCrowns) this.endMatch('player');
+                else if (this.aiCrowns > this.playerCrowns) this.endMatch('enemy');
+                else this.endMatch('draw');
+                return;
+            }
+        }
+
+        // 2. AI Opponent (Solo & Clan Friendly Battles)
+        if (this.matchMode !== 'online_mp') {
+            this.updateAI(dt);
+        }
+
+        // 3. Rage Zones (from Lumberjack)
+        for (let i = this.rageZones.length - 1; i >= 0; i--) {
+            const rz = this.rageZones[i];
+            rz.timer -= dt;
+            if (rz.timer <= 0) this.rageZones.splice(i, 1);
+        }
+
+        // 3b. Poison Spell Zones (Continuous DoT + subtle movement slow)
+        for (let i = this.poisonZones.length - 1; i >= 0; i--) {
+            const pz = this.poisonZones[i];
+            pz.timer -= dt;
+            pz.tickTimer -= dt;
+            if (pz.tickTimer <= 0) {
+                pz.tickTimer = 0.5;
+                const tickDmg = Math.max(1, Math.round(pz.dmgPerSec * 0.5));
+                const tickTowerDmg = Math.max(1, Math.round(pz.towerDmgPerSec * 0.5));
+                for (const u of this.units) {
+                    if (u.team !== pz.team && u.hp > 0 && Math.hypot(u.gx - pz.gx, u.gy - pz.gy) <= pz.radius + u.def.radius) {
+                        this.damageEntity(u, tickDmg);
+                        u.slowTimer = Math.max(u.slowTimer || 0, 0.55);
+                    }
+                }
+                for (const t of this.towers) {
+                    if (!t.destroyed && t.team !== pz.team && Math.hypot(t.gx - pz.gx, t.gy - pz.gy) <= pz.radius + t.radius) {
+                        this.damageEntity(t, tickTowerDmg);
+                    }
+                }
+                // Rising toxic bubble
+                const bAng = Math.random() * Math.PI * 2;
+                const bRad = Math.random() * (pz.radius * 0.85);
+                this.effects.push({
+                    type: 'trail',
+                    gx: pz.gx + Math.cos(bAng) * bRad,
+                    gy: pz.gy + Math.sin(bAng) * bRad,
+                    radius: 0.14,
+                    maxRadius: 0.42,
+                    alpha: 0.8,
+                    color: Math.random() < 0.5 ? '#c084fc' : '#84cc16'
+                });
+            }
+            if (pz.timer <= 0) this.poisonZones.splice(i, 1);
+        }
+
+        // 3c. Graveyard Spell Zones (Periodic Skeleton Summoning around rim)
+        for (let i = this.graveyards.length - 1; i >= 0; i--) {
+            const gyz = this.graveyards[i];
+            gyz.timer -= dt;
+            gyz.spawnTimer -= dt;
+            if (gyz.spawnTimer <= 0 && gyz.timer > 0) {
+                gyz.spawnTimer = 0.62;
+                const ang = Math.random() * Math.PI * 2;
+                const distFromCenter = gyz.radius * (0.55 + Math.random() * 0.35);
+                const sx = Math.max(0.8, Math.min(GRID_W - 0.8, gyz.gx + Math.cos(ang) * distFromCenter));
+                const sy = Math.max(0.8, Math.min(GRID_H - 0.8, gyz.gy + Math.sin(ang) * distFromCenter));
+                this.spawnUnit(gyz.team, SKELETON_UNIT_DEF, sx, sy, gyz.level || 1);
+                this.effects.push({
+                    type: 'ring',
+                    gx: sx,
+                    gy: sy,
+                    radius: 0.12,
+                    maxRadius: 0.65,
+                    alpha: 0.85,
+                    color: '#d8b4fe'
+                });
+            }
+            if (gyz.timer <= 0) this.graveyards.splice(i, 1);
+        }
+
+        const isRaged = (team, gx, gy) => {
+            for (const rz of this.rageZones) {
+                if (rz.team === team && Math.hypot(rz.gx - gx, rz.gy - gy) <= rz.radius) return true;
+            }
+            return false;
+        };
+
+        // 4. Miner Underground Burrowers
+        for (let i = this.burrowers.length - 1; i >= 0; i--) {
+            const b = this.burrowers[i];
+            const dx = b.tx - b.x;
+            const dy = b.ty - b.y;
+            const dist = Math.hypot(dx, dy);
+            b.dirtTimer -= dt;
+            if (b.dirtTimer <= 0) {
+                b.dirtTimer = 0.04;
+                this.effects.push({
+                    type: 'dirt',
+                    gx: b.x + (Math.random() - 0.5) * 0.45,
+                    gy: b.y + (Math.random() - 0.5) * 0.45,
+                    radius: 0.24,
+                    maxRadius: 0.46,
+                    alpha: 0.9,
+                    color: '#92400e'
+                });
+            }
+            if (dist <= b.speed * dt + 0.2) {
+                this.spawnUnit(b.team, b.def, b.tx, b.ty, b.level);
+                this.effects.push({
+                    type: 'explosion',
+                    gx: b.tx,
+                    gy: b.ty,
+                    radius: 0.2,
+                    maxRadius: 1.1,
+                    alpha: 0.85,
+                    color: '#b45309'
+                });
+                this.burrowers.splice(i, 1);
+            } else {
+                b.x += (dx / dist) * b.speed * dt;
+                b.y += (dy / dist) * b.speed * dt;
+            }
+        }
+
+        // 5. Rolling Logs
+        for (let i = this.logs.length - 1; i >= 0; i--) {
+            const lg = this.logs[i];
+            const step = lg.speed * dt;
+            lg.gy += lg.dir * step;
+            lg.distLeft -= step;
+
+            for (const u of this.units) {
+                if (u.team !== lg.team && !u.def.flying && !lg.hitIds.has(u.uid)) {
+                    if (Math.abs(u.gx - lg.gx) <= lg.width / 2 + u.def.radius && Math.abs(u.gy - lg.gy) <= 0.75 + u.def.radius) {
+                        lg.hitIds.add(u.uid);
+                        this.damageEntity(u, lg.dmg);
+                        if (u.def.type !== 'building') {
+                            u.gy = Math.max(1.0, Math.min(GRID_H - 1.0, u.gy + lg.dir * 0.85));
+                            u.stunTimer = Math.max(u.stunTimer, 0.2);
+                        }
+                    }
+                }
+            }
+            for (const t of this.towers) {
+                if (!t.destroyed && t.team !== lg.team && !lg.hitIds.has(t.id)) {
+                    if (Math.abs(t.gx - lg.gx) <= lg.width / 2 + t.radius && Math.abs(t.gy - lg.gy) <= 0.75 + t.radius) {
+                        lg.hitIds.add(t.id);
+                        this.damageEntity(t, lg.towerDmg);
+                    }
+                }
+            }
+            if (lg.distLeft <= 0 || lg.gy < 0.5 || lg.gy > GRID_H - 0.5) {
+                this.logs.splice(i, 1);
+            }
+        }
+
+        // 6. Rolling Bowler Boulders
+        for (let i = this.boulders.length - 1; i >= 0; i--) {
+            const bd = this.boulders[i];
+            const step = bd.speed * dt;
+            bd.gx += bd.vx * step;
+            bd.gy += bd.vy * step;
+            bd.distLeft -= step;
+            bd.spin = (bd.spin || 0) + 12 * dt;
+
+            for (const u of this.units) {
+                if (u.team !== bd.team && !u.def.flying && !bd.hitIds.has(u.uid)) {
+                    if (Math.hypot(u.gx - bd.gx, u.gy - bd.gy) <= 0.85 + u.def.radius) {
+                        bd.hitIds.add(u.uid);
+                        this.damageEntity(u, bd.dmg);
+                        if (u.def.type !== 'building' && (u.def.mass || 2) < 7) {
+                            u.gx = Math.max(0.8, Math.min(GRID_W - 0.8, u.gx + bd.vx * 0.75));
+                            u.gy = Math.max(0.8, Math.min(GRID_H - 0.8, u.gy + bd.vy * 0.75));
+                            u.stunTimer = Math.max(u.stunTimer, 0.25);
+                        }
+                    }
+                }
+            }
+            for (const t of this.towers) {
+                if (!t.destroyed && t.team !== bd.team && !bd.hitIds.has(t.id)) {
+                    if (Math.hypot(t.gx - bd.gx, t.gy - bd.gy) <= 0.85 + t.radius) {
+                        bd.hitIds.add(t.id);
+                        this.damageEntity(t, bd.dmg);
+                    }
+                }
+            }
+            if (bd.distLeft <= 0 || bd.gx < 0.5 || bd.gx > GRID_W - 0.5 || bd.gy < 0.5 || bd.gy > GRID_H - 0.5) {
+                this.boulders.splice(i, 1);
+            }
+        }
+
+        // 7. Towers Combat
+        for (const t of this.towers) {
+            if (t.destroyed || !t.active) continue;
+            if (t.slowTimer > 0) t.slowTimer = Math.max(0, t.slowTimer - dt);
+            const rateMult = (t.slowTimer > 0 ? 0.65 : 1.0) * (isRaged(t.team, t.gx, t.gy) ? 1.22 : 1.0);
+            t.cooldown -= dt * rateMult;
+
+            // Validate current locked target
+            if (t.lockedTarget) {
+                const lt = t.lockedTarget;
+                const d = Math.hypot(lt.gx - t.gx, lt.gy - t.gy) - (lt.def ? lt.def.radius : 0);
+                if (lt.hp <= 0 || lt.isHidden || d > t.range) {
+                    t.lockedTarget = null;
+                }
+            }
+            if (!t.lockedTarget) {
+                let best = null;
+                let bestD = t.range;
+                for (const u of this.units) {
+                    if (u.team !== t.team && u.hp > 0 && !u.isHidden) {
+                        const d = Math.hypot(u.gx - t.gx, u.gy - t.gy) - u.def.radius;
+                        if (d <= bestD) {
+                            bestD = d;
+                            best = u;
+                        }
+                    }
+                }
+                t.lockedTarget = best;
+            }
+            if (t.lockedTarget && t.cooldown <= 0) {
+                t.cooldown = t.hitSpeed;
+                this.projectiles.push({
+                    kind: 'shot',
+                    style: t.kind === 'king' ? 'orb' : 'arrow',
+                    team: t.team,
+                    x: t.gx,
+                    y: t.gy - 0.6,
+                    sx: t.gx,
+                    sy: t.gy - 0.6,
+                    targetUnit: t.lockedTarget,
+                    tx: t.lockedTarget.gx,
+                    ty: t.lockedTarget.gy,
+                    speed: 17,
+                    dmg: t.dmg,
+                    splash: 0,
+                    color: t.team === 'player' ? '#60a5fa' : '#f87171'
+                });
+            }
+        }
+
+        // 8. Clear transient Inferno Beams (re-populated by active Inferno units this tick)
+        this.beams = [];
+
+        // 9. Units & Buildings AI, Pathfinding & Combat
+        for (let i = this.units.length - 1; i >= 0; i--) {
+            const u = this.units[i];
+            if (u.hp <= 0) {
+                this.units.splice(i, 1);
+                continue;
+            }
+
+            if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt);
+            if (u.slowTimer > 0) u.slowTimer = Math.max(0, u.slowTimer - dt);
+
+            // Deploy timer countdown
+            if (u.deployTimer > 0) {
+                u.deployTimer = Math.max(0, u.deployTimer - dt);
+                continue;
+            }
+
+            // Building lifetime decay
+            if (u.def.type === 'building' && u.maxLifetime) {
+                u.lifetime -= dt;
+                const decayDmg = (u.maxHp / u.maxLifetime) * dt;
+                u.hp -= decayDmg;
+                if (u.hp <= 0 || u.lifetime <= 0) {
+                    this.damageEntity(u, 99999);
+                    continue;
+                }
+            }
+
+            // Stun check (Zap / Electro Wizard)
+            if (u.stunTimer > 0) {
+                u.stunTimer = Math.max(0, u.stunTimer - dt);
+                u.beamTime = 0;
+                u.beamTarget = null;
+                u.isDashing = false;
+                continue;
+            }
+
+            // Active Mega Knight Leap Flight & Landing Slam!
+            if (u.isJumping) {
+                u.jumpProgress += dt * 1.9;
+                if (u.jumpProgress >= 1) {
+                    u.isJumping = false;
+                    u.jumpProgress = 0;
+                    u.gx = Math.max(0.8, Math.min(GRID_W - 0.8, u.jumpTargetX));
+                    u.gy = Math.max(0.8, Math.min(GRID_H - 0.8, u.jumpTargetY));
+                    u.cooldown = u.def.hitSpeed;
+                    sfx.playExplosion();
+                    const jumpSlamDmg = u.def.dashDmg || Math.round(u.def.dmg * 2);
+                    const slamRad = 2.0;
+                    this.effects.push({
+                        type: 'explosion',
+                        gx: u.gx,
+                        gy: u.gy,
+                        radius: 0.3,
+                        maxRadius: slamRad,
+                        alpha: 0.95,
+                        color: '#fb923c'
+                    });
+                    this.effects.push({
+                        type: 'ring',
+                        gx: u.gx,
+                        gy: u.gy,
+                        radius: 0.25,
+                        maxRadius: slamRad * 1.2,
+                        alpha: 1,
+                        color: '#fef08a'
+                    });
+                    for (const enemy of this.units) {
+                        if (enemy.team !== u.team && !enemy.def.flying && Math.hypot(enemy.gx - u.gx, enemy.gy - u.gy) <= slamRad + enemy.def.radius) {
+                            this.damageEntity(enemy, jumpSlamDmg);
+                        }
+                    }
+                    for (const t of this.towers) {
+                        if (!t.destroyed && t.team !== u.team && Math.hypot(t.gx - u.gx, t.gy - u.gy) <= slamRad + t.radius) {
+                            this.damageEntity(t, jumpSlamDmg);
+                        }
+                    }
+                } else {
+                    u.gx = u.jumpStartX + (u.jumpTargetX - u.jumpStartX) * u.jumpProgress;
+                    u.gy = u.jumpStartY + (u.jumpTargetY - u.jumpStartY) * u.jumpProgress;
+                }
+                continue;
+            }
+
+            const speedMult = (u.slowTimer > 0 ? 0.65 : 1.0) * (isRaged(u.team, u.gx, u.gy) ? 1.22 : 1.0);
+            u.cooldown -= dt * speedMult;
+
+            // Witch periodic Skeleton Spawning
+            if (u.def.spawnInterval) {
+                u.spawnTimer -= dt;
+                if (u.spawnTimer <= 0) {
+                    u.spawnTimer = u.def.spawnInterval;
+                    const cnt = u.def.spawnCount || 3;
+                    for (let s = 0; s < cnt; s++) {
+                        const ang = (s / cnt) * Math.PI * 2;
+                        const sx = Math.max(0.8, Math.min(GRID_W - 0.8, u.gx + Math.cos(ang) * 0.85));
+                        const sy = Math.max(0.8, Math.min(GRID_H - 0.8, u.gy + Math.sin(ang) * 0.85));
+                        this.spawnUnit(u.team, SKELETON_UNIT_DEF, sx, sy, u.level);
+                    }
+                }
+            }
+
+            // Target Acquisition with Authentic Clash Royale Sight Range
+            const target = this.findTarget(u);
+            u.lockedTarget = target;
+
+            // Hidden Tesla hides underground if no enemy in range
+            if (u.def.hiddenWhenIdle) {
+                if (target) {
+                    const distToT = Math.hypot(target.gx - u.gx, target.gy - u.gy) - (target.def ? target.def.radius : target.radius);
+                    u.isHidden = distToT > u.def.range;
+                } else {
+                    u.isHidden = true;
+                }
+            }
+
+            // Continuous Inferno Beam check
+            const isInferno = u.def.id === 'infernotower' || u.def.id === 'infernodragon';
+            if (isInferno && (!target || target !== u.beamTarget)) {
+                u.beamTime = 0;
+                u.beamTarget = target;
+            }
+
+            if (target) {
+                const targetRadius = target.def ? target.def.radius : target.radius;
+                const dist = Math.hypot(target.gx - u.gx, target.gy - u.gy) - targetRadius - u.def.radius;
+                const effectiveRange = Math.max(0.35, u.def.range - u.def.radius);
+                const tooCloseForMortar = u.def.minRange && (Math.hypot(target.gx - u.gx, target.gy - u.gy) < u.def.minRange);
+
+                // Bandit Dash Initiation (authentic tighter Clash Royale dash window!)
+                if (u.def.canDash && !u.isDashing && dist > 2.5 && dist <= 4.3 && u.cooldown <= 0.2) {
+                    u.isDashing = true;
+                    u.dashTarget = target;
+                }
+
+                // Mega Knight Jump Initiation onto ground targets (authentic tighter Clash Royale leap range!)
+                if (u.def.id === 'megaknight' && !u.isJumping && dist > 2.6 && dist <= 4.2 && u.cooldown <= 0.35) {
+                    u.isJumping = true;
+                    u.jumpStartX = u.gx;
+                    u.jumpStartY = u.gy;
+                    u.jumpTargetX = target.gx;
+                    u.jumpTargetY = target.gy;
+                    u.jumpProgress = 0;
+                    sfx.playDeploy();
+                    continue;
+                }
+
+                if (dist <= effectiveRange && !tooCloseForMortar) {
+                    if (isInferno) {
+                        u.beamTime += dt;
+                        const stage = u.beamTime >= 4.0 ? 3 : (u.beamTime >= 2.0 ? 2 : 1);
+                        this.beams.push({
+                            team: u.team,
+                            sx: u.gx,
+                            sy: u.gy - (u.def.flying ? 0.55 : 0.9),
+                            tx: target.gx,
+                            ty: target.gy - (target.def && target.def.flying ? 0.45 : 0.25),
+                            stage
+                        });
+                    }
+                    if (u.cooldown <= 0 && u.def.dmg > 0) {
+                        u.cooldown = u.def.hitSpeed;
+                        this.performAttack(u, target);
+                    }
+                    continue;
+                } else if (isInferno) {
+                    u.beamTime = 0;
+                }
+            }
+
+            // Buildings do not move
+            if (u.def.type === 'building' || u.def.speed <= 0) continue;
+
+            // Movement & Smooth Bridge Pathfinding (no getting stuck on riverbanks!)
+            let goalX, goalY;
+            if (target) {
+                goalX = target.gx;
+                goalY = target.gy;
+            } else {
+                // Default lane march toward enemy Princess Tower or King Tower
+                const enemyLeft = this.towers.find(t => t.team !== u.team && t.kind === 'princess' && t.gx < 9 && !t.destroyed);
+                const enemyRight = this.towers.find(t => t.team !== u.team && t.kind === 'princess' && t.gx > 9 && !t.destroyed);
+                const enemyKing = this.towers.find(t => t.team !== u.team && t.kind === 'king');
+                if (u.gx < GRID_W / 2) {
+                    const laneT = enemyLeft || enemyKing;
+                    goalX = laneT.gx;
+                    goalY = laneT.gy;
+                } else {
+                    const laneT = enemyRight || enemyKing;
+                    goalX = laneT.gx;
+                    goalY = laneT.gy;
+                }
+            }
+
+            // Steer ground units cleanly through the nearest bridge when crossing the river
+            const needsRiverCross = !u.def.flying && !u.def.canJumpRiver && (
+                (u.gy > RIVER_Y + 0.7 && goalY < RIVER_Y - 0.7) ||
+                (u.gy < RIVER_Y - 0.7 && goalY > RIVER_Y + 0.7)
+            );
+            let moveX = goalX;
+            let moveY = goalY;
+            if (needsRiverCross) {
+                const bridgeX = Math.abs(u.gx - BRIDGE_LEFT_X) <= Math.abs(u.gx - BRIDGE_RIGHT_X) ? BRIDGE_LEFT_X : BRIDGE_RIGHT_X;
+                const distToBridgeX = Math.abs(u.gx - bridgeX);
+                if (distToBridgeX > 0.75) {
+                    moveX = bridgeX;
+                    moveY = u.gy > RIVER_Y ? (RIVER_Y + 1.35) : (RIVER_Y - 1.35);
+                } else {
+                    moveX = bridgeX;
+                    moveY = u.gy > RIVER_Y ? (RIVER_Y - 1.45) : (RIVER_Y + 1.45);
+                }
+            }
+
+            const dx = moveX - u.gx;
+            const dy = moveY - u.gy;
+            const d = Math.hypot(dx, dy);
+            if (d > 0.05) {
+                const moveSpd = (u.isDashing ? u.def.speed * 2.8 : u.def.speed) * speedMult;
+                let nx = u.gx + (dx / d) * moveSpd * dt;
+                let ny = u.gy + (dy / d) * moveSpd * dt;
+
+                // Keep non-flying, non-jumping units out of water except on bridges
+                if (!u.def.flying && !u.def.canJumpRiver) {
+                    const onLeftBridge = Math.abs(nx - BRIDGE_LEFT_X) <= 1.25;
+                    const onRightBridge = Math.abs(nx - BRIDGE_RIGHT_X) <= 1.25;
+                    if (!onLeftBridge && !onRightBridge && ny > RIVER_Y - 1.0 && ny < RIVER_Y + 1.0) {
+                        ny = u.gy >= RIVER_Y ? (RIVER_Y + 1.05) : (RIVER_Y - 1.05);
+                        const nearestBridge = Math.abs(u.gx - BRIDGE_LEFT_X) <= Math.abs(u.gx - BRIDGE_RIGHT_X) ? BRIDGE_LEFT_X : BRIDGE_RIGHT_X;
+                        nx += Math.sign(nearestBridge - u.gx) * moveSpd * dt * 0.7;
+                    }
+                }
+
+                u.gx = Math.max(0.6, Math.min(GRID_W - 0.6, nx));
+                u.gy = Math.max(0.6, Math.min(GRID_H - 0.6, ny));
+            }
+        }
+
+        // 10. Soft Unit-to-Unit Separation (prevents stacking cleanly)
+        for (let i = 0; i < this.units.length; i++) {
+            const a = this.units[i];
+            if (a.def.type === 'building') continue;
+            for (let j = i + 1; j < this.units.length; j++) {
+                const b = this.units[j];
+                if (b.def.type === 'building' || a.def.flying !== b.def.flying) continue;
+                const dx = b.gx - a.gx;
+                const dy = b.gy - a.gy;
+                const dist = Math.hypot(dx, dy);
+                const minDist = (a.def.radius + b.def.radius) * 0.85;
+                if (dist > 0.001 && dist < minDist) {
+                    const push = (minDist - dist) * 0.35;
+                    const ux = dx / dist;
+                    const uy = dy / dist;
+                    a.gx = Math.max(0.6, Math.min(GRID_W - 0.6, a.gx - ux * push));
+                    a.gy = Math.max(0.6, Math.min(GRID_H - 0.6, a.gy - uy * push));
+                    b.gx = Math.max(0.6, Math.min(GRID_W - 0.6, b.gx + ux * push));
+                    b.gy = Math.max(0.6, Math.min(GRID_H - 0.6, b.gy + uy * push));
+                }
+            }
+        }
+
+        // 11. Projectiles Update & 3D Flight Trails
+        for (let i = this.projectiles.length - 1; i >= 0; i--) {
+            const p = this.projectiles[i];
+            p.age = (p.age || 0) + dt;
+
+            // Spawn dynamic flight trail particles for glowing & explosive 3D shots
+            p.trailTimer = (p.trailTimer || 0) - dt;
+            if (p.trailTimer <= 0) {
+                if (p.kind === 'fireball' && p.isRocket) {
+                    p.trailTimer = 0.032;
+                    this.effects.push({
+                        type: 'trail',
+                        gx: p.x + (Math.random() - 0.5) * 0.25,
+                        gy: p.y + (Math.random() - 0.5) * 0.25,
+                        radius: 0.28,
+                        maxRadius: 0.78,
+                        alpha: 0.85,
+                        color: Math.random() < 0.45 ? '#fb923c' : '#e2e8f0'
+                    });
+                } else if (p.kind === 'fireball' && !p.isArrows) {
+                    p.trailTimer = 0.035;
+                    this.effects.push({
+                        type: 'trail',
+                        gx: p.x + (Math.random() - 0.5) * 0.3,
+                        gy: p.y + (Math.random() - 0.5) * 0.3,
+                        radius: 0.22,
+                        maxRadius: 0.55,
+                        alpha: 0.85,
+                        color: Math.random() < 0.5 ? '#f97316' : '#fef08a'
+                    });
+                } else if (p.style === 'fireorb' || p.style === 'magicorb' || p.style === 'sparky') {
+                    p.trailTimer = 0.04;
+                    this.effects.push({
+                        type: 'trail',
+                        gx: p.x,
+                        gy: p.y,
+                        radius: 0.14,
+                        maxRadius: 0.38,
+                        alpha: 0.75,
+                        color: p.style === 'sparky' ? '#38bdf8' : (p.style === 'fireorb' ? '#fb923c' : '#e879f9')
+                    });
+                }
+            }
+
+            // Boomerang Executioner Axe (hits on outbound + return trip!)
+            if (p.kind === 'boomerang') {
+                p.spin = (p.spin || 0) + 18 * dt;
+                const destX = p.returning && p.owner && p.owner.hp > 0 ? p.owner.gx : p.tx;
+                const destY = p.returning && p.owner && p.owner.hp > 0 ? p.owner.gy : p.ty;
+                const bdx = destX - p.x;
+                const bdy = destY - p.y;
+                const bdist = Math.hypot(bdx, bdy);
+                const hitSet = p.returning ? p.returnHits : p.outHits;
+
+                for (const u of this.units) {
+                    if (u.team !== p.team && u.hp > 0 && !hitSet.has(u.uid)) {
+                        if (Math.hypot(u.gx - p.x, u.gy - p.y) <= 0.72 + u.def.radius) {
+                            hitSet.add(u.uid);
+                            this.damageEntity(u, p.dmg);
+                        }
+                    }
+                }
+                for (const t of this.towers) {
+                    if (!t.destroyed && t.team !== p.team && !hitSet.has(t.id)) {
+                        if (Math.hypot(t.gx - p.x, t.gy - p.y) <= 0.72 + t.radius) {
+                            hitSet.add(t.id);
+                            this.damageEntity(t, p.dmg);
+                        }
+                    }
+                }
+
+                if (bdist <= p.speed * dt + 0.15) {
+                    if (!p.returning) {
+                        p.returning = true;
+                        p.tx = p.owner ? p.owner.gx : p.sx;
+                        p.ty = p.owner ? p.owner.gy : p.sy;
+                    } else {
+                        this.projectiles.splice(i, 1);
+                    }
+                } else {
+                    p.x += (bdx / bdist) * p.speed * dt;
+                    p.y += (bdy / bdist) * p.speed * dt;
+                }
+                continue;
+            }
+
+            // Piercing Magic Arrow (passes straight through all units & towers in line!)
+            if (p.kind === 'pierce_arrow') {
+                const step = p.speed * dt;
+                p.x += p.vx * step;
+                p.y += p.vy * step;
+                p.distLeft -= step;
+
+                for (const u of this.units) {
+                    if (u.team !== p.team && u.hp > 0 && !u.isHidden && !p.hitIds.has(u.uid)) {
+                        if (Math.hypot(u.gx - p.x, u.gy - p.y) <= u.def.radius + 0.45) {
+                            p.hitIds.add(u.uid);
+                            this.damageEntity(u, p.dmg);
+                            this.effects.push({
+                                type: 'ring',
+                                gx: u.gx,
+                                gy: u.gy,
+                                radius: 0.1,
+                                maxRadius: 0.55,
+                                alpha: 0.9,
+                                color: '#22d3ee'
+                            });
+                        }
+                    }
+                }
+                for (const t of this.towers) {
+                    if (!t.destroyed && t.team !== p.team && !p.hitIds.has(t.id)) {
+                        if (Math.hypot(t.gx - p.x, t.gy - p.y) <= t.radius + 0.45) {
+                            p.hitIds.add(t.id);
+                            this.damageEntity(t, p.dmg);
+                            this.effects.push({
+                                type: 'ring',
+                                gx: t.gx,
+                                gy: t.gy,
+                                radius: 0.12,
+                                maxRadius: 0.65,
+                                alpha: 0.9,
+                                color: '#22d3ee'
+                            });
+                        }
+                    }
+                }
+
+                if (p.distLeft <= 0 || p.x < 0 || p.x > GRID_W || p.y < 0 || p.y > GRID_H) {
+                    this.projectiles.splice(i, 1);
+                }
+                continue;
+            }
+
+            // Non-Piercing Direct-Collision Shot (Hunter 10-Pellet Shotgun)
+            if (p.kind === 'hunter_pellet') {
+                const step = p.speed * dt;
+                p.x += p.vx * step;
+                p.y += p.vy * step;
+                p.distLeft -= step;
+
+                let hitTarget = null;
+                let closestHitD = Infinity;
+                const hitPad = 0.26;
+
+                for (const u of this.units) {
+                    if (u.team !== p.team && u.hp > 0 && !u.isHidden) {
+                        const d = Math.hypot(u.gx - p.x, u.gy - p.y);
+                        if (d <= u.def.radius + hitPad && d < closestHitD) {
+                            closestHitD = d;
+                            hitTarget = u;
+                        }
+                    }
+                }
+                if (!hitTarget) {
+                    for (const t of this.towers) {
+                        if (!t.destroyed && t.team !== p.team) {
+                            const d = Math.hypot(t.gx - p.x, t.gy - p.y);
+                            if (d <= t.radius + hitPad && d < closestHitD) {
+                                closestHitD = d;
+                                hitTarget = t;
+                            }
+                        }
+                    }
+                }
+
+                if (hitTarget) {
+                    this.damageEntity(hitTarget, p.dmg);
+                    this.effects.push({
+                        type: 'ring',
+                        gx: p.x,
+                        gy: p.y,
+                        radius: 0.06,
+                        maxRadius: 0.35,
+                        alpha: 0.85,
+                        color: '#fde047'
+                    });
+                    this.projectiles.splice(i, 1);
+                    continue;
+                }
+
+                if (p.distLeft <= 0 || p.x < 0 || p.x > GRID_W || p.y < 0 || p.y > GRID_H) {
+                    this.projectiles.splice(i, 1);
+                }
+                continue;
+            }
+
+            // Piercing Firecracker Shrapnel Sparks (passes straight through all enemies in cone!)
+            if (p.kind === 'fc_spark') {
+                const step = p.speed * dt;
+                p.x += p.vx * step;
+                p.y += p.vy * step;
+                p.distLeft -= step;
+
+                for (const u of this.units) {
+                    if (u.team !== p.team && u.hp > 0 && !u.isHidden && !p.hitIds.has(u.uid)) {
+                        if (Math.hypot(u.gx - p.x, u.gy - p.y) <= u.def.radius + 0.38) {
+                            p.hitIds.add(u.uid);
+                            this.damageEntity(u, p.dmg);
+                            this.effects.push({
+                                type: 'ring',
+                                gx: u.gx,
+                                gy: u.gy,
+                                radius: 0.08,
+                                maxRadius: 0.45,
+                                alpha: 0.85,
+                                color: '#fb7185'
+                            });
+                        }
+                    }
+                }
+                for (const t of this.towers) {
+                    if (!t.destroyed && t.team !== p.team && !p.hitIds.has(t.id)) {
+                        if (Math.hypot(t.gx - p.x, t.gy - p.y) <= t.radius + 0.38) {
+                            p.hitIds.add(t.id);
+                            this.damageEntity(t, p.dmg);
+                            this.effects.push({
+                                type: 'ring',
+                                gx: t.gx,
+                                gy: t.gy,
+                                radius: 0.1,
+                                maxRadius: 0.55,
+                                alpha: 0.85,
+                                color: '#fb7185'
+                            });
+                        }
+                    }
+                }
+
+                if (p.distLeft <= 0 || p.x < 0 || p.x > GRID_W || p.y < 0 || p.y > GRID_H) {
+                    this.projectiles.splice(i, 1);
+                }
+                continue;
+            }
+
+            const tx = p.targetUnit ? p.targetUnit.gx : p.tx;
+            const ty = p.targetUnit ? p.targetUnit.gy : p.ty;
+            const dx = tx - p.x;
+            const dy = ty - p.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist <= p.speed * dt + 0.15) {
+                if (p.kind === 'barrel') {
+                    sfx.playExplosion();
+                    this.effects.push({
+                        type: 'explosion',
+                        gx: tx,
+                        gy: ty,
+                        radius: 0.3,
+                        maxRadius: 1.4,
+                        alpha: 0.9,
+                        color: '#22c55e'
+                    });
+                    for (let g = 0; g < 3; g++) {
+                        const ang = (g / 3) * Math.PI * 2;
+                        const gxPos = Math.max(0.8, Math.min(GRID_W - 0.8, tx + Math.cos(ang) * 0.75));
+                        const gyPos = Math.max(0.8, Math.min(GRID_H - 0.8, ty + Math.sin(ang) * 0.75));
+                        const lvl = Math.max(1, Math.round(Math.log(p.mult || 1) / Math.log(1.1) + 1));
+                        this.spawnUnit(p.team, GOBLIN_UNIT_DEF, gxPos, gyPos, lvl);
+                    }
+                } else if (p.kind === 'fireball') {
+                    sfx.playExplosion();
+                    this.effects.push({
+                        type: 'explosion',
+                        gx: tx,
+                        gy: ty,
+                        radius: 0.3,
+                        maxRadius: p.radius,
+                        alpha: 1,
+                        color: p.isArrows ? '#38bdf8' : (p.isRocket ? '#ef4444' : '#f97316')
+                    });
+                    for (const u of this.units) {
+                        if (u.team !== p.team && Math.hypot(u.gx - tx, u.gy - ty) <= p.radius + u.def.radius) {
+                            this.damageEntity(u, p.dmg);
+                        }
+                    }
+                    for (const t of this.towers) {
+                        if (!t.destroyed && t.team !== p.team && Math.hypot(t.gx - tx, t.gy - ty) <= p.radius + t.radius) {
+                            this.damageEntity(t, p.towerDmg);
+                        }
+                    }
+                    if (p.isRocket) {
+                        this.effects.push({
+                            type: 'ring',
+                            gx: tx,
+                            gy: ty,
+                            radius: 0.4,
+                            maxRadius: p.radius * 1.45,
+                            alpha: 1,
+                            color: '#fef08a'
+                        });
+                    }
+                } else if (p.splash && p.splash > 0) {
+                    if (p.style === 'sparky') {
+                        sfx.playExplosion();
+                        this.effects.push({
+                            type: 'ring',
+                            gx: tx,
+                            gy: ty,
+                            radius: 0.3,
+                            maxRadius: p.splash * 1.35,
+                            alpha: 1,
+                            color: '#7dd3fc'
+                        });
+                    }
+                    // Firecracker splits into a 5-spark piercing shrapnel cone behind impact!
+                    if (p.style === 'firecracker') {
+                        sfx.playExplosion();
+                        const baseAng = p.fireAng !== undefined ? p.fireAng : Math.atan2(ty - p.sy, tx - p.sx);
+                        const sparkDmg = p.sparkDmg || Math.max(1, Math.round(p.dmg * 0.5));
+                        for (let sIdx = 0; sIdx < 5; sIdx++) {
+                            const spread = ((sIdx / 4) - 0.5) * 0.68;
+                            const sAng = baseAng + spread;
+                            this.projectiles.push({
+                                kind: 'fc_spark',
+                                team: p.team,
+                                x: tx + Math.cos(sAng) * 0.25,
+                                y: ty + Math.sin(sAng) * 0.25,
+                                vx: Math.cos(sAng),
+                                vy: Math.sin(sAng),
+                                angle: sAng,
+                                speed: 18.0,
+                                distLeft: 4.2,
+                                dmg: sparkDmg,
+                                hitIds: new Set(),
+                                color: '#fb7185'
+                            });
+                        }
+                    }
+                    this.effects.push({
+                        type: 'explosion',
+                        gx: tx,
+                        gy: ty,
+                        radius: 0.2,
+                        maxRadius: p.splash,
+                        alpha: 0.9,
+                        color: p.style === 'iceshard' ? '#7dd3fc' : (p.style === 'sparky' ? '#38bdf8' : (p.style === 'princess' || p.style === 'firecracker' || p.style === 'spark_shrapnel' ? '#fb7185' : '#fb923c'))
+                    });
+                    for (const u of this.units) {
+                        if (u.team !== p.team && Math.hypot(u.gx - tx, u.gy - ty) <= p.splash + u.def.radius) {
+                            this.damageEntity(u, p.dmg);
+                            if (p.slowOnHit) {
+                                u.slowTimer = p.slowOnHit;
+                            }
+                        }
+                    }
+                    for (const t of this.towers) {
+                        if (!t.destroyed && t.team !== p.team && Math.hypot(t.gx - tx, t.gy - ty) <= p.splash + t.radius) {
+                            this.damageEntity(t, p.dmg);
+                            if (p.slowOnHit) {
+                                t.slowTimer = p.slowOnHit;
+                            }
+                        }
+                    }
+                } else if (p.targetUnit) {
+                    this.damageEntity(p.targetUnit, p.dmg);
+                    if (p.slowOnHit) {
+                        p.targetUnit.slowTimer = p.slowOnHit;
+                    }
+                    if (p.stunOnHit) {
+                        p.targetUnit.stunTimer = p.stunOnHit;
+                        p.targetUnit.lockedTarget = null;
+                        if (p.targetUnit.def && p.targetUnit.def.id === 'sparky') {
+                            p.targetUnit.cooldown = p.targetUnit.def.hitSpeed;
+                        }
+                    }
+                    // Crisp impact spark/hit ring on single-target projectiles
+                    this.effects.push({
+                        type: 'ring',
+                        gx: tx,
+                        gy: ty,
+                        radius: 0.08,
+                        maxRadius: p.style === 'lightning' ? 0.65 : 0.42,
+                        alpha: 0.85,
+                        color: p.style === 'lightning' ? '#38bdf8' : (p.style === 'xbow_bolt' ? '#facc15' : '#ffffff')
+                    });
+                }
+                this.projectiles.splice(i, 1);
+            } else {
+                p.x += (dx / dist) * p.speed * dt;
+                p.y += (dy / dist) * p.speed * dt;
+            }
+        }
+
+        for (let i = this.effects.length - 1; i >= 0; i--) {
+            const ef = this.effects[i];
+            if (ef.type === 'text') {
+                ef.gy -= 1.2 * dt;
+                ef.alpha -= 1.1 * dt;
+            } else if (ef.type === 'slash' || ef.type === 'skybolt') {
+                ef.alpha -= 4.2 * dt;
+            } else if (ef.type === 'trail') {
+                ef.radius += (ef.maxRadius - ef.radius) * 6 * dt;
+                ef.alpha -= 2.8 * dt;
+            } else {
+                ef.radius += (ef.maxRadius - ef.radius) * 8 * dt;
+                ef.alpha -= 2.2 * dt;
+            }
+            if (ef.alpha <= 0) this.effects.splice(i, 1);
+        }
+
+        this.updateHUD();
+    },
+
+    updateAI(dt) {
+        this.aiTimer -= dt;
+        if (this.aiTimer > 0) return;
+
+        const affordable = this.aiHand
+            .map((card, idx) => ({ card, idx }))
+            .filter(item => item.card && item.card.cost <= this.aiElixir);
+
+        if (affordable.length === 0) {
+            this.aiTimer = 0.7;
+            return;
+        }
+
+        const threats = this.units.filter(u => u.team === 'player' && u.gy < RIVER_Y + 2.5);
+        let chosen;
+        let gx, gy;
+
+        if (threats.length > 0) {
+            const threat = threats[0];
+            chosen = affordable[Math.floor(Math.random() * affordable.length)];
+            if (chosen.card.type === 'spell' || chosen.card.type === 'spell_zap' || chosen.card.type === 'spell_barrel' || chosen.card.type === 'spell_poison' || chosen.card.type === 'spell_graveyard') {
+                gx = threat.gx;
+                gy = threat.gy;
+            } else if (chosen.card.type === 'building') {
+                gx = 9 + (threat.gx < 9 ? -1.5 : 1.5);
+                gy = 10.5;
+            } else {
+                gx = Math.max(2.0, Math.min(GRID_W - 2.0, threat.gx + (Math.random() - 0.5) * 1.4));
+                gy = Math.max(5.5, Math.min(RIVER_Y - 1.5, threat.gy - 2.2));
+            }
+        } else {
+            if (this.aiElixir < 7.0 && Math.random() < 0.65) {
+                this.aiTimer = 0.9;
+                return;
+            }
+            chosen = affordable[Math.floor(Math.random() * affordable.length)];
+            const laneLeft = Math.random() < 0.5;
+            if (chosen.card.type === 'spell' || chosen.card.type === 'spell_zap' || chosen.card.type === 'spell_barrel' || chosen.card.type === 'spell_poison' || chosen.card.type === 'spell_graveyard') {
+                const targetTower = this.towers.find(t => t.team === 'player' && !t.destroyed);
+                gx = targetTower ? targetTower.gx : 9;
+                gy = targetTower ? targetTower.gy : 25.5;
+            } else if (chosen.card.type === 'building') {
+                gx = laneLeft ? 6.5 : 11.5;
+                gy = chosen.card.id === 'xbow' || chosen.card.id === 'mortar' ? 14.0 : 10.5;
+            } else {
+                gx = laneLeft ? BRIDGE_LEFT_X : BRIDGE_RIGHT_X;
+                gy = 11.5 + Math.random() * 2.5;
+            }
+        }
+
+        this.aiElixir -= chosen.card.cost;
+        this.deployCard('enemy', chosen.card, gx, gy);
+
+        this.aiDeck.push(chosen.card);
+        this.aiHand[chosen.idx] = this.aiNext;
+        this.aiNext = this.aiDeck.shift();
+
+        this.aiTimer = 1.6 + Math.random() * 1.8;
+    },
+
+    findTarget(u) {
+        const sightRange = Math.max(5.5, (u.def.range || 1.2) + 1.2);
+        const buildingsOnly = u.def.targetType === 'buildings';
+        const groundOnly = u.def.targetType === 'ground';
+        const minR = u.def.minRange || 0;
+
+        // Keep locked target if still valid and within sight/attack range
+        if (u.lockedTarget) {
+            const lt = u.lockedTarget;
+            const isDead = lt.destroyed || lt.hp <= 0 || lt.isHidden;
+            if (!isDead) {
+                const ltRad = lt.def ? lt.def.radius : lt.radius;
+                const d = Math.hypot(lt.gx - u.gx, lt.gy - u.gy) - ltRad - u.def.radius;
+                const rawD = Math.hypot(lt.gx - u.gx, lt.gy - u.gy);
+                if (d <= Math.max(sightRange, u.def.range) && rawD >= minR) {
+                    return lt;
+                }
+            }
+        }
+
+        let best = null;
+        let bestDist = Infinity;
+
+        // 1. Check enemy units & buildings within sightRange
+        for (const other of this.units) {
+            if (other.team === u.team || other.hp <= 0 || other.isHidden) continue;
+            if (buildingsOnly && other.def.type !== 'building') continue;
+            if (groundOnly && other.def.flying) continue;
+
+            const rawD = Math.hypot(other.gx - u.gx, other.gy - u.gy);
+            const d = rawD - other.def.radius - u.def.radius;
+            if (rawD < minR) continue;
+            if (d <= Math.max(sightRange, u.def.range) && d < bestDist) {
+                bestDist = d;
+                best = other;
+            }
+        }
+
+        // 2. Check enemy towers within sightRange (or attack range for X-Bow/Mortar/Princess)
+        const towerSearchRange = Math.max(sightRange + 1.5, u.def.range + 1.0);
+        for (const t of this.towers) {
+            if (t.destroyed || t.team === u.team) continue;
+            const rawD = Math.hypot(t.gx - u.gx, t.gy - u.gy);
+            const d = rawD - t.radius - u.def.radius;
+            if (rawD < minR) continue;
+            if (d <= towerSearchRange && d < bestDist) {
+                bestDist = d;
+                best = t;
+            }
+        }
+
+        return best;
+    },
+
+    performAttack(u, target) {
+        // Inferno Tower & Inferno Dragon authentic 3-stage ramping heat beam damage!
+        if (u.def.id === 'infernotower' || u.def.id === 'infernodragon') {
+            const rampMult = u.beamTime >= 4.0 ? 9.5 : (u.beamTime >= 2.0 ? 3.0 : 1.0);
+            this.damageEntity(target, Math.round(u.def.dmg * rampMult));
+            return;
+        }
+
+        // Executioner Boomerang Axe (hits on outbound + return trip!)
+        if (u.def.id === 'executioner') {
+            sfx.playDeploy();
+            const ang = Math.atan2(target.gy - u.gy, target.gx - u.gx);
+            const throwDist = Math.max(u.def.range, Math.hypot(target.gx - u.gx, target.gy - u.gy) + 1.0);
+            this.projectiles.push({
+                kind: 'boomerang',
+                team: u.team,
+                owner: u,
+                x: u.gx,
+                y: u.gy,
+                sx: u.gx,
+                sy: u.gy,
+                tx: u.gx + Math.cos(ang) * throwDist,
+                ty: u.gy + Math.sin(ang) * throwDist,
+                speed: 13.5,
+                dmg: u.def.dmg,
+                returning: false,
+                outHits: new Set(),
+                returnHits: new Set(),
+                spin: 0
+            });
+            return;
+        }
+
+        // Bowler Rolling 3D Spiked Boulder!
+        if (u.def.id === 'bowler') {
+            sfx.playDeploy();
+            const ang = Math.atan2(target.gy - u.gy, target.gx - u.gx);
+            this.boulders.push({
+                team: u.team,
+                gx: u.gx + Math.cos(ang) * 0.5,
+                gy: u.gy + Math.sin(ang) * 0.5,
+                vx: Math.cos(ang),
+                vy: Math.sin(ang),
+                speed: 7.2,
+                distLeft: 6.2,
+                dmg: u.def.dmg,
+                hitIds: new Set(),
+                spin: 0
+            });
+            return;
+        }
+
+        // Magic Archer Piercing Magic Arrow (shoots straight 11 tiles!)
+        if (u.def.id === 'magicarcher') {
+            sfx.playDeploy();
+            const ang = Math.atan2(target.gy - u.gy, target.gx - u.gx);
+            this.projectiles.push({
+                kind: 'pierce_arrow',
+                team: u.team,
+                x: u.gx,
+                y: u.gy,
+                vx: Math.cos(ang),
+                vy: Math.sin(ang),
+                angle: ang,
+                speed: 23,
+                distLeft: u.def.pierceRange || 11.0,
+                dmg: u.def.dmg,
+                hitIds: new Set()
+            });
+            return;
+        }
+
+        // Firecracker Rocket + Recoil Pushback!
+        if (u.def.id === 'firecracker') {
+            sfx.playDeploy();
+            const ang = Math.atan2(target.gy - u.gy, target.gx - u.gx);
+            // Push Firecracker backwards away from her shot (authentic Clash Royale recoil!)
+            const recoilDist = 0.85;
+            const nx = u.gx - Math.cos(ang) * recoilDist;
+            const ny = u.gy - Math.sin(ang) * recoilDist;
+            if (ny < RIVER_Y - 1.05 || ny > RIVER_Y + 1.05 || Math.abs(nx - BRIDGE_LEFT_X) <= 1.2 || Math.abs(nx - BRIDGE_RIGHT_X) <= 1.2) {
+                u.gx = Math.max(0.7, Math.min(GRID_W - 0.7, nx));
+                u.gy = Math.max(0.7, Math.min(GRID_H - 0.7, ny));
+            }
+            this.projectiles.push({
+                kind: 'shot',
+                style: 'firecracker',
+                team: u.team,
+                x: u.gx,
+                y: u.gy,
+                sx: u.gx,
+                sy: u.gy,
+                targetUnit: target,
+                tx: target.gx,
+                ty: target.gy,
+                fireAng: ang,
+                speed: 18.0,
+                dmg: u.def.dmg,
+                sparkDmg: u.def.sparkDmg || Math.round(u.def.dmg * 0.5),
+                splash: u.def.splash || 0.85,
+                color: '#fb7185'
+            });
+            return;
+        }
+
+        // Hunter 10-Pellet Non-Piercing Shotgun Spread (massive point-blank burst when all 10 hit!)
+        if (u.def.id === 'hunter') {
+            sfx.playExplosion();
+            const baseAng = Math.atan2(target.gy - u.gy, target.gx - u.gx);
+            this.effects.push({
+                type: 'explosion',
+                gx: u.gx + Math.cos(baseAng) * 0.45,
+                gy: u.gy + Math.sin(baseAng) * 0.45,
+                radius: 0.15,
+                maxRadius: 0.85,
+                alpha: 0.95,
+                color: '#fef08a'
+            });
+            const pellets = u.def.pellets || 10;
+            for (let pIdx = 0; pIdx < pellets; pIdx++) {
+                const spreadOffset = ((pIdx / (pellets - 1)) - 0.5) * 0.88;
+                const ang = baseAng + spreadOffset;
+                this.projectiles.push({
+                    kind: 'hunter_pellet',
+                    team: u.team,
+                    x: u.gx + Math.cos(baseAng) * 0.25,
+                    y: u.gy + Math.sin(baseAng) * 0.25,
+                    vx: Math.cos(ang),
+                    vy: Math.sin(ang),
+                    angle: ang,
+                    speed: 20.0,
+                    distLeft: u.def.range + 0.7,
+                    dmg: u.def.dmg,
+                    color: '#fbbf24'
+                });
+            }
+            return;
+        }
+
+        if (u.def.range > 1.8) {
+            if (u.def.id === 'sparky') {
+                sfx.playZap();
+            }
+            const angToTarget = Math.atan2(target.gy - u.gy, target.gx - u.gx);
+            if (u.def.id === 'musketeer') {
+                this.effects.push({
+                    type: 'explosion',
+                    gx: u.gx + Math.cos(angToTarget) * 0.55,
+                    gy: u.gy + Math.sin(angToTarget) * 0.55,
+                    radius: 0.12,
+                    maxRadius: 0.6,
+                    alpha: 0.95,
+                    color: '#fef08a'
+                });
+            }
+            const styleMap = {
+                sparky: 'sparky',
+                ewiz: 'lightning',
+                tesla: 'lightning',
+                princess: 'princess',
+                archers: 'arrow',
+                xbow: 'xbow_bolt',
+                icewizard: 'iceshard',
+                mortar: 'mortar_shell',
+                speargoblins: 'spear',
+                wizard: 'fireorb',
+                babydragon: 'fireorb',
+                witch: 'magicorb',
+                musketeer: 'bullet'
+            };
+            const projStyle = styleMap[u.def.id] || 'orb';
+
+            // Authentic Electro Wizard Split-Attack: 2 hands of 50% dmg each (100% total on 1 target, 50% each on 2 targets!)
+            let secondTarget = null;
+            if (u.def.id === 'ewiz') {
+                let secondDist = u.def.range + 0.5;
+                for (const other of this.units) {
+                    if (other !== target && other.team !== u.team && other.hp > 0 && !other.isHidden) {
+                        const d2 = Math.hypot(other.gx - u.gx, other.gy - u.gy) - other.def.radius;
+                        if (d2 <= secondDist) {
+                            secondDist = d2;
+                            secondTarget = other;
+                        }
+                    }
+                }
+            }
+            const primaryDmg = (u.def.id === 'ewiz' && secondTarget) ? Math.round(u.def.dmg * 0.5) : u.def.dmg;
+
+            this.projectiles.push({
+                kind: 'shot',
+                style: projStyle,
+                team: u.team,
+                x: u.gx,
+                y: u.gy,
+                sx: u.gx,
+                sy: u.gy,
+                targetUnit: u.def.id === 'mortar' ? null : target,
+                tx: target.gx,
+                ty: target.gy,
+                speed: u.def.id === 'xbow' ? 22 : (u.def.id === 'mortar' ? 9.5 : (u.def.id === 'sparky' ? 18 : 14)),
+                dmg: primaryDmg,
+                splash: u.def.splash || 0,
+                stunOnHit: u.def.stunOnHit || 0,
+                slowOnHit: u.def.slowOnHit || 0,
+                color: u.def.projColor || '#fff'
+            });
+
+            if (secondTarget) {
+                this.projectiles.push({
+                    kind: 'shot',
+                    style: 'lightning',
+                    team: u.team,
+                    x: u.gx,
+                    y: u.gy,
+                    sx: u.gx,
+                    sy: u.gy,
+                    targetUnit: secondTarget,
+                    tx: secondTarget.gx,
+                    ty: secondTarget.gy,
+                    speed: 18,
+                    dmg: primaryDmg,
+                    splash: 0,
+                    stunOnHit: u.def.stunOnHit || 0,
+                    slowOnHit: 0,
+                    color: '#38bdf8'
+                });
+            }
+        } else if (u.def.meleeSplashRadius) {
+            sfx.playHit();
+            this.effects.push({
+                type: 'ring',
+                gx: u.gx,
+                gy: u.gy,
+                radius: 0.3,
+                maxRadius: u.def.meleeSplashRadius,
+                alpha: 0.95,
+                color: '#fb923c'
+            });
+            for (const enemy of this.units) {
+                if (enemy.team !== u.team && !enemy.def.flying && Math.hypot(enemy.gx - u.gx, enemy.gy - u.gy) <= u.def.meleeSplashRadius + enemy.def.radius) {
+                    this.damageEntity(enemy, u.def.dmg);
+                }
+            }
+            for (const t of this.towers) {
+                if (!t.destroyed && t.team !== u.team && Math.hypot(t.gx - u.gx, t.gy - u.gy) <= u.def.meleeSplashRadius + t.radius) {
+                    this.damageEntity(t, u.def.dmg);
+                }
+            }
+        } else {
+            sfx.playHit();
+            const isDashHit = u.def.canDash && u.isDashing;
+            const isCrownTower = target.kind === 'princess' || target.kind === 'king';
+            const baseMeleeDmg = (isCrownTower && u.def.towerDmg) ? u.def.towerDmg : u.def.dmg;
+            const dmgToDeal = isDashHit ? (u.def.dashDmg || baseMeleeDmg * 2) : baseMeleeDmg;
+            u.isDashing = false;
+            this.damageEntity(target, dmgToDeal);
+            const slashAng = Math.atan2(target.gy - u.gy, target.gx - u.gx);
+            const slashCol = (u.def.id === 'pekka' || u.def.id === 'minipekka') ? '#38bdf8'
+                : (u.def.id === 'prince' ? '#facc15'
+                : (u.def.id === 'lumberjack' ? '#f472b6'
+                : (isDashHit ? '#e2e8f0' : '#ffffff')));
+            this.effects.push({
+                type: 'slash',
+                gx: target.gx,
+                gy: target.gy,
+                angle: slashAng,
+                radius: Math.max(0.55, u.def.radius * 1.45),
+                alpha: 0.95,
+                color: slashCol
+            });
+            this.effects.push({
+                type: 'ring',
+                gx: target.gx,
+                gy: target.gy,
+                radius: 0.1,
+                maxRadius: isDashHit ? 0.95 : 0.65,
+                alpha: isDashHit ? 0.55 : 0.85,
+                color: slashCol
+            });
+        }
+    },
+
+    damageEntity(target, amount) {
+        if (!target || amount <= 0) return;
+
+        // Tower damage handling
+        if (target.kind === 'princess' || target.kind === 'king') {
+            if (target.destroyed) return;
+            target.hp -= amount;
+            if (target.kind === 'king' && !target.active) {
+                target.active = true;
+            }
+            if (target.hp <= 0) {
+                target.hp = 0;
+                this.destroyTower(target);
+            }
+            return;
+        }
+
+        // Unit / Building damage handling
+        if (target.hp <= 0) return;
+        target.hitFlash = 0.12;
+
+        // Guards Shield absorbs excess hit damage completely (like real Clash Royale!)
+        if (target.shieldHp && target.shieldHp > 0) {
+            target.shieldHp -= amount;
+            if (target.shieldHp <= 0) {
+                target.shieldHp = 0;
+                this.effects.push({
+                    type: 'ring',
+                    gx: target.gx,
+                    gy: target.gy,
+                    radius: 0.15,
+                    maxRadius: 0.8,
+                    alpha: 0.9,
+                    color: '#e2e8f0'
+                });
+            }
+            return;
+        }
+
+        target.hp -= amount;
+        if (target.hp <= 0) {
+            target.hp = 0;
+
+            // Death Spawn Units (Lavahound -> 4 Lavapups, Goblin Cage -> Goblin Brawler)
+            if (target.def && target.def.deathSpawnId) {
+                const spawnDef = target.def.deathSpawnId === 'lavapup' ? LAVAPUP_UNIT_DEF : GOBLIN_BRAWLER_DEF;
+                const count = target.def.deathSpawnCount || 1;
+                for (let k = 0; k < count; k++) {
+                    const ang = (k / count) * Math.PI * 2;
+                    const sx = Math.max(0.8, Math.min(GRID_W - 0.8, target.gx + Math.cos(ang) * 0.6));
+                    const sy = Math.max(0.8, Math.min(GRID_H - 0.8, target.gy + Math.sin(ang) * 0.6));
+                    this.spawnUnit(target.team, spawnDef, sx, sy, target.level || 1);
+                }
+            }
+
+            // Lumberjack Drops Rage Bottle (3.0 radius, +22% speed boost)
+            if (target.def && target.def.dropsRageOnDeath) {
+                this.rageZones.push({
+                    team: target.team,
+                    gx: target.gx,
+                    gy: target.gy,
+                    radius: 3.0,
+                    timer: 6.0
+                });
+                this.effects.push({
+                    type: 'explosion',
+                    gx: target.gx,
+                    gy: target.gy,
+                    radius: 0.3,
+                    maxRadius: 3.0,
+                    alpha: 0.8,
+                    color: '#d946ef'
+                });
+            }
+
+            // Giant Skeleton Death Bomb
+            if (target.def && target.def.id === 'giantskeleton') {
+                sfx.playExplosion();
+                const bombDmg = Math.round(520 * this.getStatMultiplier(target.level || 1));
+                this.effects.push({
+                    type: 'explosion',
+                    gx: target.gx,
+                    gy: target.gy,
+                    radius: 0.3,
+                    maxRadius: 2.6,
+                    alpha: 1,
+                    color: '#f97316'
+                });
+                for (const other of this.units) {
+                    if (other.team !== target.team && other.hp > 0 && Math.hypot(other.gx - target.gx, other.gy - target.gy) <= 2.6 + other.def.radius) {
+                        this.damageEntity(other, bombDmg);
+                    }
+                }
+                for (const t of this.towers) {
+                    if (!t.destroyed && t.team !== target.team && Math.hypot(t.gx - target.gx, t.gy - target.gy) <= 2.6 + t.radius) {
+                        this.damageEntity(t, Math.round(bombDmg * 0.5));
+                    }
+                }
+            }
+        }
+    },
+
+    destroyTower(t) {
+        if (t.destroyed) return;
+        t.destroyed = true;
+        sfx.playTowerDestroy();
+
+        this.effects.push({
+            type: 'explosion',
+            gx: t.gx,
+            gy: t.gy,
+            radius: 0.4,
+            maxRadius: 3.0,
+            alpha: 1,
+            color: '#fbbf24'
+        });
+
+        const king = this.towers.find(tw => tw.team === t.team && tw.kind === 'king');
+        if (king && !king.destroyed) king.active = true;
+
+        if (t.team === 'enemy') {
+            this.playerCrowns = t.kind === 'king' ? 3 : Math.min(3, this.playerCrowns + 1);
+            this.spawnFloatingText(t.gx, t.gy, "+1 👑", "#38bdf8");
+            if (t.kind === 'king' || this.overtime) {
+                this.endMatch('player');
+            }
+        } else {
+            this.aiCrowns = t.kind === 'king' ? 3 : Math.min(3, this.aiCrowns + 1);
+            this.spawnFloatingText(t.gx, t.gy, "+1 👑", "#f87171");
+            if (t.kind === 'king' || this.overtime) {
+                this.endMatch('enemy');
+            }
+        }
+    },
+
+    endMatch(winner) {
+        if (!this.running) return;
+        this.running = false;
+
+        const titleEl = document.getElementById('result-title');
+        const subEl = document.getElementById('result-subtitle');
+        const pName = this.playerName || '• NEON •';
+
+        document.getElementById('final-player-name').textContent = pName;
+        document.getElementById('final-enemy-name').textContent = this.enemyDisplayName || 'Trainer Max';
+        document.getElementById('final-player-crowns').textContent = this.playerCrowns;
+        document.getElementById('final-enemy-crowns').textContent = this.aiCrowns;
+
+        if (this.playerCrowns > 0) {
+            this.passCrowns += this.playerCrowns;
+        }
+
+        if (winner === 'player') {
+            titleEl.textContent = 'SIEG! 🏆';
+            titleEl.className = 'font-clash text-4xl text-amber-400 mb-2';
+            if (this.matchMode === 'solo') {
+                const trophyGain = 30;
+                const goldGain = 45 + this.playerCrowns * 15;
+                this.trophies += trophyGain;
+                this.gold += goldGain;
+                this.kingXp += 15;
+                const gotChest = this.awardVictoryChest();
+                subEl.textContent = `+${trophyGain} 🏆 • +${goldGain} 🪙${gotChest ? ' • +1 Glücksbox! 🎲' : ''}`;
+            } else {
+                subEl.textContent = `Glänzender Sieg gegen ${this.enemyDisplayName}! 👑`;
+            }
+            if (this.clanName) {
+                this.askGeminiClanAI(`${pName} hat gerade ein Match gegen ${this.enemyDisplayName} mit ${this.playerCrowns}:${this.aiCrowns} Kronen gewonnen!`);
+            }
+        } else if (winner === 'enemy') {
+            titleEl.textContent = 'NIEDERLAGE 💀';
+            titleEl.className = 'font-clash text-4xl text-rose-500 mb-2';
+            if (this.matchMode === 'solo') {
+                const trophyLoss = Math.min(this.trophies, 15);
+                this.trophies = Math.max(0, this.trophies - trophyLoss);
+                subEl.textContent = trophyLoss > 0 ? `-${trophyLoss} 🏆 • Versuch es gleich nochmal!` : 'Kopf hoch – nächste Runde holst du dir die Kronen!';
+            } else {
+                subEl.textContent = `${this.enemyDisplayName} hat diese Runde knapp gewonnen!`;
+            }
+            if (this.clanName) {
+                this.askGeminiClanAI(`${pName} hat gerade ein Match gegen ${this.enemyDisplayName} mit ${this.playerCrowns}:${this.aiCrowns} Kronen verloren.`);
+            }
+        } else {
+            titleEl.textContent = 'UNENTSCHIEDEN ⚔️';
+            titleEl.className = 'font-clash text-3xl text-sky-300 mb-2';
+            subEl.textContent = 'Ein packendes Duell auf Augenhöhe!';
+        }
+
+        this.updateLobbyUI();
+        document.getElementById('gameover-overlay').classList.remove('hidden');
+    },
+
+    spawnFloatingText(gx, gy, text, color = '#ffffff') {
+        this.effects.push({
+            type: 'text',
+            gx,
+            gy,
+            text,
+            color,
+            alpha: 1.0
+        });
+    },
+
+    updateHUD() {
+        const secs = Math.max(0, Math.ceil(this.timeLeft));
+        const mins = Math.floor(secs / 60);
+        const rem = secs % 60;
+        const timerEl = document.getElementById('timer-text');
+        if (timerEl) timerEl.textContent = `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+
+        const pCrownsEl = document.getElementById('player-crowns');
+        const eCrownsEl = document.getElementById('enemy-crowns');
+        if (pCrownsEl) pCrownsEl.textContent = this.playerCrowns;
+        if (eCrownsEl) eCrownsEl.textContent = this.aiCrowns;
+
+        const doubleBanner = document.getElementById('double-elixir-banner');
+        if (doubleBanner) {
+            if (this.overtime || this.timeLeft <= 60) doubleBanner.classList.remove('hidden');
+            else doubleBanner.classList.add('hidden');
+        }
+
+        const elixirInt = Math.floor(this.playerElixir);
+        const elixirCntEl = document.getElementById('elixir-count');
+        const elixirFillEl = document.getElementById('elixir-fill');
+        if (elixirCntEl) elixirCntEl.textContent = elixirInt;
+        if (elixirFillEl) elixirFillEl.style.width = `${Math.min(100, (this.playerElixir / 10) * 100)}%`;
+
+        const slots = document.querySelectorAll('#hand-container .card-slot');
+        slots.forEach((slot, idx) => {
+            const card = this.playerHand[idx];
+            if (!card) return;
+            if (this.playerElixir < card.cost) slot.classList.add('disabled');
+            else slot.classList.remove('disabled');
+
+            if (this.selectedCardIndex === idx) slot.classList.add('selected');
+            else slot.classList.remove('selected');
+        });
+    },
+
+    renderHand() {
+        const container = document.getElementById('hand-container');
+        if (!container) return;
+
+        if (this.playerNext) {
+            const nextIcon = document.getElementById('next-card-icon');
+            const nextCost = document.getElementById('next-card-cost');
+            if (nextIcon) nextIcon.textContent = this.playerNext.icon;
+            if (nextCost) nextCost.textContent = this.playerNext.cost;
+        }
+
+        container.innerHTML = this.playerHand.map((card, idx) => {
+            if (!card) return '';
+            const disabled = this.playerElixir < card.cost ? 'disabled' : '';
+            const selected = this.selectedCardIndex === idx ? 'selected' : '';
+            return `
+                <div data-hand-idx="${idx}" class="card-slot ${disabled} ${selected} h-20 rounded-xl border-2 rarity-${card.rarity} flex flex-col items-center justify-between p-1 relative shadow-lg">
+                    <span class="absolute -top-2 -left-2 w-5 h-5 rounded-full bg-fuchsia-600 border-2 border-white font-clash text-[11px] text-white flex items-center justify-center shadow">${card.cost}</span>
+                    <span class="text-3xl my-auto drop-shadow">${card.icon}</span>
+                    <span class="text-[9px] font-black text-white truncate w-full text-center bg-black/50 rounded px-0.5">${card.name}</span>
+                </div>
+            `;
+        }).join('');
+
+        container.querySelectorAll('.card-slot').forEach((el) => {
+            const idx = Number(el.dataset.handIdx);
+            const startCardInteraction = (clientX, clientY) => {
+                const card = this.playerHand[idx];
+                if (!card) return;
+                this.selectedArenaBuilding = null;
+                this.dragStartPos = (clientX !== undefined && clientY !== undefined)
+                    ? { x: clientX, y: clientY }
+                    : null;
+
+                if (this.selectedCardIndex === idx) {
+                    // Keep selected if user starts dragging an already-selected card; release handler distinguishes tap vs drag
+                    this.isDraggingCard = true;
+                } else {
+                    this.selectedCardIndex = idx;
+                    this.isDraggingCard = true;
+                    if (clientX !== undefined && clientY !== undefined) {
+                        this.pointerGrid = this.screenToGrid(clientX, clientY);
+                    }
+                }
+                this.updateHUD();
+            };
+
+            el.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                startCardInteraction(e.clientX, e.clientY);
+            });
+            el.addEventListener('touchstart', (e) => {
+                if (e.touches.length > 0) {
+                    startCardInteraction(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+        });
+    },
+    });
+}
