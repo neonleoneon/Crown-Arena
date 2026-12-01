@@ -1,7 +1,8 @@
 # Crown Arena Royale — Agent Instructions
 
-> **MANDATORY RULE FOR ALL SESSIONS:**  
-> Before finishing any task or pushing changes to `main`, **always update this `AGENTS.md` file** with the latest project status, architecture changes, new files/modules, test coverage, and next-step notes so the next chat starts with accurate, up-to-date context.
+> **MANDATORY RULES FOR ALL SESSIONS:**  
+> 1. Before finishing any task or pushing changes to `main`, **always update this `AGENTS.md` file** with the latest project status, architecture changes, new files/modules, test coverage, and next-step notes so the next chat starts with accurate, up-to-date context.  
+> 2. **Always commit and push directly to `main`** once the automated test suite passes — the user does **not** want to manually review files or approve pushes.
 
 ---
 
