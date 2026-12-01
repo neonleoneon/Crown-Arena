@@ -1,0 +1,76 @@
+# Crown Arena Royale — Agent Instructions
+
+> **MANDATORY RULE FOR ALL SESSIONS:**  
+> Before finishing any task or pushing changes to `main`, **always update this `AGENTS.md` file** with the latest project status, architecture changes, new files/modules, test coverage, and next-step notes so the next chat starts with accurate, up-to-date context.
+
+---
+
+## 1. Project Overview
+- **Repository**: `https://github.com/neonleoneon/Crown-Arena` (branch: `main`)
+- **Live Site (GitHub Pages)**: `https://neonleoneon.github.io/Crown-Arena/`
+- **What it is**: A German-UI web clone of *Clash Royale* featuring 49 cards (troops, spells, and buildings), tournament-standard 18×32 arena, dual controls (drag & drop + tap-to-deploy), 2× elixir, Sudden Death overtime, trophy-scaled bot ("Trainer Max"), 3D Lucky Drops, 30-tier Pass Royale, 18-milestone Trophy Road, editable profile, multi-layer client persistence, Clan system with AI fallback, and Online 1v1 lobby hooks.
+- **Tech Stack & Hard Constraints**:
+  - **Zero-build static site** (GitHub Pages–ready — no bundler, no `package.json`/`node_modules` required to run the app).
+  - Vanilla HTML/CSS/JS using **native ES Modules** (`<script type="module" src="js/main.js">`).
+  - External CDNs: Tailwind CSS, Tone.js (SFX & lobby music), Google Fonts (`Lilita One`, `Nunito`).
+  - Keep all user-facing UI text in **German**.
+  - Preserve `window.game` because HTML templates use inline `onclick="game.method(...)"` handlers.
+  - Preserve save keys (`crown_arena_royale_save_v1`, `crown_arena_royale_save_v2`, IndexedDB `CrownArenaRoyaleDB`) so existing player saves never break.
+
+---
+
+## 2. Architecture & File Map
+
+| File | Responsibility |
+| :--- | :--- |
+| `index.html` | HTML shell, battle HUD, lobby tabs & modals; loads `styles/main.css` and `js/main.js` |
+| `styles/main.css` | Custom animations, rarity styles, 3D Lucky Box styles, layout rules |
+| `js/main.js` | ES module entrypoint: attaches prototype modules onto `ClashGame` and boots `setupCloudAndMultiplayer()` |
+| `js/audio.js` | `CanvasRenderingContext2D.roundRect` polyfill, `SoundFX` class, exported `sfx` singleton |
+| `js/cards.js` | All 49 `CARD_DEFS`, sub-unit defs (`GOBLIN_UNIT_DEF`, `SKELETON_UNIT_DEF`, `LAVAPUP_UNIT_DEF`, `GOBLIN_BRAWLER_DEF`), arena grid constants (`GRID_W`, `GRID_H`, `RIVER_Y`, `BRIDGE_LEFT_X`, `BRIDGE_RIGHT_X`) |
+| `js/game-core.js` | `ClashGame` class: constructor, tab switching, toast, profile/save-code UI, shop, music toggle, resize/coord helpers, `bindEvents` |
+| `js/clan.js` | `attachClanMethods(ClashGame)`: clan join/create/leave/kick, roster & rank modals, autonomous loop, `askGeminiClanAI()`, chat, card requests/donations, friendly battles, Online 1v1 modal hooks |
+| `js/progression.js` | `attachProgressionMethods(ClashGame)`: Lucky Drops & chest slots, 30-tier Pass Royale, 18-milestone Trophy Road, Joker picker, card upgrades, deck builder, `updateLobbyUI` |
+| `js/battle.js` | `attachBattleMethods(ClashGame)`: `startMatch`, `initTowers`, deploy validation, `deployCard`/`spawnUnit`, simulation `loop` & `update`, AI, targeting, combat/damage, `endMatch`, HUD & hand rendering |
+| `js/renderer.js` | `attachRendererMethods(ClashGame)`: 2D canvas arena & pseudo-3D unit/building/tower/crown renderer |
+| `js/persistence.js` | `setupCloudAndMultiplayer()`: `localStorage`, `sessionStorage`, `IndexedDB`, `window.name`, BroadcastChannel & Firebase multiplayer sync |
+| `tests/test_game.py` | Automated Playwright (headless Chromium) + Node ESM syntax test suite (7 tests) |
+| `.github/workflows/test.yml` | GitHub Actions CI workflow running `tests/test_game.py` on every push & PR to `main` |
+
+---
+
+## 3. How to Start a New Session
+1. Pull/check `git status` and read this `AGENTS.md`.
+2. Run the automated test suite to verify a clean baseline before editing:
+   ```bash
+   python3 -m unittest discover -s tests -v
+   ```
+3. Make changes in the appropriate module under `js/` or `styles/` (or `index.html`).
+4. Add or update tests in `tests/test_game.py` for any new feature or bug fix.
+5. Re-run `python3 -m unittest discover -s tests -v` and confirm all tests pass with **0 console/page/HTTP errors**.
+6. **Update `AGENTS.md`** (Current Status, Architecture if changed, and Open / Next Items).
+7. Commit and push to `main`. GitHub Actions will verify CI and GitHub Pages will auto-deploy.
+
+---
+
+## 4. Current Status (Last Updated: 2026-12-01)
+- **Completed**:
+  - Confirmed live GitHub Pages build working cleanly.
+  - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 9 files under `js/`).
+  - Added automated Playwright & Node syntax test suite (`tests/test_game.py`, 7/7 passing) covering:
+    - ES module syntax checks for all `js/*.js`
+    - Lobby tabs, modals, shop Lucky Drop, Pass Royale, Trophy Road, profile rename
+    - Persistence across full page reload
+    - Clan workflows (join, members modal, chat, card request, friendly battle)
+    - Battle towers (6 towers), canvas rendering, tower damage & match end
+    - Deploying & rendering all 49 cards on both teams
+    - Graveyard spawning `skeleton_token` units
+  - Added GitHub Actions CI (`.github/workflows/test.yml`) running on pushes and PRs to `main`.
+
+---
+
+## 5. Open / Next Items
+- **`Events` tab**: Currently a placeholder — ready to be designed and built out (e.g., special game modes like 2×/3× Elixir, Sudden Death Challenge, Draft, or Ramp-Up).
+- **Online 1v1 Multiplayer**: Cross-device end-to-end testing & Firebase config/polish for `setupCloudAndMultiplayer()` in `js/persistence.js`.
+- **Clan AI (`askGeminiClanAI`)**: Currently runs on local fallback (no API key configured); keep local fallback solid or add optional BYOK setting if requested.
+- **Further modularization (optional)**: `js/battle.js` (~2,118 lines) and `js/renderer.js` (~2,012 lines) can be split further if needed (e.g., `js/ai.js`, `js/render-units.js`).
