@@ -327,6 +327,285 @@ class CrownArenaTests(unittest.TestCase):
             if owns:
                 ctx.close()
 
+    def _peerjs_mock_script(self, unavailable_peer=False):
+        return f"""
+        (() => {{
+            const unavailable = {"true" if unavailable_peer else "false"};
+            const RealBC = window.BroadcastChannel;
+            // Suppress direct local room BroadcastChannel so PeerJS DataConnection path is exercised end-to-end
+            window.BroadcastChannel = class TestBC {{
+                constructor(name) {{
+                    this._real = name.startsWith('crown_arena_mp_') ? null : new RealBC(name);
+                    if (this._real) {{
+                        this._real.onmessage = (ev) => {{ if (this.onmessage) this.onmessage(ev); }};
+                    }}
+                }}
+                postMessage(msg) {{ if (this._real) this._real.postMessage(msg); }}
+                addEventListener(t, fn) {{ if (this._real) this._real.addEventListener(t, fn); }}
+                removeEventListener(t, fn) {{ if (this._real) this._real.removeEventListener(t, fn); }}
+                close() {{ if (this._real) this._real.close(); }}
+            }};
+
+            class MockConn {{
+                constructor(peerId, targetId, channelName) {{
+                    this.peer = targetId;
+                    this.open = false;
+                    this._handlers = {{}};
+                    this._ch = new RealBC(channelName);
+                    this._ch.onmessage = (ev) => {{
+                        const m = ev.data;
+                        if (!m || m._from === peerId) return;
+                        if (m._kind === 'data') {{
+                            (this._handlers.data || []).forEach(fn => fn(m.payload));
+                        }} else if (m._kind === 'close') {{
+                            this.open = false;
+                            (this._handlers.close || []).forEach(fn => fn());
+                        }}
+                    }};
+                    this._from = peerId;
+                }}
+                on(evt, fn) {{
+                    this._handlers[evt] = this._handlers[evt] || [];
+                    this._handlers[evt].push(fn);
+                }}
+                send(payload) {{
+                    if (!this.open) return;
+                    this._ch.postMessage({{ _from: this._from, _kind: 'data', payload }});
+                }}
+                close() {{
+                    if (this.open) {{
+                        this.open = false;
+                        try {{ this._ch.postMessage({{ _from: this._from, _kind: 'close' }}); }} catch (e) {{}}
+                    }}
+                    try {{ this._ch.close(); }} catch (e) {{}}
+                }}
+                _markOpen() {{
+                    this.open = true;
+                    (this._handlers.open || []).forEach(fn => fn());
+                }}
+            }}
+
+            window.Peer = class MockPeer {{
+                constructor(idOrOpts) {{
+                    this.id = typeof idOrOpts === 'string' ? idOrOpts : 'guest_' + Math.random().toString(36).slice(2, 8);
+                    this._handlers = {{}};
+                    this._signal = new RealBC('mock_peerjs_signal');
+                    this._signal.onmessage = (ev) => {{
+                        const m = ev.data;
+                        if (!m || m.to !== this.id) return;
+                        if (m.kind === 'connect') {{
+                            const conn = new MockConn(this.id, m.from, m.chan);
+                            (this._handlers.connection || []).forEach(fn => fn(conn));
+                            setTimeout(() => {{
+                                conn._markOpen();
+                                this._signal.postMessage({{ kind: 'accepted', to: m.from, from: this.id, chan: m.chan }});
+                            }}, 15);
+                        }}
+                    }};
+                    setTimeout(() => {{
+                        (this._handlers.open || []).forEach(fn => fn(this.id));
+                    }}, 15);
+                }}
+                on(evt, fn) {{
+                    this._handlers[evt] = this._handlers[evt] || [];
+                    this._handlers[evt].push(fn);
+                }}
+                connect(targetId) {{
+                    const chan = 'mock_p2p_' + targetId + '_' + Math.random().toString(36).slice(2, 7);
+                    const conn = new MockConn(this.id, targetId, chan);
+                    if (unavailable) {{
+                        setTimeout(() => {{
+                            (this._handlers.error || []).forEach(fn => fn({{ type: 'peer-unavailable' }}));
+                        }}, 20);
+                        return conn;
+                    }}
+                    const onSig = (ev) => {{
+                        const m = ev.data;
+                        if (m && m.kind === 'accepted' && m.to === this.id && m.chan === chan) {{
+                            this._signal.removeEventListener('message', onSig);
+                            conn._markOpen();
+                        }}
+                    }};
+                    this._signal.addEventListener('message', onSig);
+                    this._signal.postMessage({{ kind: 'connect', to: targetId, from: this.id, chan }});
+                    return conn;
+                }}
+                destroy() {{
+                    try {{ this._signal.close(); }} catch (e) {{}}
+                }}
+            }};
+        }})();
+        """
+
+    def test_online_1v1_lobby_sync_and_rematch(self):
+        ctx = self.browser.new_context(viewport={"width": 430, "height": 900})
+        try:
+            ctx.add_init_script(self._peerjs_mock_script(unavailable_peer=False))
+
+            _, _, host_page, host_errors, host_failed = self._open_game_page(context=ctx)
+            _, _, guest_page, guest_errors, guest_failed = self._open_game_page(context=ctx)
+
+            host_code = host_page.evaluate("""async () => {
+                const g = window.game;
+                g.playerName = 'HostKing';
+                g.openMultiplayerModal();
+                await g.createOnlineLobby();
+                return g.mpState.roomCode;
+            }""")
+            self.assertEqual(len(host_code), 4)
+            self.assertTrue(host_code.isdigit())
+
+            # Wait for Host PeerJS 'open' status
+            host_page.wait_for_function(
+                "() => (document.getElementById('mp-host-status')?.textContent || '').includes('Online bereit')",
+                timeout=5000,
+            )
+
+            # Guest joins using the 4-digit code
+            guest_page.evaluate(
+                """async (code) => {
+                    const g = window.game;
+                    g.playerName = 'GuestKing';
+                    g.openMultiplayerModal();
+                    const input = document.getElementById('mp-join-code-input');
+                    if (input) input.value = code;
+                    await g.joinOnlineLobby();
+                }""",
+                host_code,
+            )
+
+            # Both should enter online_mp match over PeerJS P2P automatically
+            host_page.wait_for_function("() => window.game.running && window.game.matchMode === 'online_mp'", timeout=5000)
+            guest_page.wait_for_function("() => window.game.running && window.game.matchMode === 'online_mp'", timeout=5000)
+
+            host_info = host_page.evaluate("""() => ({
+                enemy: window.game.enemyDisplayName,
+                connected: window.game.mpState.connected,
+                transport: window.game.mpState.transport,
+                hudArena: document.getElementById('hud-enemy-arena')?.textContent,
+            })""")
+            guest_info = guest_page.evaluate("""() => ({
+                enemy: window.game.enemyDisplayName,
+                connected: window.game.mpState.connected,
+                transport: window.game.mpState.transport,
+                hudArena: document.getElementById('hud-enemy-arena')?.textContent,
+            })""")
+            self.assertEqual(host_info["enemy"], "GuestKing")
+            self.assertEqual(guest_info["enemy"], "HostKing")
+            self.assertTrue(host_info["connected"])
+            self.assertTrue(guest_info["connected"])
+            self.assertEqual(host_info["transport"], "peerjs")
+            self.assertEqual(guest_info["transport"], "peerjs")
+            self.assertIn("P2P Live", host_info["hudArena"])
+            self.assertIn("P2P Live", guest_info["hudArena"])
+
+            # Host deploys Knight -> Guest receives mirrored enemy Knight
+            host_page.evaluate("""() => {
+                const g = window.game;
+                g.playerElixir = 10;
+                const knightIdx = g.playerHand.findIndex(c => c.id === 'knight');
+                if (knightIdx >= 0) {
+                    g.tryPlayPlayerCard(knightIdx, 4, 22);
+                } else {
+                    g.deployCard('player', { ...g.playerHand[0], id: 'knight' }, 4, 22, 1);
+                    g.mpState.onSendDeploy('knight', 4, 22, 1);
+                }
+            }""")
+            guest_page.wait_for_function(
+                "() => window.game.units.some(u => u.team === 'enemy' && u.def.id === 'knight')",
+                timeout=5000,
+            )
+            mirrored_pos = guest_page.evaluate("""() => {
+                const u = window.game.units.find(u => u.team === 'enemy' && u.def.id === 'knight');
+                return { gx: u.gx, gy: u.gy };
+            }""")
+            self.assertAlmostEqual(mirrored_pos["gx"], 14.0, delta=1.2)
+            self.assertAlmostEqual(mirrored_pos["gy"], 10.0, delta=1.2)
+
+            # Host damages e_left tower -> periodic sync updates Guest's mirrored p_right tower
+            host_page.evaluate("""() => {
+                const g = window.game;
+                const t = g.towers.find(tw => tw.id === 'e_left');
+                t.hp = 1234;
+                g.mpState.syncTimer = 0.65;
+                g.update(0.05);
+            }""")
+            guest_page.wait_for_function(
+                "() => window.game.towers.find(t => t.id === 'p_right')?.hp === 1234",
+                timeout=5000,
+            )
+
+            # Host ends match -> Guest receives authoritative match_end with mirrored result
+            host_page.evaluate("""() => {
+                const g = window.game;
+                g.playerCrowns = 2;
+                g.aiCrowns = 1;
+                g.endMatch('player');
+            }""")
+            guest_page.wait_for_function("() => !window.game.running", timeout=5000)
+            guest_end = guest_page.evaluate("""() => ({
+                title: document.getElementById('result-title')?.textContent,
+                pCrowns: window.game.playerCrowns,
+                eCrowns: window.game.aiCrowns,
+                btn: document.getElementById('restart-btn')?.textContent?.trim(),
+            })""")
+            self.assertIn("NIEDERLAGE", guest_end["title"])
+            self.assertEqual(guest_end["pCrowns"], 1)
+            self.assertEqual(guest_end["eCrowns"], 2)
+            self.assertIn("REVANCHE", guest_end["btn"])
+
+            # Both request Rematch -> second match starts automatically
+            guest_page.evaluate("() => window.game.requestOnlineRematch()")
+            host_page.wait_for_function("() => window.game.mpState.rematchOpponent === true", timeout=5000)
+            host_page.evaluate("() => window.game.requestOnlineRematch()")
+
+            host_page.wait_for_function("() => window.game.running && window.game.matchMode === 'online_mp'", timeout=5000)
+            guest_page.wait_for_function("() => window.game.running && window.game.matchMode === 'online_mp'", timeout=5000)
+
+            # Host disconnects -> Guest ends cleanly by forfeit
+            host_page.evaluate("() => window.game.mpState.onLeaveRoom()")
+            guest_page.wait_for_function("() => !window.game.running && !window.game.mpState.connected", timeout=5000)
+            guest_forfeit = guest_page.evaluate("() => document.getElementById('result-title')?.textContent")
+            self.assertIn("SIEG", guest_forfeit)
+
+            self._assert_clean(host_errors, host_failed)
+            self._assert_clean(guest_errors, guest_failed)
+        finally:
+            ctx.close()
+
+    def test_online_1v1_invite_link_autofill(self):
+        ctx = self.browser.new_context(viewport={"width": 430, "height": 900})
+        try:
+            ctx.add_init_script(self._peerjs_mock_script(unavailable_peer=True))
+            page = ctx.new_page()
+            errors = []
+            failed_local = []
+            page.on("pageerror", lambda err: errors.append(f"PAGEERROR: {err}"))
+            page.on("console", lambda msg: errors.append(f"CONSOLE_ERROR: {msg.text}") if msg.type == "error" else None)
+            page.on("response", lambda res: failed_local.append(f"{res.status} {res.url}") if res.url.startswith(self.base_url) and res.status >= 400 else None)
+
+            page.goto(f"{self.base_url}/index.html?join=7391", wait_until="domcontentloaded", timeout=20000)
+            page.wait_for_function("() => window.game != null", timeout=15000)
+            page.wait_for_function(
+                "() => document.getElementById('mp-join-code-input')?.value === '7391'",
+                timeout=5000,
+            )
+            page.wait_for_function(
+                "() => (document.getElementById('mp-join-status')?.textContent || '').includes('existiert nicht')",
+                timeout=5000,
+            )
+            state = page.evaluate("""() => ({
+                search: window.location.search,
+                modalVisible: !document.getElementById('multiplayer-modal')?.classList.contains('hidden'),
+                codeVal: document.getElementById('mp-join-code-input')?.value,
+            })""")
+            self.assertEqual(state["search"], "")
+            self.assertTrue(state["modalVisible"])
+            self.assertEqual(state["codeVal"], "7391")
+            self._assert_clean(errors, failed_local)
+        finally:
+            ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()

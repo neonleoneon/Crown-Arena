@@ -7,7 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles/main.css?v=1.0.1">
+    <link rel="stylesheet" href="styles/main.css?v=1.0.2">
 </head>
 <body>
 
@@ -561,12 +561,13 @@
 
                     <div id="mp-host-waiting" class="hidden bg-slate-950/90 border border-emerald-400 rounded-xl p-3 text-center">
                         <div class="text-[10px] font-bold text-slate-400 uppercase">Dein Lobby-Code (zum Teilen)</div>
-                        <div class="flex items-center justify-center gap-3 my-1.5">
+                        <div class="flex items-center justify-center gap-2 my-1.5 flex-wrap">
                             <span id="mp-room-code-display" class="font-clash text-3xl tracking-widest text-amber-300">4829</span>
-                            <button onclick="game.copyLobbyCode()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/20 text-xs font-bold cursor-pointer">📋 Kopieren</button>
+                            <button onclick="game.copyLobbyCode()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/20 text-xs font-bold cursor-pointer">📋 Code</button>
+                            <button onclick="game.shareLobbyInvite()" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 border border-emerald-300/40 text-xs font-bold cursor-pointer">🔗 Link teilen</button>
                         </div>
-                        <div class="text-xs font-bold text-emerald-300 animate-pulse mb-2">⏳ Warte auf Mitspieler...</div>
-                        <button onclick="game.cancelOnlineLobby()" class="px-4 py-1.5 rounded-lg bg-rose-600 font-clash text-xs text-white cursor-pointer">Lobby schließen</button>
+                        <div id="mp-host-status" class="text-xs font-bold text-emerald-300 animate-pulse mb-2">🔄 Verbinde mit Online-Server...</div>
+                        <button onclick="game.cancelOnlineLobby()" class="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 font-clash text-xs text-white cursor-pointer">Lobby schließen</button>
                     </div>
                 </div>
 
@@ -575,12 +576,16 @@
                     <div class="font-clash text-base text-sky-300 mb-1">2. LOBBY-CODE EINGEBEN</div>
                     <p class="text-xs text-slate-300 mb-3">Gib den 4-stelligen Code ein, den dein Freund erstellt hat:</p>
                     <div class="flex gap-2">
-                        <input id="mp-join-code-input" type="text" maxlength="4" inputmode="numeric" placeholder="z. B. 4829" class="flex-1 bg-slate-950 border-2 border-slate-600 rounded-xl px-3 py-2.5 text-center font-clash text-xl tracking-widest text-amber-300 focus:outline-none focus:border-sky-400">
+                        <input id="mp-join-code-input" type="text" maxlength="4" inputmode="numeric" placeholder="z. B. 4829" onkeydown="if(event.key==='Enter') game.joinOnlineLobby()" class="flex-1 bg-slate-950 border-2 border-slate-600 rounded-xl px-3 py-2.5 text-center font-clash text-xl tracking-widest text-amber-300 focus:outline-none focus:border-sky-400">
                         <button onclick="game.joinOnlineLobby()" class="px-5 py-2.5 rounded-xl bg-gradient-to-b from-sky-400 to-blue-600 hover:from-sky-300 hover:to-blue-500 border-b-4 border-blue-800 font-clash text-sm text-white cursor-pointer">
                             BEITRETEN ⚔️
                         </button>
                     </div>
                     <div id="mp-join-status" class="hidden mt-2 text-center text-xs font-bold text-sky-300 animate-pulse">⏳ Verbinde mit Lobby...</div>
+                </div>
+
+                <div class="bg-slate-900/60 border border-white/10 rounded-xl px-3 py-2 text-[11px] text-slate-300 text-center">
+                    ⚡ Direkte Online-Verbindung (PeerJS P2P) — funktioniert weltweit zwischen Handys &amp; PCs ganz ohne Account!
                 </div>
             </div>
         </div>
@@ -859,6 +864,6 @@
     </div>
 </div>
 
-<script type="module" src="js/main.js?v=1.0.1"></script>
+<script type="module" src="js/main.js?v=1.0.2"></script>
 </body>
 </html>

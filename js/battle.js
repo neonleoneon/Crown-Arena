@@ -51,9 +51,12 @@ export function attachBattleMethods(ClashGame) {
         if (this.matchMode === 'online_mp') {
             this.enemyDisplayName = options.enemyName || 'Online-Gegner';
             this.matchEnemyLevel = options.enemyLevel || 1;
+            this.mpState.syncTimer = 0;
+            this.mpState.guestEndWaitTimer = 0;
+            const modeTag = options.transport === 'peerjs' ? '🟢 P2P Live' : '🟢 Online';
             document.getElementById('hud-enemy-badge').textContent = '1v1';
             document.getElementById('hud-enemy-name').textContent = this.enemyDisplayName;
-            document.getElementById('hud-enemy-arena').textContent = `Online • Lvl ${this.matchEnemyLevel}`;
+            document.getElementById('hud-enemy-arena').textContent = `${modeTag} • Lvl ${this.matchEnemyLevel}`;
         } else if (this.matchMode === 'clan_friendly') {
             this.enemyDisplayName = options.enemyName || 'Lukas_CR (Clan)';
             this.matchEnemyLevel = options.enemyLevel || 1;
@@ -507,7 +510,16 @@ export function attachBattleMethods(ClashGame) {
         this.aiElixir = Math.min(10, this.aiElixir + elixirRate * dt);
 
         if (this.timeLeft <= 0) {
-            if (!this.overtime && this.playerCrowns === this.aiCrowns) {
+            if (this.matchMode === 'online_mp' && this.mpState.role === 'guest' && this.mpState.connected) {
+                this.timeLeft = 0;
+                this.mpState.guestEndWaitTimer = (this.mpState.guestEndWaitTimer || 0) + dt;
+                if (this.mpState.guestEndWaitTimer >= 1.5) {
+                    if (this.playerCrowns > this.aiCrowns) this.endMatch('player');
+                    else if (this.aiCrowns > this.playerCrowns) this.endMatch('enemy');
+                    else this.endMatch('draw');
+                    return;
+                }
+            } else if (!this.overtime && this.playerCrowns === this.aiCrowns) {
                 this.overtime = true;
                 this.timeLeft = 60;
                 document.getElementById('overtime-badge').classList.remove('hidden');
@@ -520,9 +532,29 @@ export function attachBattleMethods(ClashGame) {
             }
         }
 
-        // 2. AI Opponent (Solo & Clan Friendly Battles)
+        // 2. AI Opponent (Solo & Clan Friendly Battles) or Host State Sync (Online 1v1)
         if (this.matchMode !== 'online_mp') {
             this.updateAI(dt);
+        } else if (this.mpState.role === 'host' && typeof this.mpState.onSendSync === 'function') {
+            this.mpState.syncTimer = (this.mpState.syncTimer || 0) + dt;
+            if (this.mpState.syncTimer >= 0.6) {
+                this.mpState.syncTimer = 0;
+                const towerSnapshot = {};
+                for (const t of this.towers) {
+                    towerSnapshot[t.id] = {
+                        hp: Math.round(t.hp),
+                        destroyed: Boolean(t.destroyed),
+                        active: Boolean(t.active)
+                    };
+                }
+                this.mpState.onSendSync({
+                    timeLeft: this.timeLeft,
+                    overtime: this.overtime,
+                    hostCrowns: this.playerCrowns,
+                    guestCrowns: this.aiCrowns,
+                    towers: towerSnapshot
+                });
+            }
         }
 
         // 3. Rage Zones (from Lumberjack)
@@ -1952,13 +1984,31 @@ export function attachBattleMethods(ClashGame) {
         }
     },
 
-    endMatch(winner) {
+    endMatch(winner, options = {}) {
         if (!this.running) return;
         this.running = false;
 
+        if (this.matchMode === 'online_mp') {
+            this.mpState.active = false;
+            this.mpState.rematchMine = false;
+            this.mpState.rematchOpponent = false;
+            if (!options.fromRemote && this.mpState.role === 'host' && typeof this.mpState.onSendMatchEnd === 'function') {
+                this.mpState.onSendMatchEnd(winner, this.playerCrowns, this.aiCrowns);
+            }
+        }
+
         const titleEl = document.getElementById('result-title');
         const subEl = document.getElementById('result-subtitle');
+        const restartBtn = document.getElementById('restart-btn');
         const pName = this.playerName || '• NEON •';
+
+        if (restartBtn) {
+            if (this.matchMode === 'online_mp') {
+                restartBtn.textContent = this.mpState.connected ? 'REVANCHE ANFRAGEN ⚔️' : 'NEUE LOBBY 🌐';
+            } else {
+                restartBtn.textContent = 'NOCHMAL SPIELEN ⚔️';
+            }
+        }
 
         document.getElementById('final-player-name').textContent = pName;
         document.getElementById('final-enemy-name').textContent = this.enemyDisplayName || 'Trainer Max';
@@ -1972,7 +2022,9 @@ export function attachBattleMethods(ClashGame) {
         if (winner === 'player') {
             titleEl.textContent = 'SIEG! 🏆';
             titleEl.className = 'font-clash text-4xl text-amber-400 mb-2';
-            if (this.matchMode === 'solo') {
+            if (options.reason === 'disconnect') {
+                subEl.textContent = `${this.enemyDisplayName} hat die Verbindung getrennt — Sieg durch Aufgabe! 👑`;
+            } else if (this.matchMode === 'solo') {
                 const trophyGain = 30;
                 const goldGain = 45 + this.playerCrowns * 15;
                 this.trophies += trophyGain;

@@ -1122,7 +1122,7 @@ Aktuelle Verwarnungen von ${pName}: ${this.clanWarnings}.`;
 
         if (typeof this.mpState.onCreateRoom === 'function') {
             await this.mpState.onCreateRoom(code);
-            this.showToast(`Online-Lobby ${code} erstellt! Teile den Code mit deinem Freund.`);
+            this.showToast(`Online-Lobby ${this.mpState.roomCode || code} erstellt! Teile den Code mit deinem Freund.`);
         } else {
             this.showToast(`Lobby ${code} bereit!`);
         }
@@ -1138,20 +1138,59 @@ Aktuelle Verwarnungen von ${pName}: ${this.clanWarnings}.`;
         document.getElementById('mp-host-idle').classList.remove('hidden');
     },
 
-    copyLobbyCode() {
-        if (!this.mpState.roomCode) return;
+    _copyTextFallback(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).catch(() => {
+                const temp = document.createElement('textarea');
+                temp.value = text;
+                document.body.appendChild(temp);
+                temp.select();
+                document.execCommand('copy');
+                document.body.removeChild(temp);
+            });
+            return;
+        }
         const temp = document.createElement('textarea');
-        temp.value = this.mpState.roomCode;
+        temp.value = text;
         document.body.appendChild(temp);
         temp.select();
         document.execCommand('copy');
         document.body.removeChild(temp);
+    },
+
+    copyLobbyCode() {
+        if (!this.mpState.roomCode) return;
+        this._copyTextFallback(this.mpState.roomCode);
         this.showToast(`Lobby-Code ${this.mpState.roomCode} kopiert! 📋`);
+    },
+
+    async shareLobbyInvite() {
+        if (!this.mpState.roomCode) return;
+        const inviteUrl = new URL(window.location.href);
+        inviteUrl.searchParams.set('join', this.mpState.roomCode);
+        const shareUrl = inviteUrl.toString();
+        const shareText = `Komm in mein Crown Arena 1v1! Lobby-Code: ${this.mpState.roomCode}`;
+
+        if (navigator.share) {
+            try {
+                await navigator.share({
+                    title: 'Crown Arena Royale 1v1',
+                    text: shareText,
+                    url: shareUrl
+                });
+                return;
+            } catch (e) {
+                if (e && e.name === 'AbortError') return;
+            }
+        }
+        this._copyTextFallback(shareUrl);
+        this.showToast(`Einladungs-Link kopiert! 🔗 (${this.mpState.roomCode})`);
     },
 
     async joinOnlineLobby() {
         const input = document.getElementById('mp-join-code-input');
-        const code = input ? input.value.trim() : '';
+        const code = input ? input.value.replace(/\D/g, '').trim() : '';
+        if (input) input.value = code;
         if (code.length !== 4) {
             this.showToast('Bitte gib einen 4-stelligen Lobby-Code ein!');
             return;
@@ -1163,13 +1202,19 @@ Aktuelle Verwarnungen von ${pName}: ${this.clanWarnings}.`;
         }
     },
 
-    async beginOnlineMatch(opponentName, opponentLevel) {
+    beginOnlineMatch(opponentName, opponentLevel, transport = 'peerjs') {
         this.closeMultiplayerModal();
+        document.getElementById('gameover-overlay').classList.add('hidden');
         document.getElementById('mp-host-waiting').classList.add('hidden');
         document.getElementById('mp-host-idle').classList.remove('hidden');
 
-        await sfx.init();
+        const restartBtn = document.getElementById('restart-btn');
+        if (restartBtn) restartBtn.textContent = 'REVANCHE ANFRAGEN ⚔️';
+
+        // Non-blocking audio unlock so remote match_start never stalls before user tap
+        sfx.init().catch(() => {});
         sfx.stopLobbyMusic();
+
         document.getElementById('main-lobby').classList.add('hidden');
         document.getElementById('battle-hud-top').classList.remove('hidden');
         document.getElementById('battle-hud-bottom').classList.remove('hidden');
@@ -1177,7 +1222,8 @@ Aktuelle Verwarnungen von ${pName}: ${this.clanWarnings}.`;
         this.startMatch({
             mode: 'online_mp',
             enemyName: opponentName || 'Online-Gegner',
-            enemyLevel: opponentLevel || 1
+            enemyLevel: opponentLevel || 1,
+            transport
         });
     },
 
@@ -1189,6 +1235,110 @@ Aktuelle Verwarnungen von ${pName}: ${this.clanWarnings}.`;
         const mirroredX = GRID_W - gx;
         const mirroredY = GRID_H - gy;
         this.deployCard('enemy', card, mirroredX, mirroredY, level || 1);
+    },
+
+    receiveRemoteSync(syncData) {
+        if (!this.running || this.matchMode !== 'online_mp' || !syncData) return;
+
+        if (typeof syncData.timeLeft === 'number' && Math.abs(this.timeLeft - syncData.timeLeft) > 0.4) {
+            this.timeLeft = syncData.timeLeft;
+        }
+        if (syncData.overtime && !this.overtime) {
+            this.overtime = true;
+            document.getElementById('overtime-badge')?.classList.remove('hidden');
+            this.spawnFloatingText(GRID_W / 2, GRID_H / 2, 'SUDDEN DEATH!', '#f87171');
+        }
+
+        // 180-degree mirrored tower ID mapping: Host's player left == Guest's enemy right, etc.
+        const mirrorMap = {
+            p_left: 'e_right',
+            p_right: 'e_left',
+            p_king: 'e_king',
+            e_left: 'p_right',
+            e_right: 'p_left',
+            e_king: 'p_king'
+        };
+
+        if (syncData.towers && typeof syncData.towers === 'object') {
+            for (const [hostId, state] of Object.entries(syncData.towers)) {
+                const guestId = mirrorMap[hostId];
+                const tower = this.towers.find(t => t.id === guestId);
+                if (!tower || !state) continue;
+                tower.hp = Math.max(0, Math.min(tower.maxHp, state.hp));
+                tower.active = Boolean(state.active);
+                if (state.destroyed && !tower.destroyed) {
+                    tower.destroyed = true;
+                    tower.hp = 0;
+                    sfx.playTowerDestroy();
+                    this.effects.push({
+                        type: 'explosion',
+                        gx: tower.gx,
+                        gy: tower.gy,
+                        radius: 0.4,
+                        maxRadius: 3.0,
+                        alpha: 1,
+                        color: '#fbbf24'
+                    });
+                }
+            }
+        }
+
+        if (typeof syncData.guestCrowns === 'number') this.playerCrowns = syncData.guestCrowns;
+        if (typeof syncData.hostCrowns === 'number') this.aiCrowns = syncData.hostCrowns;
+        this.updateHUD();
+    },
+
+    receiveRemoteMatchEnd(hostWinner, hostCrowns, guestCrowns) {
+        if (this.matchMode !== 'online_mp') return;
+        if (typeof guestCrowns === 'number') this.playerCrowns = guestCrowns;
+        if (typeof hostCrowns === 'number') this.aiCrowns = hostCrowns;
+        const guestWinner = hostWinner === 'player' ? 'enemy' : hostWinner === 'enemy' ? 'player' : 'draw';
+        this.endMatch(guestWinner, { fromRemote: true });
+    },
+
+    requestOnlineRematch() {
+        if (!this.mpState.connected) {
+            this.showToast('Gegner ist nicht mehr verbunden.');
+            return;
+        }
+        if (this.mpState.rematchMine) return;
+        this.mpState.rematchMine = true;
+        const restartBtn = document.getElementById('restart-btn');
+        if (restartBtn) {
+            restartBtn.textContent = this.mpState.rematchOpponent
+                ? '⚡ STARTE REVANCHE...'
+                : '⏳ WARTE AUF GEGNER...';
+        }
+        if (typeof this.mpState.onRequestRematch === 'function') {
+            this.mpState.onRequestRematch();
+        }
+    },
+
+    handleRemoteRematchRequest() {
+        this.mpState.rematchOpponent = true;
+        const restartBtn = document.getElementById('restart-btn');
+        if (restartBtn && !this.mpState.rematchMine) {
+            restartBtn.textContent = 'REVANCHE ANNEHMEN ⚔️';
+        }
+        this.showToast(`⚔️ ${this.mpState.opponentName || 'Dein Gegner'} möchte eine Revanche!`);
+    },
+
+    handleOpponentDisconnect() {
+        const oppName = this.mpState.opponentName || 'Dein Gegner';
+        this.mpState.connected = false;
+        this.mpState.active = false;
+        this.mpState.rematchMine = false;
+        this.mpState.rematchOpponent = false;
+        this.showToast(`⚠️ ${oppName} hat die Verbindung getrennt.`);
+
+        const restartBtn = document.getElementById('restart-btn');
+        if (restartBtn && this.matchMode === 'online_mp') {
+            restartBtn.textContent = 'NEUE LOBBY 🌐';
+        }
+
+        if (this.running && this.matchMode === 'online_mp') {
+            this.endMatch('player', { fromRemote: true, reason: 'disconnect' });
+        }
     },
     });
 }

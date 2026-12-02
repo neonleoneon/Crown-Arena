@@ -52,13 +52,22 @@ export class ClashGame {
         this.enemyDisplayName = 'Trainer Max';
         this.mpState = {
             active: false,
+            connected: false,
+            transport: null, // 'peerjs' or 'local'
             roomCode: null,
             role: null, // 'host' or 'guest'
             opponentName: 'Online-Gegner',
             opponentLevel: 1,
+            rematchMine: false,
+            rematchOpponent: false,
+            syncTimer: 0,
+            guestEndWaitTimer: 0,
             onCreateRoom: null,
             onJoinRoom: null,
             onSendDeploy: null,
+            onSendSync: null,
+            onSendMatchEnd: null,
+            onRequestRematch: null,
             onLeaveRoom: null
         };
 
@@ -319,8 +328,12 @@ export class ClashGame {
         });
 
         document.getElementById('restart-btn')?.addEventListener('click', () => {
-            document.getElementById('gameover-overlay').classList.add('hidden');
             if (this.matchMode === 'online_mp') {
+                if (this.mpState.connected) {
+                    this.requestOnlineRematch();
+                    return;
+                }
+                document.getElementById('gameover-overlay').classList.add('hidden');
                 document.getElementById('battle-hud-top').classList.add('hidden');
                 document.getElementById('battle-hud-bottom').classList.add('hidden');
                 document.getElementById('main-lobby').classList.remove('hidden');
@@ -328,6 +341,7 @@ export class ClashGame {
                 this.openMultiplayerModal();
                 return;
             }
+            document.getElementById('gameover-overlay').classList.add('hidden');
             this.startMatch({ mode: this.matchMode, enemyName: this.enemyDisplayName, enemyLevel: this.matchEnemyLevel });
         });
 
@@ -335,6 +349,8 @@ export class ClashGame {
             if (this.matchMode === 'online_mp' && typeof this.mpState.onLeaveRoom === 'function') {
                 this.mpState.onLeaveRoom();
             }
+            const restartBtn = document.getElementById('restart-btn');
+            if (restartBtn) restartBtn.textContent = 'NOCHMAL SPIELEN ⚔️';
             document.getElementById('gameover-overlay').classList.add('hidden');
             document.getElementById('battle-hud-top').classList.add('hidden');
             document.getElementById('battle-hud-bottom').classList.add('hidden');
