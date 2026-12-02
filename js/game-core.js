@@ -9,6 +9,8 @@ export class ClashGame {
         if (lobbyVerEl) lobbyVerEl.textContent = APP_VERSION;
         const profileVerEl = document.getElementById('profile-version-label');
         if (profileVerEl) profileVerEl.textContent = APP_VERSION;
+        const loadingVerEl = document.getElementById('loading-version-badge');
+        if (loadingVerEl) loadingVerEl.textContent = APP_VERSION;
 
         this.canvas = document.getElementById('arena-canvas');
         this.ctx = this.canvas.getContext('2d');
@@ -109,10 +111,117 @@ export class ClashGame {
         this.poisonZones = [];
         this.graveyards = [];
 
+        this.loadingTimers = [];
+        this.loadingDismissed = false;
+
         this.resize();
         this.bindEvents();
         this.updateLobbyUI();
         this.renderLobbyDeckBuilder();
+        this.startLoadingScreen();
+    }
+
+    startLoadingScreen() {
+        const screen = document.getElementById('loading-screen');
+        if (!screen) return;
+
+        const barFill = document.getElementById('loading-bar-fill');
+        const percentEl = document.getElementById('loading-percent-text');
+        const statusEl = document.getElementById('loading-status-text');
+        const tipEl = document.getElementById('loading-tip-text');
+        const soundHintEl = document.getElementById('loading-sound-hint');
+
+        const tips = [
+            'Tipp: Ab der letzten Minute beginnt das 2× Elixier – starte jetzt deinen finalen Push!',
+            'Tipp: Kontere schwere Tanks wie Golem oder P.E.K.K.A. mit Schwarm-Truppen oder dem Infernoturm!',
+            'Tipp: Zerstöre zuerst einen Prinzessinnenturm, um Truppen direkt auf der gegnerischen Seite zu setzen!',
+            'Tipp: Spiele über 🌐 Online 1v1 mit einem 4-stelligen Lobby-Code live gegen deine Freunde!',
+            'Tipp: Im Sudden Death gewinnt der Erste, der einen Turm zerstört!',
+            'Tipp: Ziehe Karten direkt auf die Arena oder tippe erst die Karte und dann das Zielfeld an!'
+        ];
+        if (tipEl) {
+            tipEl.textContent = tips[Math.floor(Math.random() * tips.length)];
+        }
+
+        const triggerFanfare = () => {
+            if (sfx.loadingFanfarePlaying || !sfx.enabled || !sfx.musicEnabled) return;
+            sfx.playLoadingFanfare(() => {
+                if (!this.running && sfx.musicEnabled && !sfx.musicPlaying) {
+                    sfx.startLobbyMusic();
+                }
+            }).then((started) => {
+                if (started && soundHintEl) {
+                    soundHintEl.textContent = '🎺 Clash-Lademusik spielt...';
+                    soundHintEl.classList.remove('animate-pulse', 'bg-amber-400/20', 'border-amber-300/70', 'text-amber-200');
+                    soundHintEl.classList.add('bg-emerald-500/25', 'border-emerald-300/70', 'text-emerald-200');
+                }
+            }).catch(() => {});
+        };
+
+        // Tap anywhere on the loading screen to unlock Web Audio & play the Clash Royale fanfare
+        screen.addEventListener('pointerdown', triggerFanfare, { once: true });
+
+        // Auto-play immediately if the browser audio context is already unlocked
+        try {
+            if (typeof Tone !== 'undefined' && Tone.context && Tone.context.state === 'running') {
+                triggerFanfare();
+            }
+        } catch (e) {}
+
+        const setProgress = (pct, statusText) => {
+            if (this.loadingDismissed) return;
+            if (barFill) barFill.style.width = `${pct}%`;
+            if (percentEl) percentEl.textContent = `${pct}%`;
+            if (statusEl && statusText) statusEl.textContent = statusText;
+        };
+
+        const params = new URLSearchParams(window.location.search);
+        const fastTrack = (params.get('join') || '').replace(/\D/g, '').length === 4;
+
+        // Authentic Clash Royale stepped loading rhythm (classic 50% -> 75% -> 88% -> 100% stops!)
+        const schedule = fastTrack
+            ? [
+                { ms: 40, pct: 50, text: 'Verbinde mit Online-Lobby...' },
+                { ms: 180, pct: 100, text: 'Arena bereit! ⚔️' },
+                { ms: 320, done: true }
+            ]
+            : [
+                { ms: 60, pct: 18, text: 'Verbinde mit Arena...' },
+                { ms: 340, pct: 50, text: 'Lade 49 Karten & Truppen...' },
+                { ms: 1120, pct: 75, text: 'Bereite Arenatürme vor...' },
+                { ms: 1700, pct: 86, text: 'Synchronisiere Decks & Clan...' },
+                { ms: 2250, pct: 95, text: 'Fast bereit...' },
+                { ms: 2780, pct: 100, text: 'Arena bereit! ⚔️' },
+                { ms: 3320, done: true }
+            ];
+
+        this.loadingTimers = schedule.map(step => setTimeout(() => {
+            if (this.loadingDismissed) return;
+            if (step.done) {
+                this.dismissLoadingScreen();
+            } else {
+                setProgress(step.pct, step.text);
+            }
+        }, step.ms));
+    }
+
+    dismissLoadingScreen(immediate = false) {
+        if (this.loadingDismissed) return;
+        this.loadingDismissed = true;
+        if (Array.isArray(this.loadingTimers)) {
+            this.loadingTimers.forEach(id => clearTimeout(id));
+            this.loadingTimers = [];
+        }
+        const screen = document.getElementById('loading-screen');
+        if (!screen) return;
+        if (immediate) {
+            screen.classList.add('hidden');
+            return;
+        }
+        screen.classList.add('cr-loading-fade-out');
+        setTimeout(() => {
+            screen.classList.add('hidden');
+        }, 460);
     }
 
     // --- LOBBY NAVIGATION, CLAN HUB & ONLINE 1v1 MULTIPLAYER ---
@@ -305,7 +414,7 @@ export class ClashGame {
         window.addEventListener('resize', () => this.resize());
 
         const unlockLobbyAudio = () => {
-            if (!this.running && sfx.musicEnabled && !sfx.musicPlaying) {
+            if (!this.running && sfx.musicEnabled && !sfx.musicPlaying && !sfx.loadingFanfarePlaying) {
                 sfx.startLobbyMusic();
             }
         };
@@ -314,11 +423,15 @@ export class ClashGame {
         document.getElementById('sound-btn').addEventListener('click', () => {
             sfx.enabled = !sfx.enabled;
             document.getElementById('sound-btn').textContent = sfx.enabled ? '🔊' : '🔇';
-            if (!sfx.enabled) sfx.stopLobbyMusic();
+            if (!sfx.enabled) {
+                sfx.stopLoadingFanfare();
+                sfx.stopLobbyMusic();
+            }
         });
 
         document.getElementById('start-btn')?.addEventListener('click', async () => {
             await sfx.init();
+            sfx.stopLoadingFanfare();
             sfx.stopLobbyMusic();
             document.getElementById('main-lobby').classList.add('hidden');
             document.getElementById('battle-hud-top').classList.remove('hidden');

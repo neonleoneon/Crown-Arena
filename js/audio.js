@@ -23,10 +23,13 @@ export class SoundFX {
         this.musicPlaying = false;
         this.musicInterval = null;
         this.stepIdx = 0;
+        this.loadingFanfarePlaying = false;
+        this.loadingFanfareTimers = [];
     }
 
     async init() {
         if (this.initialized) return;
+        if (typeof Tone === 'undefined') return;
         try {
             await Tone.start();
             this.synth = new Tone.PolySynth(Tone.Synth, {
@@ -35,17 +38,46 @@ export class SoundFX {
             }).toDestination();
             this.synth.volume.value = -8;
 
+            this.brassFilter = new Tone.Filter(1900, "lowpass").toDestination();
+
             this.musicBrass = new Tone.PolySynth(Tone.Synth, {
                 oscillator: { type: "sawtooth" },
                 envelope: { attack: 0.06, decay: 0.25, sustain: 0.35, release: 0.6 }
-            }).toDestination();
-            this.musicBrass.volume.value = -16;
+            }).connect(this.brassFilter);
+            this.musicBrass.volume.value = -15;
+
+            this.fanfareBrass = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "sawtooth" },
+                envelope: { attack: 0.03, decay: 0.18, sustain: 0.55, release: 0.45 }
+            }).connect(this.brassFilter);
+            this.fanfareBrass.volume.value = -10;
 
             this.musicBass = new Tone.Synth({
                 oscillator: { type: "triangle" },
                 envelope: { attack: 0.03, decay: 0.2, sustain: 0.4, release: 0.5 }
             }).toDestination();
             this.musicBass.volume.value = -13;
+
+            this.timpani = new Tone.MembraneSynth({
+                pitchDecay: 0.06,
+                octaves: 3,
+                oscillator: { type: "sine" },
+                envelope: { attack: 0.005, decay: 0.45, sustain: 0.04, release: 0.5 }
+            }).toDestination();
+            this.timpani.volume.value = -7;
+
+            this.snareFilter = new Tone.Filter(1600, "bandpass").toDestination();
+            this.snare = new Tone.NoiseSynth({
+                noise: { type: "white" },
+                envelope: { attack: 0.002, decay: 0.09, sustain: 0, release: 0.06 }
+            }).connect(this.snareFilter);
+            this.snare.volume.value = -16;
+
+            this.chime = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "sine" },
+                envelope: { attack: 0.004, decay: 0.28, sustain: 0.02, release: 0.4 }
+            }).toDestination();
+            this.chime.volume.value = -11;
 
             this.noise = new Tone.NoiseSynth({
                 noise: { type: "brown" },
@@ -57,6 +89,74 @@ export class SoundFX {
         } catch (e) {
             console.warn("Audio init skipped:", e);
         }
+    }
+
+    stopLoadingFanfare() {
+        this.loadingFanfarePlaying = false;
+        if (Array.isArray(this.loadingFanfareTimers)) {
+            this.loadingFanfareTimers.forEach(id => clearTimeout(id));
+            this.loadingFanfareTimers = [];
+        }
+    }
+
+    async playLoadingFanfare(onComplete = null) {
+        if (!this.enabled || !this.musicEnabled || this.loadingFanfarePlaying) return false;
+        await this.init();
+        if (!this.initialized || this.loadingFanfarePlaying) return false;
+
+        this.loadingFanfarePlaying = true;
+        this.loadingFanfareTimers = [];
+
+        // Clash Royale-inspired royal startup chime + brass horn & timpani loading fanfare (D major)
+        const events = [
+            // 1. Sparkling startup bell chime
+            { ms: 0, fn: () => this.chime.triggerAttackRelease("A5", "16n") },
+            { ms: 75, fn: () => this.chime.triggerAttackRelease("D6", "16n") },
+            { ms: 150, fn: () => this.chime.triggerAttackRelease("F#6", "16n") },
+            { ms: 225, fn: () => this.chime.triggerAttackRelease("A6", "8n") },
+
+            // 2. Heroic marching horn pickup & timpani
+            { ms: 380, fn: () => { this.fanfareBrass.triggerAttackRelease(["D4", "A4"], "16n"); this.timpani.triggerAttackRelease("D2", "8n"); this.snare.triggerAttackRelease("32n"); } },
+            { ms: 540, fn: () => { this.fanfareBrass.triggerAttackRelease(["F#4", "A4"], "16n"); this.snare.triggerAttackRelease("32n"); } },
+            { ms: 700, fn: () => { this.fanfareBrass.triggerAttackRelease(["D4", "F#4", "A4", "D5"], "8n"); this.musicBass.triggerAttackRelease("D2", "4n"); this.timpani.triggerAttackRelease("A1", "8n"); } },
+
+            // 3. Royal theme turn
+            { ms: 1000, fn: () => { this.fanfareBrass.triggerAttackRelease(["G3", "B3", "D4", "G4", "B4"], "8n"); this.musicBass.triggerAttackRelease("G2", "4n"); this.timpani.triggerAttackRelease("G1", "8n"); } },
+            { ms: 1280, fn: () => { this.fanfareBrass.triggerAttackRelease(["D4", "F#4", "A4"], "8n"); this.snare.triggerAttackRelease("32n"); } },
+
+            // 4. Rising marching brass & snare roll into finale
+            { ms: 1540, fn: () => { this.fanfareBrass.triggerAttackRelease(["F#4", "A4"], "16n"); this.snare.triggerAttackRelease("32n"); } },
+            { ms: 1700, fn: () => { this.fanfareBrass.triggerAttackRelease(["G4", "B4"], "16n"); this.snare.triggerAttackRelease("32n"); } },
+            { ms: 1860, fn: () => { this.fanfareBrass.triggerAttackRelease(["A3", "E4", "A4"], "8n"); this.timpani.triggerAttackRelease("A1", "8n"); } },
+            { ms: 2120, fn: () => { this.fanfareBrass.triggerAttackRelease(["G3", "B3", "D4", "B4"], "8n"); this.snare.triggerAttackRelease("32n"); } },
+            { ms: 2360, fn: () => { this.fanfareBrass.triggerAttackRelease(["A3", "C#4", "E4", "A4", "C#5"], "8n"); this.musicBass.triggerAttackRelease("A1", "4n"); this.snare.triggerAttackRelease("32n"); } },
+            { ms: 2520, fn: () => { this.snare.triggerAttackRelease("32n"); this.timpani.triggerAttackRelease("A1", "16n"); } },
+            { ms: 2640, fn: () => { this.snare.triggerAttackRelease("32n"); } },
+
+            // 5. Triumphant final Clash Royale brass chord + crown chime!
+            { ms: 2760, fn: () => {
+                this.fanfareBrass.triggerAttackRelease(["D3", "A3", "D4", "F#4", "A4", "D5"], "2n");
+                this.musicBass.triggerAttackRelease("D2", "2n");
+                this.timpani.triggerAttackRelease("D2", "4n");
+                this.chime.triggerAttackRelease(["D6", "F#6", "A6"], "4n");
+            } }
+        ];
+
+        for (const ev of events) {
+            const id = setTimeout(() => {
+                if (!this.loadingFanfarePlaying || !this.enabled || !this.musicEnabled) return;
+                try { ev.fn(); } catch (e) {}
+            }, ev.ms);
+            this.loadingFanfareTimers.push(id);
+        }
+
+        const doneId = setTimeout(() => {
+            this.loadingFanfarePlaying = false;
+            if (typeof onComplete === 'function') onComplete();
+        }, 3350);
+        this.loadingFanfareTimers.push(doneId);
+
+        return true;
     }
 
     async startLobbyMusic() {

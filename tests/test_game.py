@@ -606,6 +606,42 @@ class CrownArenaTests(unittest.TestCase):
         finally:
             ctx.close()
 
+    def test_loading_screen_and_fanfare(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            initial = page.evaluate("""() => {
+                const screen = document.getElementById('loading-screen');
+                return {
+                    visible: screen && !screen.classList.contains('hidden'),
+                    version: document.getElementById('loading-version-badge')?.textContent?.trim(),
+                    appVersion: window.game.appVersion,
+                    tipLen: (document.getElementById('loading-tip-text')?.textContent || '').trim().length,
+                    hasSvgCrest: Boolean(screen && screen.querySelector('svg')),
+                };
+            }""")
+            self.assertTrue(initial["visible"])
+            self.assertEqual(initial["version"], initial["appVersion"])
+            self.assertGreater(initial["tipLen"], 15)
+            self.assertTrue(initial["hasSvgCrest"])
+
+            # Tap loading screen to trigger Clash Royale loading fanfare
+            page.locator("#loading-screen").click()
+
+            # Wait for 50%+ progress, then full auto-dismiss after 100%
+            page.wait_for_function(
+                "() => parseInt(document.getElementById('loading-percent-text')?.textContent || '0', 10) >= 50",
+                timeout=3000,
+            )
+            page.wait_for_function(
+                "() => document.getElementById('loading-screen')?.classList.contains('hidden')",
+                timeout=6000,
+            )
+
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()

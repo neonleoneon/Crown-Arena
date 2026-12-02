@@ -1104,6 +1104,7 @@ Aktuelle Verwarnungen von ${pName}: ${this.clanWarnings}.`;
 
     // --- ONLINE 1v1 LOBBY MODAL & REAL-TIME MULTIPLAYER ---
     openMultiplayerModal() {
+        if (typeof this.dismissLoadingScreen === 'function') this.dismissLoadingScreen();
         document.getElementById('multiplayer-modal').classList.remove('hidden');
     },
 

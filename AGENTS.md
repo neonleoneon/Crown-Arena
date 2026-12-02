@@ -26,20 +26,20 @@
 
 | File | Responsibility |
 | :--- | :--- |
-| `index.html` | HTML shell, battle HUD, lobby tabs & modals; loads `styles/main.css?v=...` and `js/main.js?v=...` |
-| `styles/main.css` | Custom animations, rarity styles, 3D Lucky Box styles, layout rules |
-| `js/version.js` | Single `APP_VERSION` constant displayed in the lobby & Profile modal |
+| `index.html` | HTML shell, Clash Royale–style startup loading screen (`#loading-screen`), battle HUD, lobby tabs & modals; loads `styles/main.css?v=...` and `js/main.js?v=...` |
+| `styles/main.css` | Custom animations, loading screen sunburst/glossy blue progress bar styles, rarity styles, 3D Lucky Box styles, layout rules |
+| `js/version.js` | Single `APP_VERSION` constant displayed on loading screen, lobby & Profile modal |
 | `js/main.js` | ES module entrypoint: attaches prototype modules onto `ClashGame` and boots `setupCloudAndMultiplayer()` |
-| `js/audio.js` | `CanvasRenderingContext2D.roundRect` polyfill, `SoundFX` class, exported `sfx` singleton |
+| `js/audio.js` | `CanvasRenderingContext2D.roundRect` polyfill, `SoundFX` class (Clash Royale loading fanfare with filtered brass/timpani/snare/chimes + lobby music + battle SFX), exported `sfx` singleton |
 | `js/cards.js` | All 49 `CARD_DEFS`, sub-unit defs (`GOBLIN_UNIT_DEF`, `SKELETON_UNIT_DEF`, `LAVAPUP_UNIT_DEF`, `GOBLIN_BRAWLER_DEF`), arena grid constants (`GRID_W`, `GRID_H`, `RIVER_Y`, `BRIDGE_LEFT_X`, `BRIDGE_RIGHT_X`) |
-| `js/game-core.js` | `ClashGame` class: constructor, version badge sync, `forceReloadApp()`, tab switching, toast, profile/save-code UI, shop, music toggle, resize/coord helpers, `bindEvents` |
+| `js/game-core.js` | `ClashGame` class: constructor, startup loading screen (`startLoadingScreen`/`dismissLoadingScreen`), version badge sync, `forceReloadApp()`, tab switching, toast, profile/save-code UI, shop, music toggle, resize/coord helpers, `bindEvents` |
 | `js/clan.js` | `attachClanMethods(ClashGame)`: clan join/create/leave/kick, roster & rank modals, autonomous loop, `askGeminiClanAI()`, chat, card requests/donations, friendly battles, Online 1v1 lobby/sync/rematch UI hooks |
 | `js/progression.js` | `attachProgressionMethods(ClashGame)`: Lucky Drops & chest slots, 30-tier Pass Royale, 18-milestone Trophy Road, Joker picker, card upgrades, deck builder, `updateLobbyUI` |
 | `js/battle.js` | `attachBattleMethods(ClashGame)`: `startMatch`, `initTowers`, deploy validation, `deployCard`/`spawnUnit`, simulation `loop` & `update` (including Host-to-Guest sync), AI, targeting, combat/damage, `endMatch`, HUD & hand rendering |
 | `js/renderer.js` | `attachRendererMethods(ClashGame)`: 2D canvas arena & pseudo-3D unit/building/tower/crown renderer |
 | `js/multiplayer.js` | `setupMultiplayer(game)`: zero-setup PeerJS WebRTC P2P 1v1 lobby engine (4-digit room codes, `?join=XXXX` invite links, STUN config, mirrored deploys, periodic tower/clock sync, authoritative match-end, live rematch, keep-alive & disconnect handling, plus `BroadcastChannel` local fallback) |
 | `js/persistence.js` | `setupCloudAndMultiplayer()`: `localStorage`, `sessionStorage`, `IndexedDB`, `window.name` save persistence; delegates multiplayer to `js/multiplayer.js` |
-| `tests/test_game.py` | Automated Playwright (headless Chromium) + Node ESM syntax test suite (9 tests) |
+| `tests/test_game.py` | Automated Playwright (headless Chromium) + Node ESM syntax test suite (10 tests) |
 | `.github/workflows/test.yml` | GitHub Actions CI workflow running `tests/test_game.py` on every push & PR to `main` |
 
 ---
@@ -60,16 +60,16 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-02 — `v1.0.2`)
+## 4. Current Status (Last Updated: 2026-12-02 — `v1.0.3`)
 - **Completed**:
   - Confirmed live GitHub Pages build working cleanly.
   - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 11 files under `js/`).
-  - Added automated Playwright & Node syntax test suite (`tests/test_game.py`, 9/9 passing) + GitHub Actions CI (`.github/workflows/test.yml`).
-  - Added `js/version.js`, visible lobby & Profile build version badges, cache-busting `?v=` query strings in `index.html`, and a one-tap **🔄 Aktualisieren** (`forceReloadApp()`) button in the Profile modal for iPhone Home Screen shortcut users.
-  - Built **real-time Online 1v1 Multiplayer over PeerJS WebRTC** (`v1.0.2`, `js/multiplayer.js`):
-    - Zero-setup 4-digit lobby codes with auto-retry on code collision, live online status badge, and one-tap **🔗 Link teilen** (`?join=XXXX` auto-join invite links).
-    - 180° mirrored card deployments, Host-to-Guest periodic tower HP / clock / Sudden Death sync (`p_left <-> e_right` mirroring), authoritative match-end sync, in-connection **Revanche** (rematch without creating a new code), keep-alive ping, and clean disconnect forfeit handling.
-    - Added 2 end-to-end Playwright multiplayer tests covering the PeerJS transport path, mirrored deploys, tower sync, match end, rematch, disconnect, and `?join=` invite auto-fill.
+  - Added automated Playwright & Node syntax test suite (`tests/test_game.py`, 10/10 passing) + GitHub Actions CI (`.github/workflows/test.yml`).
+  - Added `js/version.js`, visible loading/lobby/Profile build version badges, cache-busting `?v=` query strings in `index.html`, and a one-tap **🔄 Aktualisieren** (`forceReloadApp()`) button in the Profile modal for iPhone Home Screen shortcut users.
+  - Built **real-time Online 1v1 Multiplayer over PeerJS WebRTC** (`v1.0.2`, `js/multiplayer.js`) with 4-digit codes, `?join=XXXX` invite links, mirrored deploys, periodic tower/clock sync, authoritative match-end, live rematch, keep-alive ping, and disconnect forfeit handling.
+  - Built **Clash Royale–style startup loading screen & loading fanfare music** (`v1.0.3`, `index.html`, `styles/main.css`, `js/audio.js`, `js/game-core.js`):
+    - Custom SVG royal crest (crossed broadswords, blue/red shield, King crown), rotating golden sunburst, beveled gold `CROWN ARENA ROYALE` logo, glossy blue stepped progress bar (`0% → 50% → 75% → 86% → 95% → 100%`), rotating German pro tips, and fast-track loading for `?join=` invite links.
+    - Clash Royale–inspired startup bell chime + D-major brass horn, timpani & marching snare loading fanfare (`sfx.playLoadingFanfare()`) that triggers automatically when audio is unlocked or on first tap anywhere on the loading screen, transitioning smoothly into the D-major lobby theme.
 
 ---
 
