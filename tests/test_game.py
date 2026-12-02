@@ -123,6 +123,10 @@ class CrownArenaTests(unittest.TestCase):
                     deckLen: g.selectedDeckIds.length,
                     playerName: g.playerName,
                     freeChestClaimed: g.freeChestClaimed,
+                    appVersion: g.appVersion,
+                    lobbyVersion: document.getElementById('lobby-version-badge')?.textContent?.trim(),
+                    profileVersion: document.getElementById('profile-version-label')?.textContent?.trim(),
+                    hasReload: typeof g.forceReloadApp === 'function',
                 };
             }""")
 
@@ -130,6 +134,10 @@ class CrownArenaTests(unittest.TestCase):
             self.assertEqual(result["deckLen"], 8)
             self.assertEqual(result["playerName"], "TestKing")
             self.assertTrue(result["freeChestClaimed"])
+            self.assertTrue(result["appVersion"].startswith("v"))
+            self.assertEqual(result["lobbyVersion"], result["appVersion"])
+            self.assertEqual(result["profileVersion"], result["appVersion"])
+            self.assertTrue(result["hasReload"])
             self._assert_clean(errors, failed_local)
         finally:
             if owns:

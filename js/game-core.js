@@ -1,8 +1,15 @@
 import { sfx } from './audio.js';
 import { CARD_DEFS, GRID_W, GRID_H } from './cards.js';
+import { APP_VERSION } from './version.js';
 
 export class ClashGame {
     constructor() {
+        this.appVersion = APP_VERSION;
+        const lobbyVerEl = document.getElementById('lobby-version-badge');
+        if (lobbyVerEl) lobbyVerEl.textContent = APP_VERSION;
+        const profileVerEl = document.getElementById('profile-version-label');
+        if (profileVerEl) profileVerEl.textContent = APP_VERSION;
+
         this.canvas = document.getElementById('arena-canvas');
         this.ctx = this.canvas.getContext('2d');
         this.wrapper = document.getElementById('arena-wrapper');
@@ -203,6 +210,12 @@ export class ClashGame {
             sfx.playError();
             this.showToast('Ungültiger Spielstand-Code!');
         }
+    }
+
+    forceReloadApp() {
+        const url = new URL(window.location.href);
+        url.searchParams.set('r', String(Date.now()));
+        window.location.replace(url.toString());
     }
 
     toggleLobbyMusic() {

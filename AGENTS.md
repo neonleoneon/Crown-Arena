@@ -2,7 +2,9 @@
 
 > **MANDATORY RULES FOR ALL SESSIONS:**  
 > 1. Before finishing any task or pushing changes to `main`, **always update this `AGENTS.md` file** with the latest project status, architecture changes, new files/modules, test coverage, and next-step notes so the next chat starts with accurate, up-to-date context.  
-> 2. **Always commit and push directly to `main`** once the automated test suite passes — the user does **not** want to manually review files or approve pushes.
+> 2. **Always commit and push directly to `main`** once the automated test suite passes — the user does **not** want to manually review files or approve pushes.  
+> 3. **Always bump `APP_VERSION`** in `js/version.js` (and the `?v=` query strings in `index.html`) on every user-facing change so the in-game version badge updates and mobile/iPhone Home Screen shortcuts bypass stale cache.  
+> 4. **Always verify GitHub Actions & GitHub Pages deployment after pushing**: check `gh run list -R neonleoneon/Crown-Arena --limit 6` until both `Automated Browser & Module Tests` and `pages-build-deployment` show `completed` / `success` for the pushed commit, and explicitly tell the user the new version number is live and ready to test.
 
 ---
 
@@ -24,12 +26,13 @@
 
 | File | Responsibility |
 | :--- | :--- |
-| `index.html` | HTML shell, battle HUD, lobby tabs & modals; loads `styles/main.css` and `js/main.js` |
+| `index.html` | HTML shell, battle HUD, lobby tabs & modals; loads `styles/main.css?v=...` and `js/main.js?v=...` |
 | `styles/main.css` | Custom animations, rarity styles, 3D Lucky Box styles, layout rules |
+| `js/version.js` | Single `APP_VERSION` constant displayed in the lobby & Profile modal |
 | `js/main.js` | ES module entrypoint: attaches prototype modules onto `ClashGame` and boots `setupCloudAndMultiplayer()` |
 | `js/audio.js` | `CanvasRenderingContext2D.roundRect` polyfill, `SoundFX` class, exported `sfx` singleton |
 | `js/cards.js` | All 49 `CARD_DEFS`, sub-unit defs (`GOBLIN_UNIT_DEF`, `SKELETON_UNIT_DEF`, `LAVAPUP_UNIT_DEF`, `GOBLIN_BRAWLER_DEF`), arena grid constants (`GRID_W`, `GRID_H`, `RIVER_Y`, `BRIDGE_LEFT_X`, `BRIDGE_RIGHT_X`) |
-| `js/game-core.js` | `ClashGame` class: constructor, tab switching, toast, profile/save-code UI, shop, music toggle, resize/coord helpers, `bindEvents` |
+| `js/game-core.js` | `ClashGame` class: constructor, version badge sync, `forceReloadApp()`, tab switching, toast, profile/save-code UI, shop, music toggle, resize/coord helpers, `bindEvents` |
 | `js/clan.js` | `attachClanMethods(ClashGame)`: clan join/create/leave/kick, roster & rank modals, autonomous loop, `askGeminiClanAI()`, chat, card requests/donations, friendly battles, Online 1v1 modal hooks |
 | `js/progression.js` | `attachProgressionMethods(ClashGame)`: Lucky Drops & chest slots, 30-tier Pass Royale, 18-milestone Trophy Road, Joker picker, card upgrades, deck builder, `updateLobbyUI` |
 | `js/battle.js` | `attachBattleMethods(ClashGame)`: `startMatch`, `initTowers`, deploy validation, `deployCard`/`spawnUnit`, simulation `loop` & `update`, AI, targeting, combat/damage, `endMatch`, HUD & hand rendering |
@@ -47,26 +50,21 @@
    python3 -m unittest discover -s tests -v
    ```
 3. Make changes in the appropriate module under `js/` or `styles/` (or `index.html`).
-4. Add or update tests in `tests/test_game.py` for any new feature or bug fix.
-5. Re-run `python3 -m unittest discover -s tests -v` and confirm all tests pass with **0 console/page/HTTP errors**.
-6. **Update `AGENTS.md`** (Current Status, Architecture if changed, and Open / Next Items).
-7. Commit and push to `main`. GitHub Actions will verify CI and GitHub Pages will auto-deploy.
+4. Bump `APP_VERSION` in `js/version.js` and the `?v=` query params in `index.html`.
+5. Add or update tests in `tests/test_game.py` for any new feature or bug fix.
+6. Re-run `python3 -m unittest discover -s tests -v` and confirm all tests pass with **0 console/page/HTTP errors**.
+7. **Update `AGENTS.md`** (Current Status, Architecture if changed, and Open / Next Items).
+8. Commit and push directly to `main`.
+9. Wait/verify via `gh run list -R neonleoneon/Crown-Arena --limit 6` that both `Automated Browser & Module Tests` and `pages-build-deployment` succeed for the pushed commit, then notify the user with the live version number.
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-01)
+## 4. Current Status (Last Updated: 2026-12-02 — `v1.0.1`)
 - **Completed**:
   - Confirmed live GitHub Pages build working cleanly.
-  - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 9 files under `js/`).
-  - Added automated Playwright & Node syntax test suite (`tests/test_game.py`, 7/7 passing) covering:
-    - ES module syntax checks for all `js/*.js`
-    - Lobby tabs, modals, shop Lucky Drop, Pass Royale, Trophy Road, profile rename
-    - Persistence across full page reload
-    - Clan workflows (join, members modal, chat, card request, friendly battle)
-    - Battle towers (6 towers), canvas rendering, tower damage & match end
-    - Deploying & rendering all 49 cards on both teams
-    - Graveyard spawning `skeleton_token` units
-  - Added GitHub Actions CI (`.github/workflows/test.yml`) running on pushes and PRs to `main`.
+  - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 10 files under `js/`).
+  - Added automated Playwright & Node syntax test suite (`tests/test_game.py`, 7/7 passing) + GitHub Actions CI (`.github/workflows/test.yml`).
+  - Added `js/version.js` (`v1.0.1`), visible lobby & Profile build version badges, cache-busting `?v=` query strings in `index.html`, and a one-tap **🔄 Aktualisieren** (`forceReloadApp()`) button in the Profile modal for iPhone Home Screen shortcut users.
 
 ---
 
