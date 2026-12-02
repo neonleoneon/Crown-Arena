@@ -30,13 +30,13 @@
 | `styles/main.css` | Custom animations, loading screen sunburst/glossy blue progress bar styles, rarity styles, 3D Lucky Box styles, layout rules |
 | `js/version.js` | Single `APP_VERSION` constant displayed on loading screen, lobby & Profile modal |
 | `js/main.js` | ES module entrypoint: attaches prototype modules onto `ClashGame` and boots `setupCloudAndMultiplayer()` |
-| `js/audio.js` | `CanvasRenderingContext2D.roundRect` polyfill, `SoundFX` class (iOS/desktop synchronous audio unlock, master limiter, short C-major loading jingle, distinct F-major/D-minor medieval lobby theme, native Web Audio formant vocalizer, optional German `speechSynthesis` voice lines, and rich differentiated battle SFX), exported `sfx` singleton |
+| `js/audio.js` | `CanvasRenderingContext2D.roundRect` polyfill, `SoundFX` class (iOS/desktop synchronous audio unlock, master limiter + hall reverb + dynamics compressor, short C-major loading jingle, Clash Royale–style G-major/E-minor orchestral main menu theme with pizzicato strings, woodwind lead, French horns & celesta, native Web Audio DSP foley engine with stereo lane panning, pitch jitter & crowd cheer, formant vocalizer, optional German `speechSynthesis` voice lines), exported `sfx` singleton |
 | `js/card-audio.js` | `CARD_AUDIO_PROFILES`, `playCardSpawnAudio()`, `getCardAttackSoundStyle()`: bespoke spawn SFX, formant vocalizations, weapon attack styles, and German character voice lines for all 49 cards + 5 sub-units/events |
 | `js/cards.js` | All 49 `CARD_DEFS`, sub-unit defs (`GOBLIN_UNIT_DEF`, `SKELETON_UNIT_DEF`, `LAVAPUP_UNIT_DEF`, `GOBLIN_BRAWLER_DEF`), arena grid constants (`GRID_W`, `GRID_H`, `RIVER_Y`, `BRIDGE_LEFT_X`, `BRIDGE_RIGHT_X`) |
 | `js/game-core.js` | `ClashGame` class: constructor, startup loading screen (`startLoadingScreen`/`dismissLoadingScreen` with multi-event iOS/desktop unlock & ~5.45s pacing), version badge sync, `forceReloadApp()`, `toggleVoiceLines()`, `previewCardSound()`, tab switching, toast, profile/save-code UI, shop, music toggle, resize/coord helpers, `bindEvents` |
 | `js/clan.js` | `attachClanMethods(ClashGame)`: clan join/create/leave/kick, roster & rank modals, autonomous loop, `askGeminiClanAI()`, chat, card requests/donations, friendly battles, Online 1v1 lobby/sync/rematch UI hooks |
 | `js/progression.js` | `attachProgressionMethods(ClashGame)`: Lucky Drops & chest slots, 30-tier Pass Royale, 18-milestone Trophy Road, Joker picker, card upgrades, deck builder, `updateLobbyUI` |
-| `js/battle.js` | `attachBattleMethods(ClashGame)`: `startMatch`, `initTowers`, deploy validation, `deployCard`/`spawnUnit`, simulation `loop` & `update` (including Host-to-Guest sync & match-flow SFX), AI, targeting, combat/damage, `endMatch`, HUD & hand rendering |
+| `js/battle.js` | `attachBattleMethods(ClashGame)`: `startMatch`, `initTowers`, deploy validation, `deployCard`/`spawnUnit`, simulation `loop` & `update` (including Host-to-Guest sync & spatial match-flow/foley SFX), AI, targeting, combat/damage, `endMatch`, HUD & hand rendering |
 | `js/renderer.js` | `attachRendererMethods(ClashGame)`: 2D canvas arena & pseudo-3D unit/building/tower/crown renderer |
 | `js/multiplayer.js` | `setupMultiplayer(game)`: zero-setup PeerJS WebRTC P2P 1v1 lobby engine (4-digit room codes, `?join=XXXX` invite links, STUN config, mirrored deploys, periodic tower/clock sync, authoritative match-end, live rematch, keep-alive & disconnect handling, plus `BroadcastChannel` local fallback) |
 | `js/persistence.js` | `setupCloudAndMultiplayer()`: `localStorage`, `sessionStorage`, `IndexedDB`, `window.name` save persistence; delegates multiplayer to `js/multiplayer.js` |
@@ -61,7 +61,7 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-02 — `v1.0.4`)
+## 4. Current Status (Last Updated: 2026-12-02 — `v1.0.5`)
 - **Completed**:
   - Confirmed live GitHub Pages build working cleanly.
   - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 12 files under `js/`).
@@ -69,12 +69,11 @@
   - Added `js/version.js`, visible loading/lobby/Profile build version badges, cache-busting `?v=` query strings in `index.html`, and a one-tap **🔄 Aktualisieren** (`forceReloadApp()`) button in the Profile modal for iPhone Home Screen shortcut users.
   - Built **real-time Online 1v1 Multiplayer over PeerJS WebRTC** (`v1.0.2`, `js/multiplayer.js`) with 4-digit codes, `?join=XXXX` invite links, mirrored deploys, periodic tower/clock sync, authoritative match-end, live rematch, keep-alive ping, and disconnect forfeit handling.
   - Built **Clash Royale–style startup loading screen** (`v1.0.3`, `index.html`, `styles/main.css`, `js/game-core.js`): custom SVG royal crest, rotating golden sunburst, beveled gold `CROWN ARENA ROYALE` logo, glossy blue stepped progress bar, rotating German pro tips, and fast-track loading for `?join=` invite links.
-  - Overhauled **Loading Jingle, Distinct Main Menu Song, Battle SFX & Per-Card Sounds/Voice Lines** (`v1.0.4`, `js/audio.js`, `js/card-audio.js`, `js/game-core.js`, `js/battle.js`, `index.html`):
-    - Fixed loading-screen audio silence on iOS Safari & Chrome by adding synchronous multi-gesture Web Audio unlock (`unlockAudioSync()` + iOS silent buffer wake), keeping listeners active until `Tone.context.state === 'running'`, and never burning through the jingle while suspended.
-    - Lengthened normal loading screen to ~5.45s so players can enjoy the loading screen and jingle before entering the lobby.
-    - Separated music into a crisp **~2.1s C-major Royal Loading Jingle** (`playLoadingJingle()`) and a **completely distinct F-major/D-minor medieval lute & pad Main Menu Song** (`startLobbyMusic()`).
-    - Upgraded match audio with a master limiter, match-start horn, 2× Elixir chime, 10s countdown ticks, Sudden Death overtime horn, crown-earned chimes, Victory/Defeat/Draw fanfares, shield breaks, Inferno heat-beam hum, and differentiated melee/ranged/spell impact SFX.
-    - Added bespoke spawn SFX, native Web Audio formant vocalizations, and German character voice lines for **all 49 cards** (+ sub-units) in `js/card-audio.js`, plus a `🔊 Sound` preview button in the Card Detail modal and `🗣️ Stimmen: AN/AUS` toggle in the Profile modal.
+  - Overhauled **Loading Jingle, Per-Card Sounds/Voice Lines & Audio Unlock** (`v1.0.4`, `js/audio.js`, `js/card-audio.js`, `js/game-core.js`, `js/battle.js`, `index.html`): synchronous iOS/desktop unlock, ~5.45s loading screen, ~2.1s C-major loading jingle, bespoke spawn SFX + formant vocalizations + German voice lines for all 49 cards, Card Detail `🔊 Sound` preview, and Profile `🗣️ Stimmen: AN/AUS` toggle.
+  - Upgraded to **Real-Game-Style Orchestral Main Menu Theme & Web Audio Foley DSP Match SFX** (`v1.0.5`, `js/audio.js`, `js/battle.js`):
+    - Replaced main menu music with an authentic *Clash Royale*–inspired **G-major / E-minor 64-step orchestral theme** (`112 BPM`, warm concert-hall reverb, bouncy pizzicato strings, playful flute/woodwind lead, warm French horn answers, sparkling celesta peaks, and gentle timpani/woodblock pulse).
+    - Rebuilt match sound effects with a **native Web Audio Foley DSP engine** (pre-generated white/pink/brown noise buffers, sweeping biquad filters, punchy sub-bass transients, inharmonic metallic clang partials, high-voltage FM electric arcs, procedural room reverb, dynamics compressor, organic pitch jitter, and subtle left/right lane stereo panning via `gx`).
+    - Added authentic *Clash Royale* battle cues: **Elixir drop bloop** (`playElixirDrop`), **King Tower wake-up cannon pop & horn** (`playKingActivate`), **stadium crowd cheers** on match start / crown / victory, **tower hit masonry thuds** (`playTowerHit`), **Log & Bowler impact crunches**, **Poison bubbling ticks**, and **unit defeat pops/bone clatters** (`playUnitDeath`).
 
 ---
 

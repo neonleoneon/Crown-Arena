@@ -709,8 +709,10 @@ class CrownArenaTests(unittest.TestCase):
                 const afterVoice = sfx.voiceLinesEnabled;
                 window.game.toggleVoiceLines();
 
-                // Exercise upgraded match SFX engine across all categories
+                // Exercise upgraded match SFX engine across all categories (including foley DSP & stereo panning)
                 sfx.playCardSelect();
+                sfx.playElixirDrop(4);
+                sfx.playKingActivate(true, 9);
                 sfx.playMatchStart();
                 sfx.playDoubleElixir();
                 sfx.playOvertime();
@@ -720,20 +722,24 @@ class CrownArenaTests(unittest.TestCase):
                 sfx.playVictory();
                 sfx.playDefeat();
                 sfx.playDraw();
-                sfx.playShieldBreak();
-                sfx.playInfernoBeam(1);
-                sfx.playInfernoBeam(3);
-                sfx.playTowerDestroy(false);
-                sfx.playTowerDestroy(true);
+                sfx.playShieldBreak(5);
+                sfx.playTowerHit(14);
+                sfx.playUnitDeath('pekka', 6);
+                sfx.playUnitDeath('skeleton_token', 12);
+                sfx.playUnitDeath('knight', 9);
+                sfx.playInfernoBeam(1, 5);
+                sfx.playInfernoBeam(3, 13);
+                sfx.playTowerDestroy(false, 3.5);
+                sfx.playTowerDestroy(true, 9);
 
                 for (const st of ['sword', 'heavy_blade', 'axe', 'club', 'lance', 'dash', 'claws']) {
-                    sfx.playMeleeHit(st);
+                    sfx.playMeleeHit(st, 6);
                 }
                 for (const st of ['arrow', 'princess', 'xbow_bolt', 'bullet', 'shotgun', 'fireorb', 'magicorb', 'iceshard', 'lightning', 'sparky', 'boomerang', 'boulder', 'pierce_arrow', 'firecracker', 'mortar_shell', 'cannon', 'mega_leap', 'tower', 'king_tower']) {
-                    sfx.playRangedShot(st);
+                    sfx.playRangedShot(st, 12);
                 }
-                for (const k of ['fireball', 'rocket', 'arrows', 'barrel', 'frost_nova', 'mega_slam', 'sparky_hit', 'firecracker_split', 'mortar_hit', 'rage']) {
-                    sfx.playSpellImpact(k);
+                for (const k of ['fireball', 'rocket', 'arrows', 'barrel', 'frost_nova', 'mega_slam', 'sparky_hit', 'firecracker_split', 'mortar_hit', 'rage', 'log_hit', 'boulder_hit', 'poison_tick']) {
+                    sfx.playSpellImpact(k, 9);
                 }
 
                 return {
@@ -742,6 +748,8 @@ class CrownArenaTests(unittest.TestCase):
                     voiceLineCount,
                     toggledVoice: beforeVoice !== afterVoice,
                     audioUnlocked: sfx.isAudioUnlocked(),
+                    lobbyThemeStyle: sfx.lobbyThemeStyle,
+                    hasFoleyBuffers: Boolean(sfx._noiseBuffers && sfx._noiseBuffers.pink),
                 };
             }""")
 
@@ -750,6 +758,8 @@ class CrownArenaTests(unittest.TestCase):
             self.assertGreaterEqual(res["voiceLineCount"], 30)
             self.assertTrue(res["toggledVoice"])
             self.assertTrue(res["audioUnlocked"])
+            self.assertEqual(res["lobbyThemeStyle"], "royal_orchestral_g_major")
+            self.assertTrue(res["hasFoleyBuffers"])
             self._assert_clean(errors, failed_local)
         finally:
             if owns:
