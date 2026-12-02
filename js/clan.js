@@ -1089,7 +1089,9 @@ Aktuelle Verwarnungen von ${pName}: ${this.clanWarnings}.`;
     },
 
     async launchClanFriendlyMatch(opponentLabel) {
+        sfx.unlockAudioSync();
         await sfx.init();
+        sfx.stopLoadingJingle();
         sfx.stopLobbyMusic();
         document.getElementById('main-lobby').classList.add('hidden');
         document.getElementById('battle-hud-top').classList.remove('hidden');
@@ -1214,6 +1216,7 @@ Aktuelle Verwarnungen von ${pName}: ${this.clanWarnings}.`;
 
         // Non-blocking audio unlock so remote match_start never stalls before user tap
         sfx.init().catch(() => {});
+        sfx.stopLoadingJingle();
         sfx.stopLobbyMusic();
 
         document.getElementById('main-lobby').classList.add('hidden');

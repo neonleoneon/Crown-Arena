@@ -113,6 +113,7 @@ export class ClashGame {
 
         this.loadingTimers = [];
         this.loadingDismissed = false;
+        this._cleanupLoadingAudio = null;
 
         this.resize();
         this.bindEvents();
@@ -137,36 +138,60 @@ export class ClashGame {
             'Tipp: Zerstöre zuerst einen Prinzessinnenturm, um Truppen direkt auf der gegnerischen Seite zu setzen!',
             'Tipp: Spiele über 🌐 Online 1v1 mit einem 4-stelligen Lobby-Code live gegen deine Freunde!',
             'Tipp: Im Sudden Death gewinnt der Erste, der einen Turm zerstört!',
-            'Tipp: Ziehe Karten direkt auf die Arena oder tippe erst die Karte und dann das Zielfeld an!'
+            'Tipp: Jede der 49 Karten hat ihren eigenen Spawn-Sound & Spruch – teste sie im Karten-Deck!'
         ];
         if (tipEl) {
             tipEl.textContent = tips[Math.floor(Math.random() * tips.length)];
         }
 
-        const triggerFanfare = () => {
-            if (sfx.loadingFanfarePlaying || !sfx.enabled || !sfx.musicEnabled) return;
-            sfx.playLoadingFanfare(() => {
-                if (!this.running && sfx.musicEnabled && !sfx.musicPlaying) {
-                    sfx.startLobbyMusic();
-                }
-            }).then((started) => {
-                if (started && soundHintEl) {
-                    soundHintEl.textContent = '🎺 Clash-Lademusik spielt...';
-                    soundHintEl.classList.remove('animate-pulse', 'bg-amber-400/20', 'border-amber-300/70', 'text-amber-200');
-                    soundHintEl.classList.add('bg-emerald-500/25', 'border-emerald-300/70', 'text-emerald-200');
-                }
-            }).catch(() => {});
+        const markJingleActiveUI = () => {
+            if (!soundHintEl) return;
+            soundHintEl.textContent = '🎺 Royal-Jingle spielt...';
+            soundHintEl.classList.remove('animate-pulse', 'bg-amber-400/20', 'border-amber-300/70', 'text-amber-200');
+            soundHintEl.classList.add('bg-emerald-500/25', 'border-emerald-300/70', 'text-emerald-200');
         };
 
-        // Tap anywhere on the loading screen to unlock Web Audio & play the Clash Royale fanfare
-        screen.addEventListener('pointerdown', triggerFanfare, { once: true });
-
-        // Auto-play immediately if the browser audio context is already unlocked
-        try {
-            if (typeof Tone !== 'undefined' && Tone.context && Tone.context.state === 'running') {
-                triggerFanfare();
+        const onJingleDone = () => {
+            // Once the short loading jingle finishes AND the loading screen is gone, start the distinct Main Menu song!
+            if (this.loadingDismissed && !this.running && sfx.musicEnabled && !sfx.musicPlaying) {
+                sfx.startLobbyMusic();
             }
-        } catch (e) {}
+        };
+
+        const unlockEvents = ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'];
+        let unlocking = false;
+
+        const removeUnlockListeners = () => {
+            unlockEvents.forEach(evt => window.removeEventListener(evt, handleGestureUnlock, true));
+        };
+        this._cleanupLoadingAudio = removeUnlockListeners;
+
+        const attemptPlayJingle = async () => {
+            if (this.loadingDismissed || sfx.loadingJinglePlayed || sfx.loadingFanfarePlaying || !sfx.enabled || !sfx.musicEnabled) {
+                return false;
+            }
+            const started = await sfx.playLoadingJingle(onJingleDone);
+            if (started) {
+                removeUnlockListeners();
+                markJingleActiveUI();
+            }
+            return started;
+        };
+
+        const handleGestureUnlock = () => {
+            if (this.loadingDismissed || sfx.loadingJinglePlayed || unlocking) return;
+            // Synchronously unlock Web Audio inside the user gesture (critical for iOS Safari!)
+            sfx.unlockAudioSync();
+            unlocking = true;
+            attemptPlayJingle().finally(() => {
+                unlocking = false;
+            });
+        };
+
+        unlockEvents.forEach(evt => window.addEventListener(evt, handleGestureUnlock, true));
+
+        // Immediately try auto-playing the loading jingle if browser autoplay allows it
+        attemptPlayJingle().catch(() => {});
 
         const setProgress = (pct, statusText) => {
             if (this.loadingDismissed) return;
@@ -178,21 +203,22 @@ export class ClashGame {
         const params = new URLSearchParams(window.location.search);
         const fastTrack = (params.get('join') || '').replace(/\D/g, '').length === 4;
 
-        // Authentic Clash Royale stepped loading rhythm (classic 50% -> 75% -> 88% -> 100% stops!)
+        // Authentic Clash Royale stepped loading rhythm (~5.45s so you can enjoy the screen & jingle!)
         const schedule = fastTrack
             ? [
                 { ms: 40, pct: 50, text: 'Verbinde mit Online-Lobby...' },
-                { ms: 180, pct: 100, text: 'Arena bereit! ⚔️' },
-                { ms: 320, done: true }
+                { ms: 220, pct: 100, text: 'Arena bereit! ⚔️' },
+                { ms: 420, done: true }
             ]
             : [
-                { ms: 60, pct: 18, text: 'Verbinde mit Arena...' },
-                { ms: 340, pct: 50, text: 'Lade 49 Karten & Truppen...' },
-                { ms: 1120, pct: 75, text: 'Bereite Arenatürme vor...' },
-                { ms: 1700, pct: 86, text: 'Synchronisiere Decks & Clan...' },
-                { ms: 2250, pct: 95, text: 'Fast bereit...' },
-                { ms: 2780, pct: 100, text: 'Arena bereit! ⚔️' },
-                { ms: 3320, done: true }
+                { ms: 80, pct: 15, text: 'Verbinde mit Arena...' },
+                { ms: 650, pct: 42, text: 'Lade 49 Karten & Stimmen...' },
+                { ms: 1550, pct: 50, text: 'Lade Arena-Audio & Effekte...' },
+                { ms: 2600, pct: 75, text: 'Bereite Arenatürme vor...' },
+                { ms: 3550, pct: 86, text: 'Synchronisiere Decks & Clan...' },
+                { ms: 4400, pct: 95, text: 'Fast bereit...' },
+                { ms: 5000, pct: 100, text: 'Arena bereit! ⚔️' },
+                { ms: 5450, done: true }
             ];
 
         this.loadingTimers = schedule.map(step => setTimeout(() => {
@@ -208,19 +234,32 @@ export class ClashGame {
     dismissLoadingScreen(immediate = false) {
         if (this.loadingDismissed) return;
         this.loadingDismissed = true;
+        if (typeof this._cleanupLoadingAudio === 'function') {
+            this._cleanupLoadingAudio();
+            this._cleanupLoadingAudio = null;
+        }
         if (Array.isArray(this.loadingTimers)) {
             this.loadingTimers.forEach(id => clearTimeout(id));
             this.loadingTimers = [];
         }
         const screen = document.getElementById('loading-screen');
         if (!screen) return;
+
+        const startMenuSongIfReady = () => {
+            if (!this.running && sfx.enabled && sfx.musicEnabled && !sfx.loadingFanfarePlaying && !sfx.musicPlaying && sfx.isAudioUnlocked()) {
+                sfx.startLobbyMusic();
+            }
+        };
+
         if (immediate) {
             screen.classList.add('hidden');
+            startMenuSongIfReady();
             return;
         }
         screen.classList.add('cr-loading-fade-out');
         setTimeout(() => {
             screen.classList.add('hidden');
+            startMenuSongIfReady();
         }, 460);
     }
 
@@ -337,6 +376,7 @@ export class ClashGame {
     }
 
     toggleLobbyMusic() {
+        sfx.unlockAudioSync();
         sfx.musicEnabled = !sfx.musicEnabled;
         const btn = document.getElementById('lobby-music-btn');
         if (btn) btn.textContent = sfx.musicEnabled ? '🎵' : '🔇';
@@ -344,9 +384,26 @@ export class ClashGame {
             sfx.startLobbyMusic();
             this.showToast('Hauptmenü-Musik an 🎵');
         } else {
+            sfx.stopLoadingJingle();
             sfx.stopLobbyMusic();
             this.showToast('Hauptmenü-Musik aus 🔇');
         }
+    }
+
+    toggleVoiceLines() {
+        sfx.unlockAudioSync();
+        sfx.voiceLinesEnabled = !sfx.voiceLinesEnabled;
+        const btn = document.getElementById('profile-voice-btn');
+        if (btn) btn.textContent = sfx.voiceLinesEnabled ? '🗣️ Stimmen: AN' : '🔇 Stimmen: AUS';
+        this.showToast(sfx.voiceLinesEnabled ? 'Karten-Stimmen aktiviert 🗣️' : 'Karten-Stimmen deaktiviert 🔇');
+    }
+
+    async previewCardSound(cardId = null) {
+        const id = cardId || this.inspectedCardId;
+        if (!id) return;
+        sfx.unlockAudioSync();
+        await sfx.init();
+        sfx.playCardSpawn(id, { team: 'player', preview: true });
     }
 
     buyShopChest(name, cost, currency, tier = 'lucky') {
@@ -414,24 +471,30 @@ export class ClashGame {
         window.addEventListener('resize', () => this.resize());
 
         const unlockLobbyAudio = () => {
-            if (!this.running && sfx.musicEnabled && !sfx.musicPlaying && !sfx.loadingFanfarePlaying) {
+            sfx.unlockAudioSync();
+            if (this.loadingDismissed && !this.running && sfx.enabled && sfx.musicEnabled && !sfx.musicPlaying && !sfx.loadingFanfarePlaying) {
                 sfx.startLobbyMusic();
             }
         };
-        document.getElementById('main-lobby').addEventListener('pointerdown', unlockLobbyAudio);
+        const lobbyEl = document.getElementById('main-lobby');
+        ['pointerdown', 'touchstart', 'click'].forEach(evt => {
+            lobbyEl.addEventListener(evt, unlockLobbyAudio, { passive: true });
+        });
 
         document.getElementById('sound-btn').addEventListener('click', () => {
+            sfx.unlockAudioSync();
             sfx.enabled = !sfx.enabled;
             document.getElementById('sound-btn').textContent = sfx.enabled ? '🔊' : '🔇';
             if (!sfx.enabled) {
-                sfx.stopLoadingFanfare();
+                sfx.stopLoadingJingle();
                 sfx.stopLobbyMusic();
             }
         });
 
         document.getElementById('start-btn')?.addEventListener('click', async () => {
+            sfx.unlockAudioSync();
             await sfx.init();
-            sfx.stopLoadingFanfare();
+            sfx.stopLoadingJingle();
             sfx.stopLobbyMusic();
             document.getElementById('main-lobby').classList.add('hidden');
             document.getElementById('battle-hud-top').classList.remove('hidden');

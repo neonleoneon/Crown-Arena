@@ -19,6 +19,8 @@ export function attachBattleMethods(ClashGame) {
         this.matchMode = options.mode || 'solo';
         this.timeLeft = 180;
         this.overtime = false;
+        this.doubleElixirAnnounced = false;
+        this.lastCountdownSec = null;
         this.playerElixir = 5;
         this.aiElixir = 5;
         this.playerCrowns = 0;
@@ -81,6 +83,7 @@ export function attachBattleMethods(ClashGame) {
         this.initTowers();
         this.updateHUD();
         this.renderHand();
+        sfx.playMatchStart();
 
         this.lastTime = performance.now();
         requestAnimationFrame((t) => this.loop(t));
@@ -173,8 +176,10 @@ export function attachBattleMethods(ClashGame) {
         }
         const mult = this.getStatMultiplier(level);
 
+        const spawnAudioOpts = { team, allowEnemyVoice: card.rarity === 'legendary' };
+
         if (card.type === 'spell_barrel') {
-            sfx.playDeploy();
+            sfx.playCardSpawn(card.id, spawnAudioOpts);
             const king = this.towers.find(t => t.team === team && t.kind === 'king');
             this.projectiles.push({
                 kind: 'barrel',
@@ -193,7 +198,7 @@ export function attachBattleMethods(ClashGame) {
         }
 
         if (card.type === 'spell_zap') {
-            sfx.playZap();
+            sfx.playCardSpawn(card.id, spawnAudioOpts);
             // Sky-to-ground Thunderstrike Bolt + Electric Shockwave
             this.effects.push({
                 type: 'skybolt',
@@ -230,7 +235,7 @@ export function attachBattleMethods(ClashGame) {
         }
 
         if (card.type === 'spell_log') {
-            sfx.playDeploy();
+            sfx.playCardSpawn(card.id, spawnAudioOpts);
             this.logs.push({
                 team,
                 gx,
@@ -247,7 +252,7 @@ export function attachBattleMethods(ClashGame) {
         }
 
         if (card.type === 'spell') {
-            sfx.playDeploy();
+            sfx.playCardSpawn(card.id, spawnAudioOpts);
             const king = this.towers.find(t => t.team === team && t.kind === 'king');
             const isRocket = card.id === 'rocket';
             const isArrows = card.id === 'arrows';
@@ -272,7 +277,7 @@ export function attachBattleMethods(ClashGame) {
         }
 
         if (card.type === 'spell_poison') {
-            sfx.playDeploy();
+            sfx.playCardSpawn(card.id, spawnAudioOpts);
             this.poisonZones.push({
                 team,
                 gx,
@@ -297,7 +302,7 @@ export function attachBattleMethods(ClashGame) {
         }
 
         if (card.type === 'spell_graveyard') {
-            sfx.playDeploy();
+            sfx.playCardSpawn(card.id, spawnAudioOpts);
             this.graveyards.push({
                 team,
                 gx,
@@ -326,7 +331,7 @@ export function attachBattleMethods(ClashGame) {
 
         // Miner burrows underground from King Tower to target position with 0 deploy time!
         if (card.id === 'miner') {
-            sfx.playDeploy();
+            sfx.playCardSpawn(card.id, spawnAudioOpts);
             const king = this.towers.find(t => t.team === team && t.kind === 'king');
             this.burrowers.push({
                 team,
@@ -342,8 +347,8 @@ export function attachBattleMethods(ClashGame) {
             return;
         }
 
-        // Standard Troop or Building Spawn
-        sfx.playDeploy();
+        // Standard Troop or Building Spawn (unique per-card sound + voice line!)
+        sfx.playCardSpawn(card.id, spawnAudioOpts);
         const count = card.count || 1;
         for (let i = 0; i < count; i++) {
             let ox = 0;
@@ -361,6 +366,7 @@ export function attachBattleMethods(ClashGame) {
 
         // Authentic Ice Wizard Spawn Frost Nova (damages & slows nearby enemies immediately!)
         if (card.id === 'icewizard') {
+            sfx.playSpellImpact('frost_nova');
             const frostRadius = 2.6;
             const spawnDmg = Math.round((card.dmg || 54) * mult);
             this.effects.push({
@@ -397,7 +403,7 @@ export function attachBattleMethods(ClashGame) {
 
         // Authentic Mega Knight Spawn Smash (heavy area slam + knockback on landing!)
         if (card.id === 'megaknight') {
-            sfx.playExplosion();
+            sfx.playSpellImpact('mega_slam');
             const slamRadius = 2.4;
             const slamDmg = Math.round((card.dashDmg || 320) * mult);
             this.effects.push({
@@ -504,6 +510,15 @@ export function attachBattleMethods(ClashGame) {
         // 1. Match Clock, Double Elixir & Overtime
         this.timeLeft -= dt;
         const isDoubleElixir = this.overtime || this.timeLeft <= 60;
+        if (isDoubleElixir && !this.doubleElixirAnnounced && !this.overtime) {
+            this.doubleElixirAnnounced = true;
+            sfx.playDoubleElixir();
+        }
+        const secsInt = Math.ceil(this.timeLeft);
+        if (secsInt <= 10 && secsInt > 0 && secsInt !== this.lastCountdownSec) {
+            this.lastCountdownSec = secsInt;
+            sfx.playCountdownTick(secsInt);
+        }
         const elixirRate = isDoubleElixir ? (1 / 1.4) : (1 / 2.8);
 
         this.playerElixir = Math.min(10, this.playerElixir + elixirRate * dt);
@@ -522,6 +537,8 @@ export function attachBattleMethods(ClashGame) {
             } else if (!this.overtime && this.playerCrowns === this.aiCrowns) {
                 this.overtime = true;
                 this.timeLeft = 60;
+                this.lastCountdownSec = null;
+                sfx.playOvertime();
                 document.getElementById('overtime-badge').classList.remove('hidden');
                 this.spawnFloatingText(GRID_W / 2, GRID_H / 2, "SUDDEN DEATH!", "#f87171");
             } else {
@@ -653,6 +670,7 @@ export function attachBattleMethods(ClashGame) {
             }
             if (dist <= b.speed * dt + 0.2) {
                 this.spawnUnit(b.team, b.def, b.tx, b.ty, b.level);
+                sfx.playCardSpawn('miner_emerge', { team: b.team });
                 this.effects.push({
                     type: 'explosion',
                     gx: b.tx,
@@ -767,6 +785,7 @@ export function attachBattleMethods(ClashGame) {
             }
             if (t.lockedTarget && t.cooldown <= 0) {
                 t.cooldown = t.hitSpeed;
+                sfx.playRangedShot(t.kind === 'king' ? 'king_tower' : 'tower');
                 this.projectiles.push({
                     kind: 'shot',
                     style: t.kind === 'king' ? 'orb' : 'arrow',
@@ -835,7 +854,7 @@ export function attachBattleMethods(ClashGame) {
                     u.gx = Math.max(0.8, Math.min(GRID_W - 0.8, u.jumpTargetX));
                     u.gy = Math.max(0.8, Math.min(GRID_H - 0.8, u.jumpTargetY));
                     u.cooldown = u.def.hitSpeed;
-                    sfx.playExplosion();
+                    sfx.playSpellImpact('mega_slam');
                     const jumpSlamDmg = u.def.dashDmg || Math.round(u.def.dmg * 2);
                     const slamRad = 2.0;
                     this.effects.push({
@@ -922,6 +941,7 @@ export function attachBattleMethods(ClashGame) {
                 if (u.def.canDash && !u.isDashing && dist > 2.5 && dist <= 4.3 && u.cooldown <= 0.2) {
                     u.isDashing = true;
                     u.dashTarget = target;
+                    sfx.playMeleeHit('dash');
                 }
 
                 // Mega Knight Jump Initiation onto ground targets (authentic tighter Clash Royale leap range!)
@@ -932,7 +952,7 @@ export function attachBattleMethods(ClashGame) {
                     u.jumpTargetX = target.gx;
                     u.jumpTargetY = target.gy;
                     u.jumpProgress = 0;
-                    sfx.playDeploy();
+                    sfx.playRangedShot('mega_leap');
                     continue;
                 }
 
@@ -940,6 +960,7 @@ export function attachBattleMethods(ClashGame) {
                     if (isInferno) {
                         u.beamTime += dt;
                         const stage = u.beamTime >= 4.0 ? 3 : (u.beamTime >= 2.0 ? 2 : 1);
+                        sfx.playInfernoBeam(stage);
                         this.beams.push({
                             team: u.team,
                             sx: u.gx,
@@ -1292,7 +1313,7 @@ export function attachBattleMethods(ClashGame) {
 
             if (dist <= p.speed * dt + 0.15) {
                 if (p.kind === 'barrel') {
-                    sfx.playExplosion();
+                    sfx.playSpellImpact('barrel');
                     this.effects.push({
                         type: 'explosion',
                         gx: tx,
@@ -1310,7 +1331,7 @@ export function attachBattleMethods(ClashGame) {
                         this.spawnUnit(p.team, GOBLIN_UNIT_DEF, gxPos, gyPos, lvl);
                     }
                 } else if (p.kind === 'fireball') {
-                    sfx.playExplosion();
+                    sfx.playSpellImpact(p.isRocket ? 'rocket' : (p.isArrows ? 'arrows' : 'fireball'));
                     this.effects.push({
                         type: 'explosion',
                         gx: tx,
@@ -1343,7 +1364,7 @@ export function attachBattleMethods(ClashGame) {
                     }
                 } else if (p.splash && p.splash > 0) {
                     if (p.style === 'sparky') {
-                        sfx.playExplosion();
+                        sfx.playSpellImpact('sparky_hit');
                         this.effects.push({
                             type: 'ring',
                             gx: tx,
@@ -1353,10 +1374,16 @@ export function attachBattleMethods(ClashGame) {
                             alpha: 1,
                             color: '#7dd3fc'
                         });
+                    } else if (p.style === 'mortar_shell') {
+                        sfx.playSpellImpact('mortar_hit');
+                    } else if (p.style === 'iceshard') {
+                        sfx.playSpellImpact('frost_nova');
+                    } else if (p.style === 'fireorb' || p.style === 'princess') {
+                        sfx.playSpellImpact('fireball');
                     }
                     // Firecracker splits into a 5-spark piercing shrapnel cone behind impact!
                     if (p.style === 'firecracker') {
-                        sfx.playExplosion();
+                        sfx.playSpellImpact('firecracker_split');
                         const baseAng = p.fireAng !== undefined ? p.fireAng : Math.atan2(ty - p.sy, tx - p.sx);
                         const sparkDmg = p.sparkDmg || Math.max(1, Math.round(p.dmg * 0.5));
                         for (let sIdx = 0; sIdx < 5; sIdx++) {
@@ -1577,7 +1604,7 @@ export function attachBattleMethods(ClashGame) {
 
         // Executioner Boomerang Axe (hits on outbound + return trip!)
         if (u.def.id === 'executioner') {
-            sfx.playDeploy();
+            sfx.playRangedShot('boomerang');
             const ang = Math.atan2(target.gy - u.gy, target.gx - u.gx);
             const throwDist = Math.max(u.def.range, Math.hypot(target.gx - u.gx, target.gy - u.gy) + 1.0);
             this.projectiles.push({
@@ -1602,7 +1629,7 @@ export function attachBattleMethods(ClashGame) {
 
         // Bowler Rolling 3D Spiked Boulder!
         if (u.def.id === 'bowler') {
-            sfx.playDeploy();
+            sfx.playRangedShot('boulder');
             const ang = Math.atan2(target.gy - u.gy, target.gx - u.gx);
             this.boulders.push({
                 team: u.team,
@@ -1621,7 +1648,7 @@ export function attachBattleMethods(ClashGame) {
 
         // Magic Archer Piercing Magic Arrow (shoots straight 11 tiles!)
         if (u.def.id === 'magicarcher') {
-            sfx.playDeploy();
+            sfx.playRangedShot('pierce_arrow');
             const ang = Math.atan2(target.gy - u.gy, target.gx - u.gx);
             this.projectiles.push({
                 kind: 'pierce_arrow',
@@ -1641,7 +1668,7 @@ export function attachBattleMethods(ClashGame) {
 
         // Firecracker Rocket + Recoil Pushback!
         if (u.def.id === 'firecracker') {
-            sfx.playDeploy();
+            sfx.playRangedShot('firecracker');
             const ang = Math.atan2(target.gy - u.gy, target.gx - u.gx);
             // Push Firecracker backwards away from her shot (authentic Clash Royale recoil!)
             const recoilDist = 0.85;
@@ -1674,7 +1701,7 @@ export function attachBattleMethods(ClashGame) {
 
         // Hunter 10-Pellet Non-Piercing Shotgun Spread (massive point-blank burst when all 10 hit!)
         if (u.def.id === 'hunter') {
-            sfx.playExplosion();
+            sfx.playRangedShot('shotgun');
             const baseAng = Math.atan2(target.gy - u.gy, target.gx - u.gx);
             this.effects.push({
                 type: 'explosion',
@@ -1707,9 +1734,6 @@ export function attachBattleMethods(ClashGame) {
         }
 
         if (u.def.range > 1.8) {
-            if (u.def.id === 'sparky') {
-                sfx.playZap();
-            }
             const angToTarget = Math.atan2(target.gy - u.gy, target.gx - u.gx);
             if (u.def.id === 'musketeer') {
                 this.effects.push({
@@ -1738,6 +1762,7 @@ export function attachBattleMethods(ClashGame) {
                 musketeer: 'bullet'
             };
             const projStyle = styleMap[u.def.id] || 'orb';
+            sfx.playRangedShot(u.def.id === 'cannon' ? 'cannon' : (projStyle === 'orb' ? sfx.getAttackSoundStyle(u.def.id) : projStyle));
 
             // Authentic Electro Wizard Split-Attack: 2 hands of 50% dmg each (100% total on 1 target, 50% each on 2 targets!)
             let secondTarget = null;
@@ -1795,7 +1820,7 @@ export function attachBattleMethods(ClashGame) {
                 });
             }
         } else if (u.def.meleeSplashRadius) {
-            sfx.playHit();
+            sfx.playMeleeHit(sfx.getAttackSoundStyle(u.def.id));
             this.effects.push({
                 type: 'ring',
                 gx: u.gx,
@@ -1816,8 +1841,8 @@ export function attachBattleMethods(ClashGame) {
                 }
             }
         } else {
-            sfx.playHit();
             const isDashHit = u.def.canDash && u.isDashing;
+            sfx.playMeleeHit(isDashHit ? 'dash' : sfx.getAttackSoundStyle(u.def.id));
             const isCrownTower = target.kind === 'princess' || target.kind === 'king';
             const baseMeleeDmg = (isCrownTower && u.def.towerDmg) ? u.def.towerDmg : u.def.dmg;
             const dmgToDeal = isDashHit ? (u.def.dashDmg || baseMeleeDmg * 2) : baseMeleeDmg;
@@ -1875,6 +1900,7 @@ export function attachBattleMethods(ClashGame) {
             target.shieldHp -= amount;
             if (target.shieldHp <= 0) {
                 target.shieldHp = 0;
+                sfx.playShieldBreak();
                 this.effects.push({
                     type: 'ring',
                     gx: target.gx,
@@ -1894,6 +1920,7 @@ export function attachBattleMethods(ClashGame) {
 
             // Death Spawn Units (Lavahound -> 4 Lavapups, Goblin Cage -> Goblin Brawler)
             if (target.def && target.def.deathSpawnId) {
+                sfx.playCardSpawn(target.def.deathSpawnId, { team: target.team });
                 const spawnDef = target.def.deathSpawnId === 'lavapup' ? LAVAPUP_UNIT_DEF : GOBLIN_BRAWLER_DEF;
                 const count = target.def.deathSpawnCount || 1;
                 for (let k = 0; k < count; k++) {
@@ -1906,6 +1933,7 @@ export function attachBattleMethods(ClashGame) {
 
             // Lumberjack Drops Rage Bottle (3.0 radius, +22% speed boost)
             if (target.def && target.def.dropsRageOnDeath) {
+                sfx.playSpellImpact('rage');
                 this.rageZones.push({
                     team: target.team,
                     gx: target.gx,
@@ -1926,7 +1954,7 @@ export function attachBattleMethods(ClashGame) {
 
             // Giant Skeleton Death Bomb
             if (target.def && target.def.id === 'giantskeleton') {
-                sfx.playExplosion();
+                sfx.playSpellImpact('rocket');
                 const bombDmg = Math.round(520 * this.getStatMultiplier(target.level || 1));
                 this.effects.push({
                     type: 'explosion',
@@ -1954,7 +1982,8 @@ export function attachBattleMethods(ClashGame) {
     destroyTower(t) {
         if (t.destroyed) return;
         t.destroyed = true;
-        sfx.playTowerDestroy();
+        sfx.playTowerDestroy(t.kind === 'king');
+        sfx.playCrownEarned(t.team === 'enemy');
 
         this.effects.push({
             type: 'explosion',
@@ -2020,6 +2049,7 @@ export function attachBattleMethods(ClashGame) {
         }
 
         if (winner === 'player') {
+            sfx.playVictory();
             titleEl.textContent = 'SIEG! 🏆';
             titleEl.className = 'font-clash text-4xl text-amber-400 mb-2';
             if (options.reason === 'disconnect') {
@@ -2039,6 +2069,7 @@ export function attachBattleMethods(ClashGame) {
                 this.askGeminiClanAI(`${pName} hat gerade ein Match gegen ${this.enemyDisplayName} mit ${this.playerCrowns}:${this.aiCrowns} Kronen gewonnen!`);
             }
         } else if (winner === 'enemy') {
+            sfx.playDefeat();
             titleEl.textContent = 'NIEDERLAGE 💀';
             titleEl.className = 'font-clash text-4xl text-rose-500 mb-2';
             if (this.matchMode === 'solo') {
@@ -2052,6 +2083,7 @@ export function attachBattleMethods(ClashGame) {
                 this.askGeminiClanAI(`${pName} hat gerade ein Match gegen ${this.enemyDisplayName} mit ${this.playerCrowns}:${this.aiCrowns} Kronen verloren.`);
             }
         } else {
+            sfx.playDraw();
             titleEl.textContent = 'UNENTSCHIEDEN ⚔️';
             titleEl.className = 'font-clash text-3xl text-sky-300 mb-2';
             subEl.textContent = 'Ein packendes Duell auf Augenhöhe!';
@@ -2137,6 +2169,7 @@ export function attachBattleMethods(ClashGame) {
             const startCardInteraction = (clientX, clientY) => {
                 const card = this.playerHand[idx];
                 if (!card) return;
+                sfx.unlockAudioSync();
                 this.selectedArenaBuilding = null;
                 this.dragStartPos = (clientX !== undefined && clientY !== undefined)
                     ? { x: clientX, y: clientY }
@@ -2148,6 +2181,7 @@ export function attachBattleMethods(ClashGame) {
                 } else {
                     this.selectedCardIndex = idx;
                     this.isDraggingCard = true;
+                    sfx.playCardSelect();
                     if (clientX !== undefined && clientY !== undefined) {
                         this.pointerGrid = this.screenToGrid(clientX, clientY);
                     }

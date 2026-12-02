@@ -624,19 +624,132 @@ class CrownArenaTests(unittest.TestCase):
             self.assertGreater(initial["tipLen"], 15)
             self.assertTrue(initial["hasSvgCrest"])
 
-            # Tap loading screen to trigger Clash Royale loading fanfare
+            # Tap loading screen to unlock Web Audio & play the short Royal loading jingle
             page.locator("#loading-screen").click()
 
-            # Wait for 50%+ progress, then full auto-dismiss after 100%
             page.wait_for_function(
-                "() => parseInt(document.getElementById('loading-percent-text')?.textContent || '0', 10) >= 50",
+                "() => (document.getElementById('loading-sound-hint')?.textContent || '').includes('Jingle')",
                 timeout=3000,
             )
+
+            jingle_state = page.evaluate("""async () => {
+                const { sfx } = await import('./js/audio.js');
+                return {
+                    jinglePlayed: sfx.loadingJinglePlayed,
+                    jinglePlaying: sfx.loadingFanfarePlaying,
+                    currentTrack: sfx.currentTrack,
+                    lobbyPlayingDuringLoad: sfx.musicPlaying,
+                };
+            }""")
+            self.assertTrue(jingle_state["jinglePlayed"])
+            self.assertFalse(jingle_state["lobbyPlayingDuringLoad"])
+
+            # Wait for 50%+ progress and verify loading screen stays up long enough to enjoy (> 2s)
+            page.wait_for_function(
+                "() => parseInt(document.getElementById('loading-percent-text')?.textContent || '0', 10) >= 50",
+                timeout=4000,
+            )
+            still_visible_mid = page.evaluate(
+                "() => !document.getElementById('loading-screen')?.classList.contains('hidden')"
+            )
+            self.assertTrue(still_visible_mid)
+
+            # Wait for full auto-dismiss after 100%, then verify distinct main menu theme starts
             page.wait_for_function(
                 "() => document.getElementById('loading-screen')?.classList.contains('hidden')",
-                timeout=6000,
+                timeout=8500,
+            )
+            page.wait_for_function(
+                """async () => {
+                    const { sfx } = await import('./js/audio.js');
+                    return sfx.musicPlaying && sfx.currentTrack === 'lobby_theme';
+                }""",
+                timeout=4000,
             )
 
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
+    def test_all_49_card_audio_profiles_and_match_sfx(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            # Unlock Web Audio via user gesture
+            page.locator("#loading-screen").click()
+
+            res = page.evaluate("""async () => {
+                const { CARD_DEFS } = await import('./js/cards.js');
+                const { CARD_AUDIO_PROFILES } = await import('./js/card-audio.js');
+                const { sfx } = await import('./js/audio.js');
+
+                await sfx.init();
+                const missing = [];
+                let voiceLineCount = 0;
+                for (const c of CARD_DEFS) {
+                    const prof = CARD_AUDIO_PROFILES[c.id];
+                    if (!prof || typeof prof.playSpawn !== 'function' || !prof.attackStyle) {
+                        missing.push(c.id);
+                    } else {
+                        if (typeof prof.voiceLine === 'string' && prof.voiceLine.length > 0) {
+                            voiceLineCount++;
+                        }
+                        sfx.playCardSpawn(c.id, { team: 'player' });
+                    }
+                }
+
+                // Exercise card detail sound preview & voice line toggle
+                window.game.dismissLoadingScreen(true);
+                window.game.openCardDetail('hogrider');
+                await window.game.previewCardSound('hogrider');
+                window.game.closeCardDetail();
+
+                const beforeVoice = sfx.voiceLinesEnabled;
+                window.game.toggleVoiceLines();
+                const afterVoice = sfx.voiceLinesEnabled;
+                window.game.toggleVoiceLines();
+
+                // Exercise upgraded match SFX engine across all categories
+                sfx.playCardSelect();
+                sfx.playMatchStart();
+                sfx.playDoubleElixir();
+                sfx.playOvertime();
+                sfx.playCountdownTick(3);
+                sfx.playCrownEarned(true);
+                sfx.playCrownEarned(false);
+                sfx.playVictory();
+                sfx.playDefeat();
+                sfx.playDraw();
+                sfx.playShieldBreak();
+                sfx.playInfernoBeam(1);
+                sfx.playInfernoBeam(3);
+                sfx.playTowerDestroy(false);
+                sfx.playTowerDestroy(true);
+
+                for (const st of ['sword', 'heavy_blade', 'axe', 'club', 'lance', 'dash', 'claws']) {
+                    sfx.playMeleeHit(st);
+                }
+                for (const st of ['arrow', 'princess', 'xbow_bolt', 'bullet', 'shotgun', 'fireorb', 'magicorb', 'iceshard', 'lightning', 'sparky', 'boomerang', 'boulder', 'pierce_arrow', 'firecracker', 'mortar_shell', 'cannon', 'mega_leap', 'tower', 'king_tower']) {
+                    sfx.playRangedShot(st);
+                }
+                for (const k of ['fireball', 'rocket', 'arrows', 'barrel', 'frost_nova', 'mega_slam', 'sparky_hit', 'firecracker_split', 'mortar_hit', 'rage']) {
+                    sfx.playSpellImpact(k);
+                }
+
+                return {
+                    totalCards: CARD_DEFS.length,
+                    missing,
+                    voiceLineCount,
+                    toggledVoice: beforeVoice !== afterVoice,
+                    audioUnlocked: sfx.isAudioUnlocked(),
+                };
+            }""")
+
+            self.assertEqual(res["totalCards"], 49)
+            self.assertEqual(res["missing"], [])
+            self.assertGreaterEqual(res["voiceLineCount"], 30)
+            self.assertTrue(res["toggledVoice"])
+            self.assertTrue(res["audioUnlocked"])
             self._assert_clean(errors, failed_local)
         finally:
             if owns:
