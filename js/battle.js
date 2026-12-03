@@ -6,6 +6,7 @@ import {
     LAVAPUP_UNIT_DEF,
     GOBLIN_BRAWLER_DEF,
     BAT_UNIT_DEF,
+    GOLEMITE_UNIT_DEF,
     GRID_W,
     GRID_H,
     RIVER_Y,
@@ -538,6 +539,49 @@ export function attachBattleMethods(ClashGame) {
             }
         }
 
+        // Authentic Electro Wizard Spawn Zap (damages, stuns 0.5s & resets targets/charges in 2.5 radius!)
+        if (card.id === 'ewiz') {
+            sfx.playZap(gx);
+            const zapRadius = 2.5;
+            const zapDmg = Math.round(192 * mult);
+            const zapTowerDmg = Math.round(58 * mult);
+            this.effects.push({
+                type: 'skybolt',
+                gx,
+                gy,
+                alpha: 1,
+                color: '#38bdf8'
+            });
+            this.effects.push({
+                type: 'ring',
+                gx,
+                gy,
+                radius: 0.3,
+                maxRadius: zapRadius,
+                alpha: 1,
+                color: '#38bdf8'
+            });
+            for (const enemy of this.units) {
+                if (enemy.team !== team && enemy.hp > 0 && Math.hypot(enemy.gx - gx, enemy.gy - gy) <= zapRadius + enemy.def.radius) {
+                    this.damageEntity(enemy, zapDmg);
+                    enemy.stunTimer = Math.max(enemy.stunTimer || 0, 0.5);
+                    enemy.cooldown = Math.max(enemy.cooldown, 0.5);
+                    enemy.lockedTarget = null;
+                    enemy.beamTime = 0;
+                    enemy.isCharged = false;
+                    enemy.chargeDist = 0;
+                    if (enemy.def && enemy.def.id === 'sparky') enemy.cooldown = enemy.def.hitSpeed;
+                }
+            }
+            for (const t of this.towers) {
+                if (!t.destroyed && t.team !== team && Math.hypot(t.gx - gx, t.gy - gy) <= zapRadius + t.radius) {
+                    this.damageEntity(t, zapTowerDmg);
+                    t.cooldown = Math.max(t.cooldown, 0.5);
+                    t.lockedTarget = null;
+                }
+            }
+        }
+
         // Authentic Mega Knight Spawn Smash (heavy area slam + knockback on landing!)
         if (card.id === 'megaknight') {
             sfx.playSpellImpact('mega_slam', gx);
@@ -957,7 +1001,7 @@ export function attachBattleMethods(ClashGame) {
                 continue;
             }
             if (t.slowTimer > 0) t.slowTimer = Math.max(0, t.slowTimer - dt);
-            const rateMult = (t.slowTimer > 0 ? 0.65 : 1.0) * (isRaged(t.team, t.gx, t.gy) ? 1.22 : 1.0);
+            const rateMult = (t.slowTimer > 0 ? 0.65 : 1.0) * (isRaged(t.team, t.gx, t.gy) ? 1.35 : 1.0);
             t.cooldown -= dt * rateMult;
 
             // Validate current locked target
@@ -1105,7 +1149,7 @@ export function attachBattleMethods(ClashGame) {
                 continue;
             }
 
-            const speedMult = (u.snareTimer > 0 ? 0.25 : 1.0) * (u.slowTimer > 0 ? 0.65 : 1.0) * (isRaged(u.team, u.gx, u.gy) ? 1.22 : 1.0);
+            const speedMult = (u.snareTimer > 0 ? 0.25 : 1.0) * (u.slowTimer > 0 ? 0.65 : 1.0) * (isRaged(u.team, u.gx, u.gy) ? 1.35 : 1.0);
             u.cooldown -= dt * speedMult;
 
             // Ram Rider independent Snare Bola throw at nearby enemy troops while charging!
@@ -2321,26 +2365,32 @@ export function attachBattleMethods(ClashGame) {
             target.hp = 0;
             sfx.playUnitDeath(target.def ? target.def.id : '', target.gx);
 
-            // Death Spawn Units (Lavahound -> Lavapups, Goblin Cage -> Goblin Brawler, Night Witch -> Bats)
+            // Death Spawn Units (Golem -> 2 Golemites, Lavahound -> 6 Lavapups, Goblin Cage -> Goblin Brawler, Night Witch -> 2 Bats)
             if (target.def && target.def.deathSpawnId) {
                 sfx.playCardSpawn(target.def.deathSpawnId, { team: target.team });
                 const spawnDef = target.def.deathSpawnId === 'lavapup'
                     ? LAVAPUP_UNIT_DEF
-                    : (target.def.deathSpawnId === 'bat' ? BAT_UNIT_DEF : GOBLIN_BRAWLER_DEF);
+                    : (target.def.deathSpawnId === 'bat'
+                        ? BAT_UNIT_DEF
+                        : (target.def.deathSpawnId === 'golemite' ? GOLEMITE_UNIT_DEF : GOBLIN_BRAWLER_DEF));
                 const count = target.def.deathSpawnCount || 1;
                 for (let k = 0; k < count; k++) {
                     const ang = (k / count) * Math.PI * 2;
-                    const sx = Math.max(0.8, Math.min(GRID_W - 0.8, target.gx + Math.cos(ang) * 0.6));
-                    const sy = Math.max(0.8, Math.min(GRID_H - 0.8, target.gy + Math.sin(ang) * 0.6));
+                    const spread = target.def.deathSpawnId === 'golemite' ? 0.72 : 0.6;
+                    const sx = Math.max(0.8, Math.min(GRID_W - 0.8, target.gx + Math.cos(ang) * spread));
+                    const sy = Math.max(0.8, Math.min(GRID_H - 0.8, target.gy + Math.sin(ang) * spread));
                     this.spawnUnit(target.team, spawnDef, sx, sy, target.level || 1);
                 }
             }
 
-            // Bomb Tower Death Bomb (explodes on destruction!)
-            if (target.def && target.def.deathBombDmg) {
+            // Death Bomb / Death Damage (Golem, Golemite, Balloon, Bomb Tower!)
+            if (target.def && (target.deathBombDmg || target.def.deathBombDmg)) {
                 sfx.playSpellImpact('mortar_hit', target.gx);
                 const bombRad = target.def.deathBombRadius || 2.2;
-                const bombDmg = target.def.deathBombDmg;
+                const bombDmg = target.deathBombDmg || target.def.deathBombDmg;
+                const hitsAir = Boolean(target.def.deathBombHitsAir);
+                const hitsTowers = Boolean(target.def.deathBombHitsTowers);
+                const isGolemBurst = target.def.id === 'golem' || target.def.id === 'golemite';
                 this.effects.push({
                     type: 'explosion',
                     gx: target.gx,
@@ -2348,18 +2398,42 @@ export function attachBattleMethods(ClashGame) {
                     radius: 0.3,
                     maxRadius: bombRad,
                     alpha: 0.95,
-                    color: '#f97316'
+                    color: isGolemBurst ? '#94a3b8' : '#f97316'
+                });
+                this.effects.push({
+                    type: 'ring',
+                    gx: target.gx,
+                    gy: target.gy,
+                    radius: 0.25,
+                    maxRadius: bombRad,
+                    alpha: 0.9,
+                    color: isGolemBurst ? '#cbd5e1' : '#fbbf24'
                 });
                 for (const other of this.units) {
-                    if (other.team !== target.team && other.hp > 0 && !other.def.flying && Math.hypot(other.gx - target.gx, other.gy - target.gy) <= bombRad + other.def.radius) {
+                    if (other.team !== target.team && other.hp > 0 && (hitsAir || !other.def.flying) && Math.hypot(other.gx - target.gx, other.gy - target.gy) <= bombRad + other.def.radius) {
                         this.damageEntity(other, bombDmg);
+                        if (isGolemBurst && other.hp > 0 && other.def.type !== 'building' && (other.def.mass || 2) < 7) {
+                            const ang = Math.atan2(other.gy - target.gy, other.gx - target.gx);
+                            other.gx = Math.max(0.8, Math.min(GRID_W - 0.8, other.gx + Math.cos(ang) * 0.75));
+                            other.gy = Math.max(0.8, Math.min(GRID_H - 0.8, other.gy + Math.sin(ang) * 0.75));
+                        }
+                    }
+                }
+                if (hitsTowers) {
+                    for (const t of this.towers) {
+                        if (!t.destroyed && t.team !== target.team && Math.hypot(t.gx - target.gx, t.gy - target.gy) <= bombRad + t.radius) {
+                            this.damageEntity(t, bombDmg);
+                        }
                     }
                 }
             }
 
-            // Lumberjack Drops Rage Bottle (3.0 radius, +22% speed boost)
+            // Lumberjack Drops Rage Bottle (3.0 radius, +35% speed/attack boost + 192 drop splash damage!)
             if (target.def && target.def.dropsRageOnDeath) {
                 sfx.playSpellImpact('rage', target.gx);
+                const rMult = this.getStatMultiplier(target.level || 1);
+                const rageDmg = Math.round(192 * rMult);
+                const rageTowerDmg = Math.round(58 * rMult);
                 this.rageZones.push({
                     team: target.team,
                     gx: target.gx,
@@ -2376,29 +2450,50 @@ export function attachBattleMethods(ClashGame) {
                     alpha: 0.8,
                     color: '#d946ef'
                 });
+                for (const other of this.units) {
+                    if (other.team !== target.team && other.hp > 0 && Math.hypot(other.gx - target.gx, other.gy - target.gy) <= 3.0 + other.def.radius) {
+                        this.damageEntity(other, rageDmg);
+                    }
+                }
+                for (const t of this.towers) {
+                    if (!t.destroyed && t.team !== target.team && Math.hypot(t.gx - target.gx, t.gy - target.gy) <= 3.0 + t.radius) {
+                        this.damageEntity(t, rageTowerDmg);
+                    }
+                }
             }
 
-            // Giant Skeleton Death Bomb
+            // Authentic Giant Skeleton Death Bomb (535 troop dmg, 1070 2x Crown Tower dmg in 3.0 radius!)
             if (target.def && target.def.id === 'giantskeleton') {
                 sfx.playSpellImpact('rocket', target.gx);
-                const bombDmg = Math.round(520 * this.getStatMultiplier(target.level || 1));
+                const bombMult = this.getStatMultiplier(target.level || 1);
+                const troopBombDmg = Math.round(535 * bombMult);
+                const towerBombDmg = Math.round(1070 * bombMult);
                 this.effects.push({
                     type: 'explosion',
                     gx: target.gx,
                     gy: target.gy,
                     radius: 0.3,
-                    maxRadius: 2.6,
+                    maxRadius: 3.0,
                     alpha: 1,
                     color: '#f97316'
                 });
+                this.effects.push({
+                    type: 'ring',
+                    gx: target.gx,
+                    gy: target.gy,
+                    radius: 0.3,
+                    maxRadius: 3.0,
+                    alpha: 1,
+                    color: '#fde047'
+                });
                 for (const other of this.units) {
-                    if (other.team !== target.team && other.hp > 0 && Math.hypot(other.gx - target.gx, other.gy - target.gy) <= 2.6 + other.def.radius) {
-                        this.damageEntity(other, bombDmg);
+                    if (other.team !== target.team && other.hp > 0 && Math.hypot(other.gx - target.gx, other.gy - target.gy) <= 3.0 + other.def.radius) {
+                        this.damageEntity(other, troopBombDmg);
                     }
                 }
                 for (const t of this.towers) {
-                    if (!t.destroyed && t.team !== target.team && Math.hypot(t.gx - target.gx, t.gy - target.gy) <= 2.6 + t.radius) {
-                        this.damageEntity(t, Math.round(bombDmg * 0.5));
+                    if (!t.destroyed && t.team !== target.team && Math.hypot(t.gx - target.gx, t.gy - target.gy) <= 3.0 + t.radius) {
+                        this.damageEntity(t, towerBombDmg);
                     }
                 }
             }

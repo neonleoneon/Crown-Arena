@@ -786,6 +786,14 @@ export const CARD_AUDIO_PROFILES = {
             sfx.playBrownNoise('16n', -12);
             sfx.playMetal('E5', '32n', -13);
         }
+    },
+    golemite: {
+        attackStyle: 'heavy_slam',
+        voiceLine: null,
+        playSpawn(sfx) {
+            sfx.playTimpani('G1', '8n', -7);
+            sfx.playBrownNoise('16n', -11);
+        }
     }
 };
 

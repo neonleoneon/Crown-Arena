@@ -293,15 +293,16 @@ export class Arena3DRenderer {
         const aspect = width / height;
         this.camera.aspect = aspect;
 
-        // Dynamically frame the full 18x32 arena cleanly on both mobile portrait and desktop screens!
+        // Steeper Clash Royale top-down 3D broadcast camera looking down onto the full 18x32 arena!
+        this.camera.fov = 38;
         const fovRad = (this.camera.fov * Math.PI) / 180;
-        const distForHeight = (GRID_H * 0.54) / Math.tan(fovRad / 2);
+        const distForHeight = (GRID_H * 0.53) / Math.tan(fovRad / 2);
         const hFov = 2 * Math.atan(Math.tan(fovRad / 2) * aspect);
-        const distForWidth = (GRID_W * 0.62) / Math.tan(hFov / 2);
-        const camDist = Math.max(distForHeight, distForWidth, 26);
+        const distForWidth = (GRID_W * 0.58) / Math.tan(hFov / 2);
+        const camDist = Math.max(distForHeight, distForWidth, 28);
 
-        const pitchRad = (62 * Math.PI) / 180;
-        const lookZ = GRID_H * 0.51;
+        const pitchRad = (75 * Math.PI) / 180;
+        const lookZ = GRID_H * 0.50;
         this.camera.position.set(
             GRID_W / 2,
             Math.sin(pitchRad) * camDist,

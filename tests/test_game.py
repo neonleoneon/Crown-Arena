@@ -377,6 +377,23 @@ class CrownArenaTests(unittest.TestCase):
                 g.performAttack(ed, e1);
                 const edragChained3 = (e1.hp < e1.maxHp) && (e2.hp < e2.maxHp) && (e3.hp < e3.maxHp);
 
+                // 7. Golem splits into 2 Golemites on death & deals death damage
+                g.units = [];
+                const golem = g.spawnUnit('player', byId('golem'), 9, 20, 1);
+                const nearFoe = g.spawnUnit('enemy', byId('knight'), 9.5, 20, 1);
+                const nearFoeHpBefore = nearFoe.hp;
+                g.damageEntity(golem, golem.hp + 100);
+                const golemitesSpawned = g.units.filter(u => u.def.id === 'golemite').length;
+                const golemDeathDamaged = nearFoe.hp < nearFoeHpBefore;
+
+                // 8. Electro Wizard casts Spawn Zap on deploy & Prince can charge
+                g.units = [];
+                const zapVictim = g.spawnUnit('enemy', byId('knight'), 9, 21, 1);
+                const zapVictimHpBefore = zapVictim.hp;
+                g.deployCard('player', byId('ewiz'), 9, 21.5, 1);
+                const ewizSpawnZapped = zapVictim.hp < zapVictimHpBefore && zapVictim.stunTimer > 0;
+                const princeCanCharge = Boolean(byId('prince').canCharge);
+
                 g.render();
                 const fxMeshCount = g.renderer3d && g.renderer3d.dynamicFxGroup
                     ? g.renderer3d.dynamicFxGroup.children.length
@@ -388,6 +405,10 @@ class CrownArenaTests(unittest.TestCase):
                     batsSpawnedOnDeath,
                     fireSpiritExploded,
                     edragChained3,
+                    golemitesSpawned,
+                    golemDeathDamaged,
+                    ewizSpawnZapped,
+                    princeCanCharge,
                     fxMeshCount,
                 };
             }""")
@@ -398,6 +419,10 @@ class CrownArenaTests(unittest.TestCase):
             self.assertEqual(res["batsSpawnedOnDeath"], 2)
             self.assertTrue(res["fireSpiritExploded"])
             self.assertTrue(res["edragChained3"])
+            self.assertEqual(res["golemitesSpawned"], 2)
+            self.assertTrue(res["golemDeathDamaged"])
+            self.assertTrue(res["ewizSpawnZapped"])
+            self.assertTrue(res["princeCanCharge"])
             self.assertGreater(res["fxMeshCount"], 5, "Expected vivid 3D spell VFX meshes in dynamicFxGroup")
             self._assert_clean(errors, failed_local)
         finally:

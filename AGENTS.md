@@ -63,7 +63,7 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-03 — `v1.0.9`)
+## 4. Current Status (Last Updated: 2026-12-03 — `v1.0.10`)
 - **Completed**:
   - Confirmed live GitHub Pages build working cleanly.
   - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 14 files under `js/`).
@@ -75,11 +75,16 @@
   - Upgraded to **Real-Game-Style Orchestral Main Menu Theme & Web Audio Foley DSP Match SFX** (`v1.0.5`, `js/audio.js`, `js/battle.js`): G-major/E-minor orchestral main menu theme, native Web Audio foley DSP engine with stereo lane panning, pitch jitter, Elixir drop bloop, King Tower wake-up, crowd cheers, and combat/impact foley.
   - Fixed **Tower HP Balancing** (`v1.0.6`, `js/battle.js`): fixed fair tournament-standard tower stats (**3025 HP** Princess Towers, **4824 HP** King Towers, **109** damage) regardless of card upgrades.
   - Added **11 Iconic New Clash Royale Cards (49 → 60 total)** (`v1.0.7`): Frost, Tornado, Blitz, Dunkler Prinz, Elektrodrache, Widderreiterin, Nachthexe, Blasrohrkobold, Königsriese, Feuergeist, and Bombenturm.
-  - Built **Real 3D WebGL Match Graphics powered by Three.js** (`v1.0.8`, `js/models-3d.js`, `js/renderer-3d.js`, `js/renderer.js`, `js/game-core.js`, `index.html`): true 3D perspective royal arena, real-time soft shadows, articulated 3D towers/buildings/troops/projectiles, raycasting, projected HUD overlay, and live `3D`/`2D` toggle.
-  - Polished **3D Lighting, Procedural PBR Textures, Detailed Models & Volumetric 3D Spells** (`v1.0.9`, `js/models-3d.js`, `js/renderer-3d.js`):
-    - Darker, richer 2D-matched lighting with `ACESFilmicToneMapping` (`exposure: 0.84`), balanced twilight hemisphere + warm sun + cool rim light, deeper emerald grass & cobblestone paths, and rich navy backdrop.
-    - Procedural Canvas PBR textures + bump maps (`stone`, `wood`, `metal`, `cloth`, `scales`, `fur`, `bone`, `ice`, `lava`) across towers, walls, bridges, buildings, and all 60 cards, plus much richer multi-part 3D miniature anatomy (tower buttresses, oak gates, velvet King throne, banded cannons, pauldrons, capes, quivers, spiked gauntlets, dragon scales/horns, stitched Balloon, 7-arrow volley, finned Rocket).
-    - Full 3D visibility for every spell: Poison bubbles, Freeze ice spikes, Rage sparks, Graveyard 3D gravestones, Tornado multi-ring funnel, jagged multi-segment Lightning skybolts, expanding shockwave `ring` & `explosion` domes, melee `slash` arcs, and glowing 3D trails behind Fireball, Rocket, Arrows, and Goblin Barrel.
+  - Built **Real 3D WebGL Match Graphics powered by Three.js** (`v1.0.8`, `js/models-3d.js`, `js/renderer-3d.js`, `js/renderer.js`, `js/game-core.js`, `index.html`) and polished **3D Lighting, PBR Procedural Textures, Detailed Models & Volumetric 3D Spells** (`v1.0.9`).
+  - Audited **All 60 Cards + Sub-Units & Towers for Real Clash Royale Parity + Steeper Top-Down 3D Camera** (`v1.0.10`, `js/cards.js`, `js/battle.js`, `js/card-audio.js`, `js/renderer-3d.js`):
+    - **Golem**: Now splits into **2 Golemites** (`GOLEMITE_UNIT_DEF`, 1039 HP, 64 DMG, 112 death dmg) + deals **224** death damage & knockback (ground, air & towers).
+    - **Electro Wizard**: Added iconic **Spawn Zap** (192 dmg, 58 tower dmg, 2.5 radius, 0.5s stun & target/charge reset).
+    - **Prince**: Enabled **`canCharge: true`** (2× charge damage + speed boost).
+    - **Balloon**: Added **240** Death Bomb damage (3.0 radius, hits ground, air & towers).
+    - **Giant Skeleton**: Fixed Death Bomb to authentic **535** troop dmg & **1070** (2×) Crown Tower dmg in 3.0 radius.
+    - **Lumberjack**: Upgraded Rage to authentic **+35%** attack/move boost + **192** drop splash damage (58 to towers).
+    - **Tournament Ranges**: Aligned Princess (9.0), X-Bow/Mortar (11.5), Magic Archer (7.0/11.0), Musketeer/Firecracker/Inferno Tower (6.0), Wizard/Ice Wizard/Witch/Cannon/Tesla (5.5), Archers/Spear Goblins/E-Wiz (5.0).
+    - **3D Camera Angle**: Raised camera pitch from 62° → **75°** (`fov: 38°`, centered `lookZ`) so you look cleanly down onto the entire battlefield instead of from one side.
 
 ---
 
