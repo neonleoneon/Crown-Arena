@@ -2061,12 +2061,14 @@ export function attachBattleMethods(ClashGame) {
             return;
         }
 
-        // Fire Spirit Kamikaze Leap Explosion (damages all ground & air enemies in splash radius and self-destructs!)
+        // Spirit Kamikaze Leap (Fire Spirit explosion, Ice Spirit 1.2s Freeze Nova, Heal Spirit +400 HP Golden Heal Ring!)
         if (u.def.suicideSplash) {
             const rad = u.def.suicideSplash;
             const ex = target.gx;
             const ey = target.gy;
-            sfx.playSpellImpact('fireball', ex);
+            const isIce = Boolean(u.def.freezeOnSuicide);
+            const isHeal = Boolean(u.def.healOnSuicide);
+            sfx.playSpellImpact(isIce ? 'frost_nova' : (isHeal ? 'rage' : 'fireball'), ex);
             this.effects.push({
                 type: 'explosion',
                 gx: ex,
@@ -2074,26 +2076,122 @@ export function attachBattleMethods(ClashGame) {
                 radius: 0.25,
                 maxRadius: rad,
                 alpha: 1,
-                color: '#f97316'
+                color: isIce ? '#7dd3fc' : (isHeal ? '#fde047' : '#f97316')
             });
             this.effects.push({
                 type: 'ring',
                 gx: ex,
                 gy: ey,
                 radius: 0.2,
-                maxRadius: rad * 1.15,
+                maxRadius: isHeal ? (u.def.healRadius || 3.5) : rad * 1.15,
                 alpha: 0.95,
-                color: '#fef08a'
+                color: isIce ? '#e0f2fe' : (isHeal ? '#facc15' : '#fef08a')
             });
             for (const enemy of this.units) {
                 if (enemy.team !== u.team && enemy.hp > 0 && Math.hypot(enemy.gx - ex, enemy.gy - ey) <= rad + enemy.def.radius) {
                     this.damageEntity(enemy, u.def.dmg);
+                    if (isIce && enemy.hp > 0) {
+                        enemy.freezeTimer = Math.max(enemy.freezeTimer || 0, u.def.freezeOnSuicide);
+                        enemy.isCharged = false;
+                        enemy.chargeDist = 0;
+                        enemy.isDashing = false;
+                        enemy.beamTime = 0;
+                        enemy.lockedTarget = null;
+                        if (enemy.def && enemy.def.id === 'sparky') enemy.cooldown = enemy.def.hitSpeed;
+                    }
                 }
             }
             for (const t of this.towers) {
                 if (!t.destroyed && t.team !== u.team && Math.hypot(t.gx - ex, t.gy - ey) <= rad + t.radius) {
                     this.damageEntity(t, u.def.dmg);
+                    if (isIce && !t.destroyed) {
+                        t.freezeTimer = Math.max(t.freezeTimer || 0, u.def.freezeOnSuicide);
+                        t.lockedTarget = null;
+                    }
                 }
+            }
+            if (isHeal) {
+                const healRad = u.def.healRadius || 3.5;
+                const healAmt = Math.round(u.def.healOnSuicide * this.getStatMultiplier(u.level || 1));
+                let healedAny = false;
+                for (const ally of this.units) {
+                    if (ally !== u && ally.team === u.team && ally.hp > 0 && ally.def.type !== 'building' && Math.hypot(ally.gx - ex, ally.gy - ey) <= healRad + ally.def.radius) {
+                        const prevHp = ally.hp;
+                        ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
+                        if (ally.hp > prevHp) healedAny = true;
+                    }
+                }
+                if (healedAny) {
+                    this.spawnFloatingText(ex, ey - 0.5, `+${healAmt} HP`, '#fde047');
+                }
+            }
+            u.hp = 0;
+            return;
+        }
+
+        // Electro Spirit Kamikaze 9-Target Chain Lightning Leap (chains across up to 9 enemies, 0.5s stun & reset!)
+        if (u.def.suicideChainTargets) {
+            sfx.playZap(target.gx);
+            const maxHops = u.def.suicideChainTargets || 9;
+            const chainRange = u.def.suicideChainRange || 4.0;
+            const hitSet = new Set();
+            let cur = target;
+            let prevX = u.gx;
+            let prevY = u.gy - 0.3;
+
+            for (let hop = 0; hop < maxHops && cur; hop++) {
+                const key = cur.uid || cur.id;
+                if (hitSet.has(key)) break;
+                hitSet.add(key);
+
+                this.effects.push({
+                    type: 'chain_bolt',
+                    sx: prevX,
+                    sy: prevY,
+                    tx: cur.gx,
+                    ty: cur.gy,
+                    alpha: 1,
+                    color: '#38bdf8'
+                });
+                this.effects.push({
+                    type: 'ring',
+                    gx: cur.gx,
+                    gy: cur.gy,
+                    radius: 0.15,
+                    maxRadius: 0.9,
+                    alpha: 0.9,
+                    color: '#7dd3fc'
+                });
+                this.damageEntity(cur, u.def.dmg);
+                if (cur.kind === 'princess' || cur.kind === 'king') {
+                    cur.cooldown = Math.max(cur.cooldown, 0.5);
+                    cur.lockedTarget = null;
+                } else {
+                    cur.stunTimer = Math.max(cur.stunTimer || 0, u.def.stunOnHit || 0.5);
+                    cur.cooldown = Math.max(cur.cooldown, 0.5);
+                    cur.lockedTarget = null;
+                    cur.beamTime = 0;
+                    cur.isCharged = false;
+                    cur.chargeDist = 0;
+                    if (cur.def && cur.def.id === 'sparky') cur.cooldown = cur.def.hitSpeed;
+                }
+
+                prevX = cur.gx;
+                prevY = cur.gy;
+                let nextTarget = null;
+                let bestD = chainRange;
+                for (const cand of this.units) {
+                    if (cand.team === u.team || cand.hp <= 0 || cand.isHidden) continue;
+                    if (hitSet.has(cand.uid)) continue;
+                    const d = Math.hypot(cand.gx - prevX, cand.gy - prevY);
+                    if (d <= bestD) { bestD = d; nextTarget = cand; }
+                }
+                for (const t of this.towers) {
+                    if (t.destroyed || t.team === u.team || hitSet.has(t.id)) continue;
+                    const d = Math.hypot(t.gx - prevX, t.gy - prevY);
+                    if (d <= bestD) { bestD = d; nextTarget = t; }
+                }
+                cur = nextTarget;
             }
             u.hp = 0;
             return;

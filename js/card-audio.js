@@ -794,6 +794,46 @@ export const CARD_AUDIO_PROFILES = {
             sfx.playTimpani('G1', '8n', -7);
             sfx.playBrownNoise('16n', -11);
         }
+    },
+    skeletons: {
+        attackStyle: 'dagger',
+        voiceLine: null,
+        playSpawn(sfx) {
+            ['E5', 'G5', 'B5'].forEach((n, idx) => {
+                cue(idx * 45, () => sfx.playMetal(n, '32n', -15));
+            });
+        }
+    },
+    icespirit: {
+        attackStyle: 'ice',
+        voiceLine: 'Brrr!',
+        voicePitch: 1.55,
+        voiceRate: 1.25,
+        playSpawn(sfx) {
+            sfx.playChime('C6', '16n', -11);
+            cue(65, () => sfx.playChime('G6', '16n', -12));
+        }
+    },
+    electrospirit: {
+        attackStyle: 'lightning',
+        voiceLine: 'Bzzz!',
+        voicePitch: 1.5,
+        voiceRate: 1.3,
+        playSpawn(sfx) {
+            sfx.playZap();
+            cue(60, () => sfx.playSynth('E5', '32n', -14));
+        }
+    },
+    healspirit: {
+        attackStyle: 'magic',
+        voiceLine: 'Heilung!',
+        voicePitch: 1.45,
+        voiceRate: 1.15,
+        playSpawn(sfx) {
+            sfx.playChime('G5', '16n', -11);
+            cue(60, () => sfx.playChime('B5', '16n', -11));
+            cue(120, () => sfx.playChime('D6', '8n', -10));
+        }
     }
 };
 

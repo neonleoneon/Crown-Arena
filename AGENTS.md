@@ -63,7 +63,7 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-03 — `v1.0.11`)
+## 4. Current Status (Last Updated: 2026-12-03 — `v1.0.12`)
 - **Completed**:
   - Confirmed live GitHub Pages build working cleanly.
   - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 14 files under `js/`).
@@ -74,14 +74,12 @@
   - Overhauled **Loading Jingle, Per-Card Sounds/Voice Lines & Audio Unlock** (`v1.0.4`, `js/audio.js`, `js/card-audio.js`, `js/game-core.js`, `js/battle.js`, `index.html`): synchronous iOS/desktop unlock, ~5.45s loading screen, ~2.1s C-major loading jingle, bespoke spawn SFX + formant vocalizations + German voice lines for all cards, Card Detail `🔊 Sound` preview, and Profile `🗣️ Stimmen: AN/AUS` toggle.
   - Upgraded to **Real-Game-Style Orchestral Main Menu Theme & Web Audio Foley DSP Match SFX** (`v1.0.5`, `js/audio.js`, `js/battle.js`): G-major/E-minor orchestral main menu theme, native Web Audio foley DSP engine with stereo lane panning, pitch jitter, Elixir drop bloop, King Tower wake-up, crowd cheers, and combat/impact foley.
   - Fixed **Tower HP Balancing** (`v1.0.6`, `js/battle.js`): fixed fair tournament-standard tower stats (**3025 HP** Princess Towers, **4824 HP** King Towers, **109** damage) regardless of card upgrades.
-  - Added **11 Iconic New Clash Royale Cards (49 → 60 total)** (`v1.0.7`): Frost, Tornado, Blitz, Dunkler Prinz, Elektrodrache, Widderreiterin, Nachthexe, Blasrohrkobold, Königsriese, Feuergeist, and Bombenturm.
-  - Built **Real 3D WebGL Match Graphics powered by Three.js** (`v1.0.8`), polished **3D Lighting, PBR Procedural Textures, Detailed Models & Volumetric 3D Spells** (`v1.0.9`), and audited **All 60 Cards + Towers for Clash Royale Parity + 75° Top-Down 3D Camera** (`v1.0.10`).
-  - Rebuilt **Accurate Iconic 3D Models (Skeletons, Goblins, Massive Golem, Goblin Cage, E-Wiz, Archers, Firecracker, Hunter, Bandit, Executioner) & Fast Under-Bridge Miner Tunneling** (`v1.0.11`, `js/models-3d.js`, `js/battle.js`, `js/renderer-3d.js`):
-    - Fixed card-ID mismatches (`skarmy`, `goblin`, `ewiz`, `archers`, `goblincage`) so every one of the 60 cards + 6 sub-units renders its dedicated iconic 3D model.
-    - **Skeletons** (`skarmy`, `skeleton_token`, `guards`, `giantskeleton`): oversized grinning white skulls with dark hollow eye sockets & jaws, curved white ribcages, skinny bone limbs, curved swords / Guard horned helmets & shields / Giant Skeleton bomber cap & strapped fuse bomb.
-    - **Goblins** (`goblin`, `speargoblins`, `dartgoblin`, `goblinbrawler`): bright green skin, huge horizontal pointy ears, hooked noses, yellow eyes, leather loincloths, daggers / spears / tribal tiki mask + feathers + blowpipe / muscular Goblin Brawler with mohawk & brass knuckles.
-    - **Massive Golem & Golemites**: huge hulking rocky colossus (`1.55×` body / `2.1×` base) with broad boulder shoulders, glowing pink/amethyst back crystals, glowing pink eyes & chest fissure, and chunky half-size 3D Golemites on death split.
-    - **Miner**: now digs rapidly underground (`speed: 22.0`) and routes **underneath the nearest bridge** when crossing the river with a low churning 3D earth mound & flying dirt clods instead of a spinning boulder.
+  - Added **11 Iconic New Clash Royale Cards (49 → 60 total)** (`v1.0.7`), built **Real 3D WebGL Match Graphics** (`v1.0.8`), polished **3D Lighting, PBR Textures & Volumetric Spells** (`v1.0.9`), audited **Clash Royale Parity + 75° Top-Down 3D Camera** (`v1.0.10`), and rebuilt **Accurate Iconic 3D Models + Fast Under-Bridge Miner Tunneling** (`v1.0.11`).
+  - Added **4 Iconic 1-Elixir Cycle Cards (60 → 64 total cards)** (`v1.0.12`, `js/cards.js`, `js/battle.js`, `js/models-3d.js`, `js/card-audio.js`):
+    - **Skelette (`skeletons`, 1 Elixir)**: 3 fast grinning-skull 3D Skeletons (81 HP, 81 DMG).
+    - **Eisgeist (`icespirit`, 1 Elixir)**: Kamikaze frost leap (230 HP, 110 splash DMG + **1.2s Freeze** & charge/target reset on troops & towers).
+    - **Elektrogeist (`electrospirit`, 1 Elixir)**: Kamikaze **9-target Chain Lightning** leap (230 HP, 110 DMG + **0.5s Stun** & charge/target reset).
+    - **Heilgeist (`healspirit`, 1 Elixir)**: Kamikaze golden burst (231 HP, 110 DMG + **+400 HP** golden 3D Healing Ring restoring all friendly troops within 3.5 tiles).
 
 ---
 

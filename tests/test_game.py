@@ -130,7 +130,7 @@ class CrownArenaTests(unittest.TestCase):
                 };
             }""")
 
-            self.assertEqual(result["cardCount"], 60)
+            self.assertEqual(result["cardCount"], 64)
             self.assertEqual(result["deckLen"], 8)
             self.assertEqual(result["playerName"], "TestKing")
             self.assertTrue(result["freeChestClaimed"])
@@ -312,7 +312,7 @@ class CrownArenaTests(unittest.TestCase):
                 return count;
             }""")
 
-            self.assertEqual(deployed_count, 60)
+            self.assertEqual(deployed_count, 64)
             self._assert_clean(errors, failed_local)
         finally:
             if owns:
@@ -402,6 +402,33 @@ class CrownArenaTests(unittest.TestCase):
                     minerBurrow && minerBurrow.speed >= 20 && minerBurrow.waypoints && minerBurrow.waypoints.length === 2 && minerBurrow.waypoints[0].y === 16
                 );
 
+                // 10. 1-Elixir Cycle Cards: Skeletons (3), Ice Spirit (freeze), Electro Spirit (chain), Heal Spirit (heal ally)
+                g.units = [];
+                g.deployCard('player', byId('skeletons'), 9, 22, 1);
+                const skelsSpawned = g.units.filter(u => u.def.id === 'skeletons').length;
+
+                g.units = [];
+                const isp = g.spawnUnit('player', byId('icespirit'), 9, 20, 1);
+                const iceFoe = g.spawnUnit('enemy', byId('knight'), 9, 19, 1);
+                g.performAttack(isp, iceFoe);
+                const iceSpiritFroze = isp.hp === 0 && iceFoe.freezeTimer >= 1.1;
+
+                g.units = [];
+                const esp = g.spawnUnit('player', byId('electrospirit'), 9, 20, 1);
+                const ec1 = g.spawnUnit('enemy', byId('knight'), 9, 19, 1);
+                const ec2 = g.spawnUnit('enemy', byId('knight'), 10.5, 19, 1);
+                const ec3 = g.spawnUnit('enemy', byId('knight'), 12.0, 19, 1);
+                g.performAttack(esp, ec1);
+                const electroSpiritChained = esp.hp === 0 && ec1.stunTimer > 0 && ec2.stunTimer > 0 && ec3.stunTimer > 0;
+
+                g.units = [];
+                const hsp = g.spawnUnit('player', byId('healspirit'), 9, 20, 1);
+                const hurtAlly = g.spawnUnit('player', byId('knight'), 9.5, 20, 1);
+                hurtAlly.hp = 500;
+                const healFoe = g.spawnUnit('enemy', byId('knight'), 9, 19, 1);
+                g.performAttack(hsp, healFoe);
+                const healSpiritHealed = hsp.hp === 0 && hurtAlly.hp > 500;
+
                 g.render();
                 const fxMeshCount = g.renderer3d && g.renderer3d.dynamicFxGroup
                     ? g.renderer3d.dynamicFxGroup.children.length
@@ -418,6 +445,10 @@ class CrownArenaTests(unittest.TestCase):
                     ewizSpawnZapped,
                     princeCanCharge,
                     minerRoutesUnderBridge,
+                    skelsSpawned,
+                    iceSpiritFroze,
+                    electroSpiritChained,
+                    healSpiritHealed,
                     fxMeshCount,
                 };
             }""")
@@ -433,6 +464,10 @@ class CrownArenaTests(unittest.TestCase):
             self.assertTrue(res["ewizSpawnZapped"])
             self.assertTrue(res["princeCanCharge"])
             self.assertTrue(res["minerRoutesUnderBridge"])
+            self.assertEqual(res["skelsSpawned"], 3)
+            self.assertTrue(res["iceSpiritFroze"])
+            self.assertTrue(res["electroSpiritChained"])
+            self.assertTrue(res["healSpiritHealed"])
             self.assertGreater(res["fxMeshCount"], 5, "Expected vivid 3D spell VFX meshes in dynamicFxGroup")
             self._assert_clean(errors, failed_local)
         finally:
@@ -900,7 +935,7 @@ class CrownArenaTests(unittest.TestCase):
                 };
             }""")
 
-            self.assertEqual(res["totalCards"], 60)
+            self.assertEqual(res["totalCards"], 64)
             self.assertEqual(res["missing"], [])
             self.assertGreaterEqual(res["voiceLineCount"], 38)
             self.assertTrue(res["toggledVoice"])

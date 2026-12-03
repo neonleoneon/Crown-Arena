@@ -809,16 +809,33 @@ export function buildTroop3D(unit) {
         return root;
     }
 
-    // --- D. SPIRITS (Fire Spirit, Ice Spirit, Electro Spirit) ---
-    if (id === 'firespirit' || id === 'icespirit' || id === 'electrospirit') {
-        const sCol = id === 'firespirit' ? 0xf97316 : (id === 'icespirit' ? 0x7dd3fc : 0x60a5fa);
-        const eCol = id === 'firespirit' ? 0xea580c : (id === 'icespirit' ? 0x0284c7 : 0x3b82f6);
-        const sMat = getMat(sCol, { emissive: eCol, emissiveIntensity: 1.35, roughness: 0.2, tex: id === 'icespirit' ? 'ice' : '' });
-        addPart(body, getSphere(0.36, 12, 10), sMat, 0, 0.42, 0);
-        addPart(body, getCone(0.24, 0.46, 7), sMat, 0, 0.82, 0);
-        addPart(body, getSphere(0.065, 6, 6), getMat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.2 }), -0.13, 0.46, 0.3, 0, 0, 0, false);
-        addPart(body, getSphere(0.065, 6, 6), getMat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.2 }), 0.13, 0.46, 0.3, 0, 0, 0, false);
-        body.scale.setScalar(scale * 1.05);
+    // --- D. SPIRITS (Fire Spirit, Ice Spirit, Electro Spirit, Heal Spirit) ---
+    if (id === 'firespirit' || id === 'icespirit' || id === 'electrospirit' || id === 'healspirit') {
+        const sCol = id === 'firespirit' ? 0xf97316 : (id === 'icespirit' ? 0x7dd3fc : (id === 'healspirit' ? 0xfde047 : 0x60a5fa));
+        const eCol = id === 'firespirit' ? 0xea580c : (id === 'icespirit' ? 0x0284c7 : (id === 'healspirit' ? 0xf59e0b : 0x2563eb));
+        const sMat = getMat(sCol, { emissive: eCol, emissiveIntensity: 1.4, roughness: 0.18, tex: id === 'icespirit' ? 'ice' : '' });
+        addPart(body, getSphere(0.36, 12, 10), sMat, 0, 0.44, 0);
+        // Cute stubby spirit feet
+        addPart(body, getSphere(0.11, 6, 6), sMat, -0.15, 0.12, 0.06);
+        addPart(body, getSphere(0.11, 6, 6), sMat, 0.15, 0.12, 0.06);
+        if (id === 'healspirit') {
+            // Radiant golden halo floating above Heal Spirit!
+            addPart(body, getTorus(0.28, 0.055, 8, 16), getMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 2.0 }), 0, 0.96, 0, Math.PI / 2, 0, 0, false);
+        } else if (id === 'electrospirit') {
+            // Crackling electric spikes + iconic tiny brown mustache!
+            addPart(body, getCone(0.16, 0.42, 5), getMat(0xbae6fd, { emissive: 0x38bdf8, emissiveIntensity: 1.8 }), 0, 0.88, 0);
+            addPart(body, getBox(0.3, 0.08, 0.08), getMat(0x78350f), 0, 0.34, 0.34, 0, 0, 0, false);
+        } else if (id === 'icespirit') {
+            // Crystalline ice spikes on head
+            addPart(body, getCone(0.16, 0.44, 5), sMat, -0.12, 0.84, 0, 0, 0, 0.25);
+            addPart(body, getCone(0.16, 0.44, 5), sMat, 0.12, 0.84, 0, 0, 0, -0.25);
+        } else {
+            // Blazing flame crest for Fire Spirit
+            addPart(body, getCone(0.24, 0.5, 7), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 1.8 }), 0, 0.86, 0);
+        }
+        addPart(body, getSphere(0.065, 6, 6), getMat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.4 }), -0.13, 0.48, 0.31, 0, 0, 0, false);
+        addPart(body, getSphere(0.065, 6, 6), getMat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.4 }), 0.13, 0.48, 0.31, 0, 0, 0, false);
+        body.scale.setScalar(scale * 1.08);
         return root;
     }
 
@@ -961,8 +978,8 @@ export function buildTroop3D(unit) {
         return root;
     }
 
-    // --- G. AUTHENTIC CLASH ROYALE 3D SKELETONS (skarmy, skeleton_token, guards, giantskeleton) ---
-    if (id === 'skarmy' || id === 'skeleton_token' || id === 'guards' || id === 'giantskeleton') {
+    // --- G. AUTHENTIC CLASH ROYALE 3D SKELETONS (skeletons, skarmy, skeleton_token, guards, giantskeleton) ---
+    if (id === 'skeletons' || id === 'skarmy' || id === 'skeleton_token' || id === 'guards' || id === 'giantskeleton') {
         const isGiantSkel = id === 'giantskeleton';
         const isGuard = id === 'guards';
         const darkSocket = getMat(0x0f172a, { roughness: 0.9 });
