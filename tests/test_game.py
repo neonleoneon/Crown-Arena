@@ -394,6 +394,14 @@ class CrownArenaTests(unittest.TestCase):
                 const ewizSpawnZapped = zapVictim.hp < zapVictimHpBefore && zapVictim.stunTimer > 0;
                 const princeCanCharge = Boolean(byId('prince').canCharge);
 
+                // 9. Miner tunnels fast underground & routes under the nearest bridge when crossing the river
+                g.burrowers = [];
+                g.deployCard('player', byId('miner'), 4.0, 6.5, 1);
+                const minerBurrow = g.burrowers[0];
+                const minerRoutesUnderBridge = Boolean(
+                    minerBurrow && minerBurrow.speed >= 20 && minerBurrow.waypoints && minerBurrow.waypoints.length === 2 && minerBurrow.waypoints[0].y === 16
+                );
+
                 g.render();
                 const fxMeshCount = g.renderer3d && g.renderer3d.dynamicFxGroup
                     ? g.renderer3d.dynamicFxGroup.children.length
@@ -409,6 +417,7 @@ class CrownArenaTests(unittest.TestCase):
                     golemDeathDamaged,
                     ewizSpawnZapped,
                     princeCanCharge,
+                    minerRoutesUnderBridge,
                     fxMeshCount,
                 };
             }""")
@@ -423,6 +432,7 @@ class CrownArenaTests(unittest.TestCase):
             self.assertTrue(res["golemDeathDamaged"])
             self.assertTrue(res["ewizSpawnZapped"])
             self.assertTrue(res["princeCanCharge"])
+            self.assertTrue(res["minerRoutesUnderBridge"])
             self.assertGreater(res["fxMeshCount"], 5, "Expected vivid 3D spell VFX meshes in dynamicFxGroup")
             self._assert_clean(errors, failed_local)
         finally:

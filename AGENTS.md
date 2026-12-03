@@ -63,7 +63,7 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-03 — `v1.0.10`)
+## 4. Current Status (Last Updated: 2026-12-03 — `v1.0.11`)
 - **Completed**:
   - Confirmed live GitHub Pages build working cleanly.
   - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 14 files under `js/`).
@@ -75,16 +75,13 @@
   - Upgraded to **Real-Game-Style Orchestral Main Menu Theme & Web Audio Foley DSP Match SFX** (`v1.0.5`, `js/audio.js`, `js/battle.js`): G-major/E-minor orchestral main menu theme, native Web Audio foley DSP engine with stereo lane panning, pitch jitter, Elixir drop bloop, King Tower wake-up, crowd cheers, and combat/impact foley.
   - Fixed **Tower HP Balancing** (`v1.0.6`, `js/battle.js`): fixed fair tournament-standard tower stats (**3025 HP** Princess Towers, **4824 HP** King Towers, **109** damage) regardless of card upgrades.
   - Added **11 Iconic New Clash Royale Cards (49 → 60 total)** (`v1.0.7`): Frost, Tornado, Blitz, Dunkler Prinz, Elektrodrache, Widderreiterin, Nachthexe, Blasrohrkobold, Königsriese, Feuergeist, and Bombenturm.
-  - Built **Real 3D WebGL Match Graphics powered by Three.js** (`v1.0.8`, `js/models-3d.js`, `js/renderer-3d.js`, `js/renderer.js`, `js/game-core.js`, `index.html`) and polished **3D Lighting, PBR Procedural Textures, Detailed Models & Volumetric 3D Spells** (`v1.0.9`).
-  - Audited **All 60 Cards + Sub-Units & Towers for Real Clash Royale Parity + Steeper Top-Down 3D Camera** (`v1.0.10`, `js/cards.js`, `js/battle.js`, `js/card-audio.js`, `js/renderer-3d.js`):
-    - **Golem**: Now splits into **2 Golemites** (`GOLEMITE_UNIT_DEF`, 1039 HP, 64 DMG, 112 death dmg) + deals **224** death damage & knockback (ground, air & towers).
-    - **Electro Wizard**: Added iconic **Spawn Zap** (192 dmg, 58 tower dmg, 2.5 radius, 0.5s stun & target/charge reset).
-    - **Prince**: Enabled **`canCharge: true`** (2× charge damage + speed boost).
-    - **Balloon**: Added **240** Death Bomb damage (3.0 radius, hits ground, air & towers).
-    - **Giant Skeleton**: Fixed Death Bomb to authentic **535** troop dmg & **1070** (2×) Crown Tower dmg in 3.0 radius.
-    - **Lumberjack**: Upgraded Rage to authentic **+35%** attack/move boost + **192** drop splash damage (58 to towers).
-    - **Tournament Ranges**: Aligned Princess (9.0), X-Bow/Mortar (11.5), Magic Archer (7.0/11.0), Musketeer/Firecracker/Inferno Tower (6.0), Wizard/Ice Wizard/Witch/Cannon/Tesla (5.5), Archers/Spear Goblins/E-Wiz (5.0).
-    - **3D Camera Angle**: Raised camera pitch from 62° → **75°** (`fov: 38°`, centered `lookZ`) so you look cleanly down onto the entire battlefield instead of from one side.
+  - Built **Real 3D WebGL Match Graphics powered by Three.js** (`v1.0.8`), polished **3D Lighting, PBR Procedural Textures, Detailed Models & Volumetric 3D Spells** (`v1.0.9`), and audited **All 60 Cards + Towers for Clash Royale Parity + 75° Top-Down 3D Camera** (`v1.0.10`).
+  - Rebuilt **Accurate Iconic 3D Models (Skeletons, Goblins, Massive Golem, Goblin Cage, E-Wiz, Archers, Firecracker, Hunter, Bandit, Executioner) & Fast Under-Bridge Miner Tunneling** (`v1.0.11`, `js/models-3d.js`, `js/battle.js`, `js/renderer-3d.js`):
+    - Fixed card-ID mismatches (`skarmy`, `goblin`, `ewiz`, `archers`, `goblincage`) so every one of the 60 cards + 6 sub-units renders its dedicated iconic 3D model.
+    - **Skeletons** (`skarmy`, `skeleton_token`, `guards`, `giantskeleton`): oversized grinning white skulls with dark hollow eye sockets & jaws, curved white ribcages, skinny bone limbs, curved swords / Guard horned helmets & shields / Giant Skeleton bomber cap & strapped fuse bomb.
+    - **Goblins** (`goblin`, `speargoblins`, `dartgoblin`, `goblinbrawler`): bright green skin, huge horizontal pointy ears, hooked noses, yellow eyes, leather loincloths, daggers / spears / tribal tiki mask + feathers + blowpipe / muscular Goblin Brawler with mohawk & brass knuckles.
+    - **Massive Golem & Golemites**: huge hulking rocky colossus (`1.55×` body / `2.1×` base) with broad boulder shoulders, glowing pink/amethyst back crystals, glowing pink eyes & chest fissure, and chunky half-size 3D Golemites on death split.
+    - **Miner**: now digs rapidly underground (`speed: 22.0`) and routes **underneath the nearest bridge** when crossing the river with a low churning 3D earth mound & flying dirt clods instead of a spinning boulder.
 
 ---
 

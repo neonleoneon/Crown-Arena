@@ -467,10 +467,15 @@ export function attachBattleMethods(ClashGame) {
             this.aiTimer = Math.max(this.aiTimer, 0.95 + Math.random() * 0.55);
         }
 
-        // Miner burrows underground from King Tower to target position with 0 deploy time!
+        // Miner burrows super fast underground from King Tower (routing under the nearest bridge across the river!)
         if (card.id === 'miner') {
             sfx.playCardSpawn(card.id, spawnAudioOpts);
             const king = this.towers.find(t => t.team === team && t.kind === 'king');
+            const crossesRiver = (king.gy > RIVER_Y && gy < RIVER_Y) || (king.gy < RIVER_Y && gy > RIVER_Y);
+            const bridgeX = Math.abs(gx - BRIDGE_LEFT_X) <= Math.abs(gx - BRIDGE_RIGHT_X) ? BRIDGE_LEFT_X : BRIDGE_RIGHT_X;
+            const waypoints = crossesRiver
+                ? [{ x: bridgeX, y: RIVER_Y }, { x: gx, y: gy }]
+                : [{ x: gx, y: gy }];
             this.burrowers.push({
                 team,
                 def: card,
@@ -479,7 +484,9 @@ export function attachBattleMethods(ClashGame) {
                 y: king.gy,
                 tx: gx,
                 ty: gy,
-                speed: 14.5,
+                waypoints,
+                wpIdx: 0,
+                speed: 22.0,
                 dirtTimer: 0
             });
             return;
@@ -884,38 +891,45 @@ export function attachBattleMethods(ClashGame) {
             return false;
         };
 
-        // 4. Miner Underground Burrowers
+        // 4. Miner Underground Burrowers (fast tunneling under the ground & under the bridge!)
         for (let i = this.burrowers.length - 1; i >= 0; i--) {
             const b = this.burrowers[i];
-            const dx = b.tx - b.x;
-            const dy = b.ty - b.y;
+            const wp = (b.waypoints && b.waypoints[b.wpIdx]) ? b.waypoints[b.wpIdx] : { x: b.tx, y: b.ty };
+            const dx = wp.x - b.x;
+            const dy = wp.y - b.y;
             const dist = Math.hypot(dx, dy);
             b.dirtTimer -= dt;
             if (b.dirtTimer <= 0) {
-                b.dirtTimer = 0.04;
+                b.dirtTimer = 0.025;
                 this.effects.push({
                     type: 'dirt',
-                    gx: b.x + (Math.random() - 0.5) * 0.45,
-                    gy: b.y + (Math.random() - 0.5) * 0.45,
-                    radius: 0.24,
-                    maxRadius: 0.46,
-                    alpha: 0.9,
-                    color: '#92400e'
+                    gx: b.x + (Math.random() - 0.5) * 0.42,
+                    gy: b.y + (Math.random() - 0.5) * 0.42,
+                    radius: 0.28,
+                    maxRadius: 0.52,
+                    alpha: 0.92,
+                    color: '#78350f'
                 });
             }
-            if (dist <= b.speed * dt + 0.2) {
-                this.spawnUnit(b.team, b.def, b.tx, b.ty, b.level);
-                sfx.playCardSpawn('miner_emerge', { team: b.team });
-                this.effects.push({
-                    type: 'explosion',
-                    gx: b.tx,
-                    gy: b.ty,
-                    radius: 0.2,
-                    maxRadius: 1.1,
-                    alpha: 0.85,
-                    color: '#b45309'
-                });
-                this.burrowers.splice(i, 1);
+            if (dist <= b.speed * dt + 0.25) {
+                b.x = wp.x;
+                b.y = wp.y;
+                if (b.waypoints && b.wpIdx < b.waypoints.length - 1) {
+                    b.wpIdx++;
+                } else {
+                    this.spawnUnit(b.team, b.def, b.tx, b.ty, b.level);
+                    sfx.playCardSpawn('miner_emerge', { team: b.team });
+                    this.effects.push({
+                        type: 'explosion',
+                        gx: b.tx,
+                        gy: b.ty,
+                        radius: 0.25,
+                        maxRadius: 1.15,
+                        alpha: 0.9,
+                        color: '#92400e'
+                    });
+                    this.burrowers.splice(i, 1);
+                }
             } else {
                 b.x += (dx / dist) * b.speed * dt;
                 b.y += (dy / dist) * b.speed * dt;

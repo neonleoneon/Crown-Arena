@@ -590,7 +590,7 @@ export class Arena3DRenderer {
             }
         );
 
-        // 6. Sync Miner Underground Burrowers (3D Dirt Mound!)
+        // 6. Sync Miner Underground Burrowers (Churning 3D Dirt Mound hugging the ground & diving under the bridge!)
         this._syncMap(
             this.burrowerMeshes,
             game.burrowers,
@@ -598,13 +598,38 @@ export class Arena3DRenderer {
                 if (!b._mid) b._mid = 'm_' + Math.random().toString(36).slice(2, 7);
                 return b._mid;
             },
-            () => new THREE.Mesh(
-                new THREE.DodecahedronGeometry(0.58, 0),
-                getMat(0x78350f, { roughness: 0.95, flatShading: true, tex: 'stone' })
-            ),
+            () => {
+                const grp = new THREE.Group();
+                const dirtMat = getMat(0x78350f, { roughness: 0.96, flatShading: true, tex: 'stone' });
+                const darkDirt = getMat(0x451a03, { roughness: 0.98, flatShading: true });
+                // Flat wide disturbed earth mound
+                const mound = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.72, 0.24, 9), darkDirt);
+                mound.position.y = 0.12;
+                grp.add(mound);
+                // Churning earth clods erupting around the digger
+                const clods = [];
+                for (let k = 0; k < 5; k++) {
+                    const ang = (k / 5) * Math.PI * 2;
+                    const clod = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18 + (k % 2) * 0.06, 0), dirtMat);
+                    clod.position.set(Math.cos(ang) * 0.34, 0.22, Math.sin(ang) * 0.34);
+                    grp.add(clod);
+                    clods.push({ mesh: clod, ang, phase: k * 1.3 });
+                }
+                grp.userData.clods = clods;
+                return grp;
+            },
             (mesh, b) => {
-                mesh.position.set(b.x, 0.25, b.y);
-                mesh.rotation.y = nowSec * 8;
+                // Dive slightly lower when tunneling right underneath the bridge!
+                const underBridge = Math.abs(b.y - RIVER_Y) < 1.35;
+                mesh.position.set(b.x, underBridge ? -0.15 : 0.02, b.y);
+                if (mesh.userData.clods) {
+                    for (const c of mesh.userData.clods) {
+                        const hop = Math.abs(Math.sin(nowSec * 18 + c.phase));
+                        c.mesh.position.y = 0.16 + hop * 0.42;
+                        c.mesh.rotation.x = nowSec * 12;
+                        c.mesh.rotation.z = nowSec * 9;
+                    }
+                }
             }
         );
 

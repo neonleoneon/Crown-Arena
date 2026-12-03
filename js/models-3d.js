@@ -597,6 +597,26 @@ export function buildBuilding3D(unit) {
         // Carved bone skull relief
         addPart(root, getSphere(0.22, 8, 8), getMat(0xf1f5f9, { tex: 'bone' }), 0, 1.44, 0.18);
         addPart(root, getBox(0.16, 0.1, 0.12), getMat(0xf1f5f9, { tex: 'bone' }), 0, 1.24, 0.18);
+    } else if (id === 'goblincage') {
+        // Iconic 3D Wooden & Iron-Barred Goblin Cage with Green Goblin Brawler peeking inside!
+        addPart(root, getBox(1.5, 0.22, 1.5), woodDark, 0, 0.45, 0);
+        addPart(root, getBox(1.56, 0.22, 1.56), woodMat, 0, 1.88, 0);
+        addPart(root, getBox(1.6, 0.14, 1.6), teamMat, 0, 2.02, 0);
+        // Iron vertical prison bars on all 4 sides
+        for (const p of [-0.55, -0.18, 0.18, 0.55]) {
+            addPart(root, getCyl(0.055, 0.055, 1.38, 6), ironMat, p, 1.18, 0.68);
+            addPart(root, getCyl(0.055, 0.055, 1.38, 6), ironMat, p, 1.18, -0.68);
+            addPart(root, getCyl(0.055, 0.055, 1.38, 6), ironMat, 0.68, 1.18, p);
+            addPart(root, getCyl(0.055, 0.055, 1.38, 6), ironMat, -0.68, 1.18, p);
+        }
+        // Green Goblin Brawler peeking out inside the cage!
+        const gSkin = getMat(0x4ade80, { roughness: 0.6 });
+        addPart(root, getBox(0.62, 0.58, 0.46), gSkin, 0, 0.96, 0);
+        addPart(root, getSphere(0.32, 10, 8), gSkin, 0, 1.48, 0.06);
+        addPart(root, getCone(0.09, 0.34, 5), gSkin, -0.36, 1.5, 0.06, 0, 0, 1.35);
+        addPart(root, getCone(0.09, 0.34, 5), gSkin, 0.36, 1.5, 0.06, 0, 0, -1.35);
+        addPart(root, getSphere(0.065, 6, 6), getMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 1.2 }), -0.12, 1.54, 0.34, 0, 0, 0, false);
+        addPart(root, getSphere(0.065, 6, 6), getMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 1.2 }), 0.12, 1.54, 0.34, 0, 0, 0, false);
     } else {
         // Goblin Hut / Barbarian Hut — Detailed timber cabin with pitched roof & glowing doorway
         const roofCol = id === 'goblinhut' ? 0x15803d : 0x9a3412;
@@ -884,200 +904,386 @@ export function buildTroop3D(unit) {
         return root;
     }
 
-    // --- F. DETAILED BIPEDAL TROOPS (All Remaining Ground Cards + Tokens) ---
-    const isSkeleton = id === 'skeletons' || id === 'skeletonarmy' || id === 'skeleton_token' || id === 'guards' || id === 'bomber' || id === 'giantskeleton' || id === 'wallbreakers';
-    const isGoblin = id === 'goblins' || id === 'speargoblins' || id === 'goblin_token' || id === 'goblinbrawler' || id === 'dartgoblin';
-    const isGolem = id === 'golem' || id === 'golemite' || id === 'icegolem';
+    // --- F. MASSIVE HULKING STONE GOLEM & GOLEMITES (Authentic Clash Royale Colossus!) ---
+    if (id === 'golem' || id === 'golemite') {
+        const isBig = id === 'golem';
+        const rockMat = getMat(0x64748b, { roughness: 0.92, tex: 'stone', bumpScale: 0.11, flatShading: true });
+        const rockDark = getMat(0x475569, { roughness: 0.95, tex: 'stone', bumpScale: 0.12, flatShading: true });
+        const crystMat = getMat(0xd946ef, { emissive: 0xc026d3, emissiveIntensity: 1.25, roughness: 0.18 });
+        const eyeMat = getMat(0xf0abfc, { emissive: 0xe879f9, emissiveIntensity: 1.9 });
+
+        // Thick heavy rocky pillar legs
+        const lLeg = new THREE.Group();
+        lLeg.position.set(-0.36, 0.52, 0);
+        addPart(lLeg, getBox(0.42, 0.56, 0.44), rockDark, 0, -0.24, 0);
+        const rLeg = new THREE.Group();
+        rLeg.position.set(0.36, 0.52, 0);
+        addPart(rLeg, getBox(0.42, 0.56, 0.44), rockDark, 0, -0.24, 0);
+        body.add(lLeg, rLeg);
+        root.userData.leftLeg = lLeg;
+        root.userData.rightLeg = rLeg;
+
+        // Huge hunched boulder torso + broad craggy shoulder boulders + glowing elixir chest crack
+        addPart(body, getBox(1.12, 0.92, 0.84), rockMat, 0, 0.98, 0.04);
+        addPart(body, getBox(0.34, 0.12, 0.86), crystMat, 0, 0.96, 0.05, 0, 0, 0.25);
+        addPart(body, getSphere(0.46, 8, 7), rockDark, -0.66, 1.32, 0.02);
+        addPart(body, getSphere(0.46, 8, 7), rockDark, 0.66, 1.32, 0.02);
+
+        // Glowing pink/amethyst crystal clusters jutting from back & shoulders!
+        addPart(body, getCone(0.22, 0.78, 5), crystMat, 0, 1.66, -0.26, -0.35, 0, 0);
+        addPart(body, getCone(0.18, 0.64, 5), crystMat, -0.38, 1.58, -0.22, -0.3, 0, 0.35);
+        addPart(body, getCone(0.18, 0.64, 5), crystMat, 0.38, 1.58, -0.22, -0.3, 0, -0.35);
+        addPart(body, getCone(0.14, 0.46, 5), crystMat, -0.68, 1.66, -0.04, -0.1, 0, 0.45);
+        addPart(body, getCone(0.14, 0.46, 5), crystMat, 0.68, 1.66, -0.04, -0.1, 0, -0.45);
+
+        // Low-set heavy stone jaw head with glowing pink/purple eyes!
+        addPart(body, getBox(0.62, 0.5, 0.56), rockDark, 0, 1.44, 0.36);
+        addPart(body, getBox(0.66, 0.16, 0.32), rockMat, 0, 1.66, 0.42); // Heavy rocky brow
+        addPart(body, getBox(0.14, 0.09, 0.08), eyeMat, -0.16, 1.48, 0.64, 0, 0, 0, false);
+        addPart(body, getBox(0.14, 0.09, 0.08), eyeMat, 0.16, 1.48, 0.64, 0, 0, 0, false);
+
+        // Massive articulated rocky gorilla-like arms & giant boulder fists!
+        const lArm = new THREE.Group();
+        lArm.position.set(-0.78, 1.24, 0.08);
+        addPart(lArm, getBox(0.36, 0.64, 0.36), rockMat, 0, -0.26, 0.08);
+        addPart(lArm, getBox(0.48, 0.46, 0.48), rockDark, 0, -0.7, 0.18);
+        const rArm = new THREE.Group();
+        rArm.position.set(0.78, 1.24, 0.08);
+        addPart(rArm, getBox(0.36, 0.64, 0.36), rockMat, 0, -0.26, 0.08);
+        addPart(rArm, getBox(0.48, 0.46, 0.48), rockDark, 0, -0.7, 0.18);
+        body.add(lArm, rArm);
+        root.userData.leftArm = lArm;
+        root.userData.rightArm = rArm;
+
+        // Make Golem genuinely MASSIVE on the battlefield (and Golemite a chunky half-size mini-Golem!)
+        body.scale.setScalar(isBig ? 1.55 : 0.86);
+        baseRing.scale.setScalar(isBig ? 2.1 : 1.15);
+        return root;
+    }
+
+    // --- G. AUTHENTIC CLASH ROYALE 3D SKELETONS (skarmy, skeleton_token, guards, giantskeleton) ---
+    if (id === 'skarmy' || id === 'skeleton_token' || id === 'guards' || id === 'giantskeleton') {
+        const isGiantSkel = id === 'giantskeleton';
+        const isGuard = id === 'guards';
+        const darkSocket = getMat(0x0f172a, { roughness: 0.9 });
+
+        // Skinny white bone legs (no bulky human boots!)
+        const lLeg = new THREE.Group();
+        lLeg.position.set(-0.14, 0.44, 0);
+        addPart(lLeg, getCyl(0.055, 0.05, 0.42, 6), boneMat, 0, -0.21, 0);
+        addPart(lLeg, getBox(0.11, 0.06, 0.18), boneMat, 0, -0.42, 0.05);
+        const rLeg = new THREE.Group();
+        rLeg.position.set(0.14, 0.44, 0);
+        addPart(rLeg, getCyl(0.055, 0.05, 0.42, 6), boneMat, 0, -0.21, 0);
+        addPart(rLeg, getBox(0.11, 0.06, 0.18), boneMat, 0, -0.42, 0.05);
+        body.add(lLeg, rLeg);
+        root.userData.leftLeg = lLeg;
+        root.userData.rightLeg = rLeg;
+
+        // Pelvis, thin bony spine & iconic Clash Royale curved white ribcage!
+        addPart(body, getBox(0.3, 0.1, 0.18), boneMat, 0, 0.48, 0);
+        addPart(body, getCyl(0.065, 0.065, 0.56, 6), boneMat, 0, 0.76, -0.02);
+        for (const ry of [0.64, 0.78, 0.92]) {
+            addPart(body, getBox(0.38, 0.065, 0.24), boneMat, 0, ry, 0.02);
+        }
+        // Subtle team colored bandana/collar so player vs enemy skeletons are instantly clear
+        addPart(body, getTorus(0.15, 0.045, 6, 12), teamCloth, 0, 1.04, 0, Math.PI / 2, 0, 0);
+
+        // Iconic Oversized Grinning White Clash Royale Skull!
+        addPart(body, getSphere(0.33, 12, 10), boneMat, 0, 1.36, 0.02);
+        addPart(body, getBox(0.28, 0.18, 0.24), boneMat, 0, 1.15, 0.14); // Protruding bony jaw!
+        // Dark teeth seam
+        addPart(body, getBox(0.24, 0.045, 0.05), darkSocket, 0, 1.14, 0.26, 0, 0, 0, false);
+        // Large hollow dark eye sockets & nose triangle!
+        addPart(body, getSphere(0.095, 8, 8), darkSocket, -0.12, 1.37, 0.28, 0, 0, 0, false);
+        addPart(body, getSphere(0.095, 8, 8), darkSocket, 0.12, 1.37, 0.28, 0, 0, 0, false);
+        addPart(body, getCone(0.045, 0.09, 4), darkSocket, 0, 1.27, 0.33, 0, 0, 0, false);
+
+        // Skinny bone arms
+        const lArm = new THREE.Group();
+        lArm.position.set(-0.28, 0.96, 0);
+        addPart(lArm, getCyl(0.05, 0.045, 0.44, 6), boneMat, 0, -0.18, 0);
+        const rArm = new THREE.Group();
+        rArm.position.set(0.28, 0.96, 0);
+        addPart(rArm, getCyl(0.05, 0.045, 0.44, 6), boneMat, 0, -0.18, 0);
+
+        if (isGuard) {
+            // Guards: Steel horned bucket helmet + dark striped shield + long spear!
+            addPart(body, getCyl(0.35, 0.36, 0.28, 10), steelMat, 0, 1.56, 0.02);
+            addPart(body, getCone(0.07, 0.24, 5), boneMat, -0.32, 1.66, 0.04, 0, 0, 0.55);
+            addPart(body, getCone(0.07, 0.24, 5), boneMat, 0.32, 1.66, 0.04, 0, 0, -0.55);
+            addPart(lArm, getCyl(0.32, 0.28, 0.08, 8), darkArmor, -0.1, -0.12, 0.26, Math.PI / 2, 0, 0);
+            addPart(lArm, getCyl(0.2, 0.18, 0.1, 8), teamCloth, -0.1, -0.12, 0.27, Math.PI / 2, 0, 0);
+            addPart(rArm, getCyl(0.04, 0.04, 1.5, 6), woodMat, 0, -0.02, 0.56, Math.PI / 2, 0, 0);
+            addPart(rArm, getCone(0.09, 0.28, 5), steelMat, 0, -0.02, 1.32, Math.PI / 2, 0, 0);
+        } else if (isGiantSkel) {
+            // Giant Skeleton: Leather bomber ushanka cap + HUGE black bomb with lit orange fuse on back!
+            addPart(body, getSphere(0.36, 10, 8), leatherMat, 0, 1.54, -0.02);
+            addPart(body, getBox(0.14, 0.32, 0.22), leatherMat, -0.34, 1.38, 0);
+            addPart(body, getBox(0.14, 0.32, 0.22), leatherMat, 0.34, 1.38, 0);
+            addPart(body, getSphere(0.52, 12, 10), darkArmor, 0, 1.04, -0.44);
+            addPart(body, getCyl(0.12, 0.14, 0.2, 8), steelMat, 0, 1.54, -0.44);
+            addPart(body, getSphere(0.15, 7, 7), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 2.2 }), 0, 1.72, -0.44, 0, 0, 0, false);
+        } else {
+            // Classic Clash Royale Skeleton curved steel dagger/sword!
+            addPart(rArm, getBox(0.06, 0.68, 0.12), steelMat, 0, 0.16, 0.28, 0.55, 0, 0);
+            addPart(rArm, getBox(0.2, 0.06, 0.12), woodMat, 0, -0.12, 0.12, 0.55, 0, 0);
+        }
+
+        body.add(lArm, rArm);
+        root.userData.leftArm = lArm;
+        root.userData.rightArm = rArm;
+        body.scale.setScalar(isGiantSkel ? 1.52 : (isGuard ? 0.84 : 0.68));
+        if (isGiantSkel) baseRing.scale.setScalar(1.65);
+        return root;
+    }
+
+    // --- H. AUTHENTIC CLASH ROYALE 3D GOBLINS (goblin, speargoblins, dartgoblin, goblinbrawler) ---
+    if (id === 'goblin' || id === 'speargoblins' || id === 'dartgoblin' || id === 'goblinbrawler') {
+        const isBrawler = id === 'goblinbrawler';
+        const isDart = id === 'dartgoblin';
+        const isSpear = id === 'speargoblins';
+        const gSkin = getMat(0x4ade80, { roughness: 0.58, tex: 'scales', bumpScale: 0.03 });
+        const gDark = getMat(0x16a34a, { roughness: 0.65 });
+        const eyeYel = getMat(0xfef08a, { emissive: 0xeab308, emissiveIntensity: 0.6 });
+
+        // Agile barefoot green goblin legs
+        const lLeg = new THREE.Group();
+        lLeg.position.set(-0.16, 0.4, 0);
+        addPart(lLeg, getCyl(0.085, 0.075, 0.38, 7), gSkin, 0, -0.19, 0);
+        addPart(lLeg, getBox(0.14, 0.08, 0.22), gDark, 0, -0.38, 0.05);
+        const rLeg = new THREE.Group();
+        rLeg.position.set(0.16, 0.4, 0);
+        addPart(rLeg, getCyl(0.085, 0.075, 0.38, 7), gSkin, 0, -0.19, 0);
+        addPart(rLeg, getBox(0.14, 0.08, 0.22), gDark, 0, -0.38, 0.05);
+        body.add(lLeg, rLeg);
+        root.userData.leftLeg = lLeg;
+        root.userData.rightLeg = rLeg;
+
+        // Hunched bare green torso + brown leather loincloth/belt + team waist sash
+        addPart(body, getBox(isBrawler ? 0.72 : 0.44, isBrawler ? 0.66 : 0.48, isBrawler ? 0.46 : 0.32), gSkin, 0, 0.66, 0.04, 0.14, 0, 0);
+        addPart(body, getBox(isBrawler ? 0.76 : 0.48, 0.2, isBrawler ? 0.5 : 0.36), leatherMat, 0, 0.44, 0.02);
+        addPart(body, getBox(isBrawler ? 0.28 : 0.2, 0.24, isBrawler ? 0.52 : 0.38), teamCloth, 0, 0.44, 0.04);
+        if (isBrawler) {
+            // Brown leather vest straps
+            addPart(body, getBox(0.16, 0.62, 0.48), leatherMat, -0.24, 0.68, 0.04);
+            addPart(body, getBox(0.16, 0.62, 0.48), leatherMat, 0.24, 0.68, 0.04);
+        }
+
+        // Iconic Goblin Head: HUGE Horizontal Pointy Ears + Big Hooked Nose + Mischievous Yellow Eyes!
+        const headY = isBrawler ? 1.24 : 1.12;
+        addPart(body, getSphere(0.3, 10, 8), gSkin, 0, headY, 0.08);
+        // HUGE horizontal pointy ears sticking straight out!
+        addPart(body, getCone(0.11, 0.48, 5), gSkin, -0.44, headY + 0.04, 0.04, 0, 0, 1.42);
+        addPart(body, getCone(0.11, 0.48, 5), gSkin, 0.44, headY + 0.04, 0.04, 0, 0, -1.42);
+        // Big pointy hooked goblin nose!
+        addPart(body, getCone(0.085, 0.26, 5), gDark, 0, headY - 0.02, 0.38, Math.PI / 2.2, 0, 0);
+        // Mischievous yellow eyes & dark grin
+        addPart(body, getSphere(0.075, 6, 6), eyeYel, -0.11, headY + 0.06, 0.32, 0, 0, 0, false);
+        addPart(body, getSphere(0.075, 6, 6), eyeYel, 0.11, headY + 0.06, 0.32, 0, 0, 0, false);
+        addPart(body, getBox(0.22, 0.06, 0.06), getMat(0xf8fafc), 0, headY - 0.12, 0.32, 0, 0, 0, false);
+
+        if (isDart) {
+            // Iconic Dart Goblin Wooden Tribal Mask + Colorful Feathered Headdress!
+            addPart(body, getBox(0.42, 0.46, 0.14), woodMat, 0, headY + 0.02, 0.3);
+            addPart(body, getBox(0.34, 0.08, 0.16), getMat(0xfacc15), 0, headY + 0.14, 0.31);
+            addPart(body, getCone(0.1, 0.42, 5), getMat(0xef4444), 0, headY + 0.46, 0.16);
+            addPart(body, getCone(0.08, 0.34, 5), getMat(0xfacc15), -0.16, headY + 0.42, 0.14, 0, 0, 0.35);
+            addPart(body, getCone(0.08, 0.34, 5), getMat(0x38bdf8), 0.16, headY + 0.42, 0.14, 0, 0, -0.35);
+        } else if (isBrawler) {
+            // Dark spiky mohawk!
+            addPart(body, getBox(0.14, 0.28, 0.44), getMat(0x1c1917), 0, headY + 0.34, 0.06);
+        }
+
+        // Articulated Green Goblin Arms & Weapons!
+        const lArm = new THREE.Group();
+        lArm.position.set(isBrawler ? -0.46 : -0.3, 0.84, 0.04);
+        addPart(lArm, getCyl(isBrawler ? 0.13 : 0.075, isBrawler ? 0.12 : 0.07, 0.42, 7), gSkin, 0, -0.18, 0);
+        const rArm = new THREE.Group();
+        rArm.position.set(isBrawler ? 0.46 : 0.3, 0.84, 0.04);
+        addPart(rArm, getCyl(isBrawler ? 0.13 : 0.075, isBrawler ? 0.12 : 0.07, 0.42, 7), gSkin, 0, -0.18, 0);
+
+        if (isSpear) {
+            addPart(rArm, getCyl(0.04, 0.04, 1.48, 6), woodMat, 0, -0.02, 0.56, Math.PI / 2, 0, 0);
+            addPart(rArm, getCone(0.085, 0.26, 5), steelMat, 0, -0.02, 1.32, Math.PI / 2, 0, 0);
+            addPart(body, getCyl(0.09, 0.08, 0.46, 7), leatherMat, -0.14, 0.78, -0.22, 0.25, 0, 0.2);
+        } else if (isDart) {
+            addPart(rArm, getCyl(0.045, 0.045, 1.15, 7), getMat(0x65a30d, { tex: 'wood' }), -0.26, 0.22, 0.64, Math.PI / 2, 0, 0);
+        } else if (isBrawler) {
+            // Heavy brass spiked knuckles!
+            addPart(lArm, getSphere(0.18, 8, 8), goldMat, 0, -0.4, 0.06);
+            addPart(rArm, getSphere(0.18, 8, 8), goldMat, 0, -0.4, 0.06);
+        } else {
+            // Classic Goblin wicked curved dagger!
+            addPart(rArm, getBox(0.07, 0.56, 0.12), steelMat, 0, 0.12, 0.26, 0.58, 0, 0);
+            addPart(rArm, getBox(0.18, 0.06, 0.12), leatherMat, 0, -0.12, 0.1, 0.58, 0, 0);
+        }
+
+        body.add(lArm, rArm);
+        root.userData.leftArm = lArm;
+        root.userData.rightArm = rArm;
+        body.scale.setScalar(isBrawler ? 1.18 : 0.74);
+        if (isBrawler) baseRing.scale.setScalar(1.3);
+        return root;
+    }
+
+    // --- I. DETAILED HUMAN, ARMORED, CASTER & GIANT HERO TROOPS ---
     const isPekka = id === 'pekka' || id === 'minipekka' || id === 'megaknight';
-    const isCaster = id === 'wizard' || id === 'icewizard' || id === 'electrowizard' || id === 'witch' || id === 'nightwitch' || id === 'magicarcher';
+    const isCaster = id === 'wizard' || id === 'icewizard' || id === 'ewiz' || id === 'witch' || id === 'nightwitch' || id === 'magicarcher';
     const isGiant = id === 'giant' || id === 'royalgiant' || id === 'bowler';
 
-    const headMat = isSkeleton ? boneMat
-        : (isGoblin ? goblinSkin
-            : (isGolem ? getMat(id === 'icegolem' ? 0xbae6fd : 0x64748b, { roughness: 0.88, tex: id === 'icegolem' ? 'ice' : 'stone', bumpScale: 0.09 })
-                : (isPekka ? darkArmor
-                    : (id === 'bowler' ? getMat(0x9333ea, { roughness: 0.72, tex: 'fur' })
-                        : skinMat))));
+    const headMat = isPekka ? darkArmor
+        : (id === 'bowler' ? getMat(0x9333ea, { roughness: 0.72, tex: 'fur' }) : skinMat);
 
-    const torsoMat = isSkeleton ? boneMat
-        : (isPekka ? darkArmor
-            : (isGolem ? headMat
-                : (id === 'knight' || id === 'valkyrie' ? steelMat
-                    : (id === 'lumberjack' || id === 'barbarians' || id === 'elitebarbarians' || id === 'giant' ? leatherMat
-                        : (id === 'royalgiant' ? getMat(0x1e293b, { tex: 'metal', metalness: 0.7 })
-                            : teamCloth)))));
+    const torsoMat = isPekka ? darkArmor
+        : (id === 'knight' || id === 'valkyrie' ? steelMat
+            : (id === 'lumberjack' || id === 'giant' ? leatherMat
+                : (id === 'royalgiant' ? getMat(0x1e293b, { tex: 'metal', metalness: 0.7 })
+                    : (id === 'bowler' ? getMat(0x9333ea, { roughness: 0.72, tex: 'fur' }) : teamCloth))));
 
     // Articulated Legs with boots/greaves
     const lLeg = new THREE.Group();
     lLeg.position.set(-0.17, 0.46, 0);
-    addPart(lLeg, getCyl(0.11, 0.1, 0.44, 8), isSkeleton ? boneMat : (isPekka ? darkArmor : leatherMat), 0, -0.22, 0);
+    addPart(lLeg, getCyl(0.11, 0.1, 0.44, 8), isPekka ? darkArmor : leatherMat, 0, -0.22, 0);
     addPart(lLeg, getBox(0.18, 0.14, 0.24), darkArmor, 0, -0.42, 0.04);
 
     const rLeg = new THREE.Group();
     rLeg.position.set(0.17, 0.46, 0);
-    addPart(rLeg, getCyl(0.11, 0.1, 0.44, 8), isSkeleton ? boneMat : (isPekka ? darkArmor : leatherMat), 0, -0.22, 0);
+    addPart(rLeg, getCyl(0.11, 0.1, 0.44, 8), isPekka ? darkArmor : leatherMat, 0, -0.22, 0);
     addPart(rLeg, getBox(0.18, 0.14, 0.24), darkArmor, 0, -0.42, 0.04);
     body.add(lLeg, rLeg);
     root.userData.leftLeg = lLeg;
     root.userData.rightLeg = rLeg;
 
     // Sculpted Torso, Belt, Pauldrons & Cloak
-    if (isSkeleton) {
-        addPart(body, getCyl(0.12, 0.1, 0.56, 7), boneMat, 0, 0.76, 0);
-        for (const ry of [0.66, 0.8, 0.94]) {
-            addPart(body, getBox(0.38, 0.07, 0.24), boneMat, 0, ry, 0);
-        }
-        if (id === 'giantskeleton') {
-            // Massive strapped bomb on Giant Skeleton's back!
-            addPart(body, getSphere(0.42, 10, 8), darkArmor, 0, 0.96, -0.36);
-            addPart(body, getSphere(0.12, 6, 6), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.8 }), 0, 1.42, -0.36, 0, 0, 0, false);
-        }
-    } else if (isCaster) {
-        // Flowing wizard/witch robes + shoulder mantle + gold trim
+    if (isCaster) {
         addPart(body, getCone(0.44, 0.96, 10), teamCloth, 0, 0.56, 0);
         addPart(body, getBox(0.58, 0.24, 0.36), teamLight, 0, 0.96, 0);
         addPart(body, getCyl(0.32, 0.34, 0.1, 10), goldMat, 0, 0.58, 0);
     } else {
         addPart(body, getBox(0.54, 0.62, 0.36), torsoMat, 0, 0.78, 0);
-        // Belt & gold buckle
         addPart(body, getBox(0.58, 0.12, 0.4), leatherMat, 0, 0.54, 0);
         addPart(body, getBox(0.16, 0.14, 0.42), goldMat, 0, 0.54, 0);
-        // Team tabard / chest sash
-        addPart(body, getBox(0.36, 0.56, 0.38), teamCloth, 0, 0.78, 0);
-        // Armored pauldrons for armored / giant units
-        if (isPekka || isGiant || id === 'knight' || id === 'valkyrie' || id === 'guards' || id === 'executioner') {
+        if (id !== 'bowler') addPart(body, getBox(0.36, 0.56, 0.38), teamCloth, 0, 0.78, 0);
+        if (isPekka || isGiant || id === 'knight' || id === 'valkyrie' || id === 'executioner') {
             addPart(body, getSphere(0.2, 8, 8), isPekka ? darkArmor : steelMat, -0.36, 1.02, 0);
             addPart(body, getSphere(0.2, 8, 8), isPekka ? darkArmor : steelMat, 0.36, 1.02, 0);
         }
-        // Flowing royal cape for heavy heroes
-        if (id === 'megaknight' || id === 'royalgiant' || id === 'bandit' || id === 'archer' || id === 'princess') {
+        if (id === 'megaknight' || id === 'royalgiant' || id === 'bandit' || id === 'archers' || id === 'princess') {
             addPart(body, getBox(0.48, 0.68, 0.08), teamCloth, 0, 0.72, -0.24, 0.16, 0, 0);
         }
-    }
-
-    // Crystalline back spikes for Golem
-    if (isGolem) {
-        const crystCol = id === 'icegolem' ? 0x7dd3fc : 0xc084fc;
-        const crystMat = getMat(crystCol, { emissive: crystCol, emissiveIntensity: 0.75, roughness: 0.2 });
-        addPart(body, getCone(0.14, 0.46, 5), crystMat, -0.18, 1.18, -0.16, -0.35, 0, 0.2);
-        addPart(body, getCone(0.16, 0.56, 5), crystMat, 0.06, 1.24, -0.2, -0.4, 0, -0.1);
-        addPart(body, getCone(0.12, 0.38, 5), crystMat, 0.24, 1.12, -0.12, -0.3, 0, -0.3);
     }
 
     // Head + Facial Features + Iconic Helmets / Hats / Hoods
     addPart(body, getSphere(0.27, 10, 8), headMat, 0, 1.32, 0);
     if (!isPekka) {
-        const eyeCol = isSkeleton ? 0x0f172a : (id === 'electrowizard' || id === 'icewizard' ? 0x7dd3fc : 0x111827);
+        const eyeCol = (id === 'ewiz' || id === 'icewizard') ? 0x7dd3fc : 0x111827;
         addPart(body, getSphere(0.045, 6, 6), getMat(eyeCol, { emissive: eyeCol === 0x7dd3fc ? 0x38bdf8 : 0, emissiveIntensity: 1.4 }), -0.09, 1.36, 0.24, 0, 0, 0, false);
         addPart(body, getSphere(0.045, 6, 6), getMat(eyeCol, { emissive: eyeCol === 0x7dd3fc ? 0x38bdf8 : 0, emissiveIntensity: 1.4 }), 0.09, 1.36, 0.24, 0, 0, 0, false);
     }
 
-    if (isGoblin) {
-        // Pointy goblin ears & big nose
-        addPart(body, getCone(0.09, 0.3, 5), goblinSkin, -0.32, 1.34, 0, 0, 0, 1.1);
-        addPart(body, getCone(0.09, 0.3, 5), goblinSkin, 0.32, 1.34, 0, 0, 0, -1.1);
-        addPart(body, getCone(0.07, 0.16, 5), goblinSkin, 0, 1.3, 0.3, Math.PI / 2, 0, 0);
-        if (id === 'dartgoblin') {
-            // Wooden tribal mask + bright feather plume!
-            addPart(body, getBox(0.36, 0.38, 0.12), woodMat, 0, 1.34, 0.24);
-            addPart(body, getCone(0.1, 0.34, 5), getMat(0xef4444), 0, 1.68, 0.1);
-        }
-    } else if (isPekka) {
-        // Horned steel helmet + glowing visor eyes!
+    if (isPekka) {
         const visorCol = id === 'megaknight' ? 0xf97316 : (id === 'pekka' ? 0xe879f9 : 0x38bdf8);
         addPart(body, getBox(0.38, 0.12, 0.12), getMat(visorCol, { emissive: visorCol, emissiveIntensity: 1.8 }), 0, 1.34, 0.25, 0, 0, 0, false);
         addPart(body, getCone(0.11, 0.44, 6), visorCol === 0xe879f9 ? getMat(0xd946ef, { emissive: 0xa21caf, emissiveIntensity: 0.6 }) : steelMat, -0.26, 1.58, 0, 0, 0, 0.42);
         addPart(body, getCone(0.11, 0.44, 6), visorCol === 0xe879f9 ? getMat(0xd946ef, { emissive: 0xa21caf, emissiveIntensity: 0.6 }) : steelMat, 0.26, 1.58, 0, 0, 0, -0.42);
-    } else if (id === 'knight' || id === 'guards' || id === 'miner') {
+    } else if (id === 'knight' || id === 'miner') {
         addPart(body, getCyl(0.28, 0.3, 0.24, 10), id === 'miner' ? getMat(0x78350f, { tex: 'metal' }) : steelMat, 0, 1.46, 0);
         if (id === 'miner') {
-            addPart(body, getSphere(0.09, 6, 6), getMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 1.8 }), 0, 1.52, 0.28, 0, 0, 0, false);
-        }
-        if (id === 'knight') {
-            addPart(body, getBox(0.32, 0.08, 0.1), getMat(0xb45309), 0, 1.24, 0.25); // Mustache!
-        }
-    } else if (id === 'barbarians' || id === 'elitebarbarians') {
-        addPart(body, getBox(0.42, 0.12, 0.12), goldMat, 0, 1.24, 0.25); // Blonde mustache!
-        if (id === 'elitebarbarians') {
-            addPart(body, getCyl(0.28, 0.3, 0.22, 8), darkArmor, 0, 1.46, 0);
-            addPart(body, getCone(0.08, 0.28, 5), boneMat, -0.28, 1.56, 0, 0, 0, 0.5);
-            addPart(body, getCone(0.08, 0.28, 5), boneMat, 0.28, 1.56, 0, 0, 0, -0.5);
+            addPart(body, getSphere(0.1, 6, 6), getMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 2.0 }), 0, 1.54, 0.28, 0, 0, 0, false);
         } else {
-            addPart(body, getSphere(0.28, 8, 8), goldMat, 0, 1.44, -0.04);
+            addPart(body, getBox(0.34, 0.09, 0.1), getMat(0xb45309), 0, 1.24, 0.25); // Knight blonde mustache!
         }
+    } else if (id === 'giant') {
+        // Giant's iconic bushy orange/ginger beard & sideburns!
+        addPart(body, getBox(0.42, 0.26, 0.2), getMat(0xd97706, { tex: 'fur' }), 0, 1.16, 0.2);
     } else if (id === 'royalgiant') {
-        addPart(body, getCyl(0.28, 0.24, 0.22, 8), goldMat, 0, 1.56, 0); // Golden crown!
-        addPart(body, getBox(0.36, 0.18, 0.16), getMat(0x92400e), 0, 1.18, 0.24); // Beard
-    } else if (id === 'musketeer' || id === 'threemusketeers') {
+        addPart(body, getCyl(0.28, 0.24, 0.22, 8), goldMat, 0, 1.56, 0);
+        addPart(body, getBox(0.38, 0.2, 0.16), getMat(0x92400e, { tex: 'fur' }), 0, 1.18, 0.24);
+    } else if (id === 'archers' || id === 'firecracker') {
+        // Iconic bright pink hair for Archers & Firecracker!
+        addPart(body, getSphere(0.3, 10, 8), getMat(0xf472b6, { roughness: 0.55 }), 0, 1.4, -0.05);
+        if (id === 'firecracker') {
+            addPart(body, getSphere(0.15, 7, 7), getMat(0xec4899), 0, 1.62, -0.14);
+        }
+    } else if (id === 'musketeer') {
         addPart(body, getCyl(0.3, 0.32, 0.26, 10), darkArmor, 0, 1.48, 0);
-        addPart(body, getSphere(0.14, 6, 6), getMat(0xa855f7), 0, 1.42, -0.24);
+        addPart(body, getSphere(0.15, 6, 6), getMat(0xa855f7), 0, 1.42, -0.24);
     } else if (id === 'valkyrie') {
-        addPart(body, getSphere(0.3, 10, 8), getMat(0xea580c, { tex: 'fur' }), 0, 1.4, -0.06);
+        addPart(body, getSphere(0.31, 10, 8), getMat(0xea580c, { tex: 'fur' }), 0, 1.4, -0.06);
     } else if (id === 'lumberjack') {
         addPart(body, getCyl(0.28, 0.3, 0.26, 8), getMat(0x7c2d12, { tex: 'fur' }), 0, 1.5, 0);
         addPart(body, getBox(0.34, 0.22, 0.18), getMat(0x92400e), 0, 1.16, 0.22);
-        // Purple Rage Bottle on his belt!
-        addPart(body, getCyl(0.1, 0.1, 0.28, 8), getMat(0xe879f9, { emissive: 0xd946ef, emissiveIntensity: 1.2 }), -0.34, 0.64, 0.12);
+        addPart(body, getCyl(0.11, 0.11, 0.28, 8), getMat(0xe879f9, { emissive: 0xd946ef, emissiveIntensity: 1.3 }), -0.34, 0.64, 0.12);
+    } else if (id === 'hunter') {
+        // Huge fuzzy trapper hat + giant bushy mustache!
+        addPart(body, getCyl(0.36, 0.38, 0.34, 10), leatherMat, 0, 1.5, 0);
+        addPart(body, getBox(0.46, 0.14, 0.14), getMat(0x5c3317, { tex: 'fur' }), 0, 1.24, 0.26);
+    } else if (id === 'executioner') {
+        // Black executioner hood!
+        addPart(body, getSphere(0.31, 10, 8), getMat(0x111827, { tex: 'cloth' }), 0, 1.36, 0);
+    } else if (id === 'ewiz') {
+        // Iconic Electro Wizard wild spiky electric-blue hair & mustache!
+        const eHair = getMat(0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 1.1 });
+        addPart(body, getCone(0.11, 0.42, 5), eHair, -0.28, 1.54, 0, 0, 0, 0.72);
+        addPart(body, getCone(0.11, 0.42, 5), eHair, 0.28, 1.54, 0, 0, 0, -0.72);
+        addPart(body, getCone(0.1, 0.36, 5), eHair, 0, 1.66, -0.04, -0.2, 0, 0);
+        addPart(body, getBox(0.34, 0.1, 0.1), getMat(0x451a03), 0, 1.24, 0.25);
     } else if (isCaster || id === 'bandit') {
-        const hoodCol = id === 'nightwitch' ? 0x3b0764 : (id === 'icewizard' ? 0x0284c7 : (id === 'electrowizard' ? 0x1d4ed8 : tc.main));
+        const hoodCol = id === 'nightwitch' ? 0x3b0764 : (id === 'icewizard' ? 0x0284c7 : (id === 'bandit' ? 0x1e293b : tc.main));
         addPart(body, getCone(0.36, 0.48, 8), getMat(hoodCol, { tex: 'cloth' }), 0, 1.56, -0.02);
-        if (id === 'electrowizard') {
-            addPart(body, getCone(0.08, 0.3, 5), getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.5 }), -0.24, 1.62, 0, 0, 0, 0.5);
-            addPart(body, getCone(0.08, 0.3, 5), getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.5 }), 0.24, 1.62, 0, 0, 0, -0.5);
+        if (id === 'bandit') {
+            addPart(body, getBox(0.32, 0.1, 0.08), getMat(0x0f172a), 0, 1.36, 0.25); // Bandit eye mask!
         }
     }
 
     // Articulated Left & Right Arms + Bespoke Weapons / Shields!
     const lArm = new THREE.Group();
     lArm.position.set(-0.36, 0.96, 0);
-    addPart(lArm, getCyl(0.09, 0.08, 0.44, 7), isSkeleton ? boneMat : (isPekka ? darkArmor : skinMat), 0, -0.18, 0);
+    addPart(lArm, getCyl(0.09, 0.08, 0.44, 7), isPekka ? darkArmor : skinMat, 0, -0.18, 0);
 
     const rArm = new THREE.Group();
     rArm.position.set(0.36, 0.96, 0);
-    addPart(rArm, getCyl(0.09, 0.08, 0.44, 7), isSkeleton ? boneMat : (isPekka ? darkArmor : skinMat), 0, -0.18, 0);
+    addPart(rArm, getCyl(0.09, 0.08, 0.44, 7), isPekka ? darkArmor : skinMat, 0, -0.18, 0);
 
     if (id === 'royalgiant') {
-        // Massive shoulder-mounted naval cannon!
         addPart(rArm, getCyl(0.24, 0.3, 1.38, 12), darkArmor, 0.1, 0.1, 0.56, Math.PI / 2, 0, 0);
         addPart(rArm, getTorus(0.26, 0.05, 8, 14), goldMat, 0.1, 0.1, 1.2);
-    } else if (id === 'musketeer' || id === 'threemusketeers' || id === 'hunter') {
-        addPart(rArm, getCyl(0.06, 0.07, 1.12, 8), darkArmor, 0, -0.1, 0.54, Math.PI / 2, 0, 0);
+    } else if (id === 'firecracker') {
+        // Huge red/gold Firework Bazooka on Firecracker's shoulder!
+        addPart(rArm, getCyl(0.16, 0.18, 1.18, 10), getMat(0xdc2626, { tex: 'metal' }), 0.06, 0.12, 0.45, Math.PI / 2, 0, 0);
+        addPart(rArm, getTorus(0.17, 0.04, 6, 12), goldMat, 0.06, 0.12, 1.0);
+    } else if (id === 'musketeer' || id === 'hunter') {
+        addPart(rArm, getCyl(id === 'hunter' ? 0.09 : 0.06, 0.07, 1.12, 8), darkArmor, 0, -0.1, 0.54, Math.PI / 2, 0, 0);
         addPart(rArm, getBox(0.1, 0.14, 0.42), woodMat, 0, -0.14, 0.12);
-    } else if (id === 'archer' || id === 'princess' || id === 'magicarcher') {
+    } else if (id === 'archers' || id === 'princess' || id === 'magicarcher') {
         addPart(lArm, getTorus(0.32, 0.04, 6, 12), id === 'magicarcher' ? getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.2 }) : woodMat, 0, -0.05, 0.28, 0, Math.PI / 2, 0);
         addPart(body, getCyl(0.08, 0.07, 0.46, 7), leatherMat, -0.16, 0.92, -0.26, 0.25, 0, 0.2);
-    } else if (id === 'dartgoblin') {
-        addPart(rArm, getCyl(0.045, 0.045, 1.05, 7), getMat(0x65a30d, { tex: 'wood' }), -0.24, 0.2, 0.58, Math.PI / 2, 0, 0);
-    } else if (id === 'witch' || id === 'nightwitch' || id === 'wizard' || id === 'icewizard' || id === 'electrowizard') {
-        const orbCol = id === 'wizard' ? 0xf97316 : (id === 'icewizard' ? 0x7dd3fc : (id === 'electrowizard' ? 0x38bdf8 : 0xd946ef));
+    } else if (id === 'ewiz') {
+        // Crackling twin lightning orbs in both hands!
+        const zMat = getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 2.0 });
+        addPart(lArm, getSphere(0.16, 8, 8), zMat, 0, -0.36, 0.24, 0, 0, 0, false);
+        addPart(rArm, getSphere(0.16, 8, 8), zMat, 0, -0.36, 0.24, 0, 0, 0, false);
+    } else if (id === 'witch' || id === 'nightwitch' || id === 'wizard' || id === 'icewizard') {
+        const orbCol = id === 'wizard' ? 0xf97316 : (id === 'icewizard' ? 0x7dd3fc : 0xd946ef);
         addPart(rArm, getCyl(0.045, 0.045, 1.26, 7), woodMat, 0, 0.14, 0.22);
         addPart(rArm, getSphere(0.16, 8, 8), getMat(orbCol, { emissive: orbCol, emissiveIntensity: 1.6 }), 0, 0.82, 0.22);
     } else if (id === 'valkyrie' || id === 'lumberjack' || id === 'executioner') {
         addPart(rArm, getCyl(0.05, 0.05, 1.15, 7), woodMat, 0, 0.12, 0.28, 0.5, 0, 0);
         addPart(rArm, getBox(0.12, 0.44, 0.48), steelMat, 0, 0.56, 0.54, 0.5, 0, 0);
     } else if (id === 'megaknight') {
-        // Twin massive spiked iron gauntlets!
         addPart(lArm, getSphere(0.28, 10, 8), darkArmor, 0, -0.4, 0.12);
         addPart(rArm, getSphere(0.28, 10, 8), darkArmor, 0, -0.4, 0.12);
         addPart(lArm, getCone(0.08, 0.22, 5), steelMat, 0, -0.4, 0.42, Math.PI / 2, 0, 0);
         addPart(rArm, getCone(0.08, 0.22, 5), steelMat, 0, -0.4, 0.42, Math.PI / 2, 0, 0);
     } else if (id === 'bowler') {
         addPart(rArm, getSphere(0.36, 10, 8), getMat(0x64748b, { tex: 'stone', flatShading: true }), 0, -0.25, 0.35);
-    } else if (id === 'bomber' || id === 'wallbreakers') {
-        addPart(rArm, getSphere(0.22, 8, 8), darkArmor, 0, -0.1, 0.34);
-        addPart(rArm, getSphere(0.08, 6, 6), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.8 }), 0, 0.16, 0.34, 0, 0, 0, false);
-    } else if (id === 'speargoblins' || id === 'guards') {
-        addPart(rArm, getCyl(0.04, 0.04, 1.45, 6), woodMat, 0, 0.0, 0.54, Math.PI / 2, 0, 0);
-        addPart(rArm, getCone(0.09, 0.28, 6), steelMat, 0, 0.0, 1.28, Math.PI / 2, 0, 0);
-        if (id === 'guards') {
-            addPart(lArm, getCyl(0.28, 0.24, 0.08, 8), darkArmor, -0.08, -0.15, 0.24, Math.PI / 2, 0, 0);
-            addPart(lArm, getCyl(0.18, 0.16, 0.1, 8), goldMat, -0.08, -0.15, 0.25, Math.PI / 2, 0, 0);
-        }
     } else if (id === 'miner') {
         addPart(rArm, getCyl(0.045, 0.045, 1.05, 6), woodMat, 0, 0.05, 0.24, 0.6, 0, 0);
         addPart(rArm, getBox(0.28, 0.34, 0.08), steelMat, 0, 0.54, 0.54, 0.6, 0, 0);
-    } else if (!isGiant && !isGolem) {
-        // Detailed Sword with gold crossguard & steel blade!
+    } else if (id === 'bandit') {
+        addPart(rArm, getCyl(0.09, 0.06, 0.92, 7), woodMat, 0, 0.18, 0.28, 0.55, 0, 0);
+    } else if (!isGiant) {
         addPart(rArm, getBox(0.08, 0.92, 0.14), steelMat, 0, 0.22, 0.32, 0.52, 0, 0);
         addPart(rArm, getBox(0.26, 0.08, 0.16), goldMat, 0, -0.14, 0.12, 0.52, 0, 0);
     }
@@ -1085,7 +1291,8 @@ export function buildTroop3D(unit) {
     body.add(lArm, rArm);
     root.userData.leftArm = lArm;
     root.userData.rightArm = rArm;
-    body.scale.setScalar(scale * 0.9);
+    const heroBoost = (id === 'pekka' || id === 'megaknight' || id === 'giant' || id === 'royalgiant') ? 1.12 : 0.92;
+    body.scale.setScalar(scale * heroBoost);
     return root;
 }
 
