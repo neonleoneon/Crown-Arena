@@ -15,7 +15,7 @@
 - **Tech Stack & Hard Constraints**:
   - **Zero-build static site** (GitHub Pages–ready — no bundler, no `package.json`/`node_modules` required to run the app).
   - Vanilla HTML/CSS/JS using **native ES Modules** (`<script type="module" src="js/main.js">`).
-  - External CDNs: Tailwind CSS, Tone.js (SFX & lobby music), Google Fonts (`Lilita One`, `Nunito`), PeerJS 1.5.4 (lazy-loaded on demand with jsDelivr -> unpkg fallback).
+  - External CDNs: Tailwind CSS, Tone.js (SFX & lobby music), Three.js r128 (Real 3D WebGL match renderer), Google Fonts (`Lilita One`, `Nunito`), PeerJS 1.5.4 (lazy-loaded on demand with jsDelivr -> unpkg fallback).
   - Keep all user-facing UI text in **German**.
   - Preserve `window.game` because HTML templates use inline `onclick="game.method(...)"` handlers.
   - Preserve save keys (`crown_arena_royale_save_v1`, `crown_arena_royale_save_v2`, IndexedDB `CrownArenaRoyaleDB`) so existing player saves never break.
@@ -26,18 +26,20 @@
 
 | File | Responsibility |
 | :--- | :--- |
-| `index.html` | HTML shell, Clash Royale–style startup loading screen (`#loading-screen`), battle HUD, lobby tabs & modals; loads `styles/main.css?v=...` and `js/main.js?v=...` |
+| `index.html` | HTML shell, Clash Royale–style startup loading screen (`#loading-screen`), layered `#arena-3d-canvas` + `#arena-canvas`, 3D/2D toggle, battle HUD, lobby tabs & modals; loads `styles/main.css?v=...` and `js/main.js?v=...` |
 | `styles/main.css` | Custom animations, loading screen sunburst/glossy blue progress bar styles, rarity styles, 3D Lucky Box styles, layout rules |
 | `js/version.js` | Single `APP_VERSION` constant displayed on loading screen, lobby & Profile modal |
 | `js/main.js` | ES module entrypoint: attaches prototype modules onto `ClashGame` and boots `setupCloudAndMultiplayer()` |
 | `js/audio.js` | `CanvasRenderingContext2D.roundRect` polyfill, `SoundFX` class (iOS/desktop synchronous audio unlock, master limiter + hall reverb + dynamics compressor, short C-major loading jingle, Clash Royale–style G-major/E-minor orchestral main menu theme with pizzicato strings, woodwind lead, French horns & celesta, native Web Audio DSP foley engine with stereo lane panning, pitch jitter & crowd cheer, formant vocalizer, optional German `speechSynthesis` voice lines), exported `sfx` singleton |
 | `js/card-audio.js` | `CARD_AUDIO_PROFILES`, `playCardSpawnAudio()`, `getCardAttackSoundStyle()`: bespoke spawn SFX, formant vocalizations, weapon attack styles, and German character voice lines for all 60 cards + 6 sub-units/events |
 | `js/cards.js` | All 60 `CARD_DEFS`, sub-unit defs (`GOBLIN_UNIT_DEF`, `SKELETON_UNIT_DEF`, `LAVAPUP_UNIT_DEF`, `GOBLIN_BRAWLER_DEF`, `BAT_UNIT_DEF`), arena grid constants (`GRID_W`, `GRID_H`, `RIVER_Y`, `BRIDGE_LEFT_X`, `BRIDGE_RIGHT_X`) |
-| `js/game-core.js` | `ClashGame` class: constructor, startup loading screen (`startLoadingScreen`/`dismissLoadingScreen` with multi-event iOS/desktop unlock & ~5.45s pacing), version badge sync, `forceReloadApp()`, `toggleVoiceLines()`, `previewCardSound()`, tab switching, toast, profile/save-code UI, shop, music toggle, resize/coord helpers, `bindEvents` |
+| `js/game-core.js` | `ClashGame` class: constructor, `Arena3DRenderer` lifecycle & `toggle3DGraphics()`, raycasted `screenToGrid()`, startup loading screen (`startLoadingScreen`/`dismissLoadingScreen` with multi-event iOS/desktop unlock & ~5.45s pacing), version badge sync, `forceReloadApp()`, `toggleVoiceLines()`, `previewCardSound()`, tab switching, toast, profile/save-code UI, shop, music toggle, resize/coord helpers, `bindEvents` |
 | `js/clan.js` | `attachClanMethods(ClashGame)`: clan join/create/leave/kick, roster & rank modals, autonomous loop, `askGeminiClanAI()`, chat, card requests/donations, friendly battles, Online 1v1 lobby/sync/rematch UI hooks |
 | `js/progression.js` | `attachProgressionMethods(ClashGame)`: Lucky Drops & chest slots, 30-tier Pass Royale, 18-milestone Trophy Road, Joker picker, card upgrades, deck builder, `updateLobbyUI` |
 | `js/battle.js` | `attachBattleMethods(ClashGame)`: `startMatch`, `initTowers`, deploy validation, `deployCard`/`spawnUnit`, simulation `loop` & `update` (including Host-to-Guest sync, Freeze/Tornado zones, Charge, Snare Bolas & spatial match-flow/foley SFX), AI, targeting, combat/damage, `endMatch`, HUD & hand rendering |
-| `js/renderer.js` | `attachRendererMethods(ClashGame)`: 2D canvas arena & pseudo-3D unit/building/tower/crown renderer (including Freeze/Tornado zones, chain lightning arcs, frozen ice shells & charge auras) |
+| `js/models-3d.js` | Procedural Three.js 3D model factory (`buildTower3D`, `buildBuilding3D`, `buildTroop3D`, `buildProjectile3D`) with shared geometry/material caches for Princess/King Towers, all 60 cards + tokens, and 3D projectiles |
+| `js/renderer-3d.js` | `Arena3DRenderer` class: real-time Three.js WebGL 3D match renderer with directional shadows, 3D checkered turf & cobblestone paths, animated river, 3D wooden bridges, stone walls & flickering torches, articulated walk/attack/wing animations, parabolic 3D projectiles, 3D spells & raycasting |
+| `js/renderer.js` | `attachRendererMethods(ClashGame)`: drives `Arena3DRenderer` + `render3DHudOverlay()` (projected HP bars, shields, deploy clocks, placement rings & floating text) with automatic 2D Canvas fallback |
 | `js/multiplayer.js` | `setupMultiplayer(game)`: zero-setup PeerJS WebRTC P2P 1v1 lobby engine (4-digit room codes, `?join=XXXX` invite links, STUN config, mirrored deploys, periodic tower/clock sync, authoritative match-end, live rematch, keep-alive & disconnect handling, plus `BroadcastChannel` local fallback) |
 | `js/persistence.js` | `setupCloudAndMultiplayer()`: `localStorage`, `sessionStorage`, `IndexedDB`, `window.name` save persistence; delegates multiplayer to `js/multiplayer.js` |
 | `tests/test_game.py` | Automated Playwright (headless Chromium) + Node ESM syntax test suite (12 tests) |
@@ -61,18 +63,23 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-03 — `v1.0.7`)
+## 4. Current Status (Last Updated: 2026-12-03 — `v1.0.8`)
 - **Completed**:
   - Confirmed live GitHub Pages build working cleanly.
-  - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 12 files under `js/`).
+  - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 14 files under `js/`).
   - Added automated Playwright & Node syntax test suite (`tests/test_game.py`, 12/12 passing) + GitHub Actions CI (`.github/workflows/test.yml`).
   - Added `js/version.js`, visible loading/lobby/Profile build version badges, cache-busting `?v=` query strings in `index.html`, and a one-tap **🔄 Aktualisieren** (`forceReloadApp()`) button in the Profile modal for iPhone Home Screen shortcut users.
   - Built **real-time Online 1v1 Multiplayer over PeerJS WebRTC** (`v1.0.2`, `js/multiplayer.js`) with 4-digit codes, `?join=XXXX` invite links, mirrored deploys, periodic tower/clock sync, authoritative match-end, live rematch, keep-alive ping, and disconnect forfeit handling.
   - Built **Clash Royale–style startup loading screen** (`v1.0.3`, `index.html`, `styles/main.css`, `js/game-core.js`): custom SVG royal crest, rotating golden sunburst, beveled gold `CROWN ARENA ROYALE` logo, glossy blue stepped progress bar, rotating German pro tips, and fast-track loading for `?join=` invite links.
   - Overhauled **Loading Jingle, Per-Card Sounds/Voice Lines & Audio Unlock** (`v1.0.4`, `js/audio.js`, `js/card-audio.js`, `js/game-core.js`, `js/battle.js`, `index.html`): synchronous iOS/desktop unlock, ~5.45s loading screen, ~2.1s C-major loading jingle, bespoke spawn SFX + formant vocalizations + German voice lines for all cards, Card Detail `🔊 Sound` preview, and Profile `🗣️ Stimmen: AN/AUS` toggle.
   - Upgraded to **Real-Game-Style Orchestral Main Menu Theme & Web Audio Foley DSP Match SFX** (`v1.0.5`, `js/audio.js`, `js/battle.js`): G-major/E-minor orchestral main menu theme, native Web Audio foley DSP engine with stereo lane panning, pitch jitter, Elixir drop bloop, King Tower wake-up, crowd cheers, and combat/impact foley.
-  - Fixed **Tower HP Balancing** (`v1.0.6`, `js/battle.js`): removed exponential King XP / card-upgrade tower scaling in `initTowers()` so both player and enemy always have fixed fair tournament-standard tower stats (**3025 HP** Princess Towers, **4824 HP** King Towers, **109** damage) regardless of card upgrades.
-  - Added **11 Iconic New Clash Royale Cards (49 → 60 total)** (`v1.0.7`, `js/cards.js`, `js/battle.js`, `js/renderer.js`, `js/card-audio.js`, `js/game-core.js`, `js/progression.js`, `index.html`): **Frost** (`freeze` 4s freeze + ice shell), **Tornado** (`tornado` swirling vortex pull), **Blitz** (`lightning` top-3 highest-HP skybolts), **Dunkler Prinz** (`darkprince` shield + 2× charge + splash), **Elektrodrache** (`electrodragon` 3-target chain lightning + stun), **Widderreiterin** (`ramrider` river jump + 2× charge + independent snare bolas), **Nachthexe** (`nightwitch` periodic & death Bat spawning with `BAT_UNIT_DEF`), **Blasrohrkobold** (`dartgoblin` 6.5-range rapid sniper), **Königsriese** (`royalgiant` 5.0-range building-targeting cannon tank), **Feuergeist** (`firespirit` 1-elixir kamikaze splash jumper), and **Bombenturm** (`bombtower` splash bombs + death bomb), each with custom 3D visuals and bespoke spawn SFX/voice lines.
+  - Fixed **Tower HP Balancing** (`v1.0.6`, `js/battle.js`): fixed fair tournament-standard tower stats (**3025 HP** Princess Towers, **4824 HP** King Towers, **109** damage) regardless of card upgrades.
+  - Added **11 Iconic New Clash Royale Cards (49 → 60 total)** (`v1.0.7`): Frost, Tornado, Blitz, Dunkler Prinz, Elektrodrache, Widderreiterin, Nachthexe, Blasrohrkobold, Königsriese, Feuergeist, and Bombenturm.
+  - Built **Real 3D WebGL Match Graphics powered by Three.js** (`v1.0.8`, `js/models-3d.js`, `js/renderer-3d.js`, `js/renderer.js`, `js/game-core.js`, `index.html`):
+    - True 3D perspective royal arena with golden-hour directional sunlight + real-time soft shadows (`PCFShadowMap`), checkered turf & cobblestone lanes, animated sunken 3D river, 3D wooden arch bridges, extruded castle walls, and flickering glowing corner torches.
+    - Real 3D Princess & King Towers with battlements, royal banners, aiming Princess Archers, King + pop-out Cannon, destroyed stone rubble ruins, and 3D translucent ice blocks when frozen.
+    - Articulated 3D troop & building models for all 60 cards + tokens (walking legs, swinging weapons, flapping 3D dragon/minion/bat wings, 3D mounts for Hog Rider/Prince/Dark Prince/Ram Rider, Hot-Air Balloon, retractable Hidden Tesla, glowing Inferno Tower, Sparky, etc.) + real 3D parabolic projectiles (Fireball, Rocket, Goblin Barrel, Mortar/Bomb, Arrows, Boomerang, Bolas, Logs, Boulders) + 3D Inferno beams, Tornado funnel, Lightning bolts & explosions.
+    - Exact 3D raycasting (`screenToGrid`) + projected 2D HUD overlay (`render3DHudOverlay`) + live `3D`/`2D` toggle button in the battle HUD and automatic 2D fallback.
 
 ---
 

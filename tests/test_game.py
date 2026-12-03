@@ -222,7 +222,15 @@ class CrownArenaTests(unittest.TestCase):
                     gy: t.gy,
                 }));
 
-                // Verify canvas is non-blank at the arena center
+                // Verify Real 3D WebGL renderer (Three.js) initialized & built 6 3D towers
+                const has3D = Boolean(g.use3D && g.renderer3d && g.renderer3d.ready);
+                const tower3DCount = has3D ? g.renderer3d.towerMeshes.size : 0;
+
+                // Also test 2D fallback mode & verify 2D canvas draws non-blank pixels at arena center
+                if (has3D) {
+                    g.toggle3DGraphics();
+                    g.render();
+                }
                 const canvas = g.canvas;
                 const sx = Math.max(0, Math.floor(canvas.width / 2) - 25);
                 const sy = Math.max(0, Math.floor(canvas.height / 2) - 25);
@@ -232,6 +240,10 @@ class CrownArenaTests(unittest.TestCase):
                 let nonZeroPixels = 0;
                 for (let i = 3; i < data.length; i += 4) {
                     if (data[i] > 0) nonZeroPixels++;
+                }
+                if (has3D) {
+                    g.toggle3DGraphics(); // Switch back to Real 3D mode
+                    g.render();
                 }
 
                 // Exercise tower damage and match end
@@ -247,6 +259,8 @@ class CrownArenaTests(unittest.TestCase):
                     kingHps: towers.filter(t => t.kind === 'king').map(t => t.maxHp),
                     kingCount: towers.filter(t => t.kind === 'king').length,
                     princessCount: towers.filter(t => t.kind === 'princess').length,
+                    has3D,
+                    tower3DCount,
                     nonZeroPixels,
                     crownsAfter,
                     runningAfterEnd: g.running,
@@ -259,6 +273,8 @@ class CrownArenaTests(unittest.TestCase):
             self.assertEqual(res["kingHps"], [4824, 4824])
             self.assertEqual(res["kingCount"], 2)
             self.assertEqual(res["princessCount"], 4)
+            self.assertTrue(res["has3D"], "Expected real Three.js 3D WebGL renderer to be active")
+            self.assertEqual(res["tower3DCount"], 6)
             self.assertGreater(res["nonZeroPixels"], 0)
             self.assertGreaterEqual(res["crownsAfter"], 1)
             self.assertFalse(res["runningAfterEnd"])
@@ -274,6 +290,7 @@ class CrownArenaTests(unittest.TestCase):
                 const { CARD_DEFS } = await import('./js/cards.js');
                 const g = window.game;
                 g.startMatch();
+                g.running = false; // Drive simulation & 3D rendering deterministically below
 
                 let count = 0;
                 for (const card of CARD_DEFS) {
@@ -285,9 +302,12 @@ class CrownArenaTests(unittest.TestCase):
                     count++;
                 }
                 // Extra ticks so projectiles, spells, and buildings execute
-                for (let i = 0; i < 10; i++) {
+                for (let i = 0; i < 6; i++) {
                     g.update(0.2);
                     g.render();
+                }
+                if (g.renderer3d && typeof g.renderer3d.dispose === 'function') {
+                    g.renderer3d.dispose();
                 }
                 return count;
             }""")

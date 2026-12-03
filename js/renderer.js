@@ -10,6 +10,14 @@ export function attachRendererMethods(ClashGame) {
         const rect = this.wrapper.getBoundingClientRect();
 
         ctx.clearRect(0, 0, rect.width, rect.height);
+
+        // Real 3D WebGL Mode (Three.js) + Pixel-Perfect Projected 2D HUD Overlay!
+        if (this.use3D && this.ensure3DRenderer() && this.renderer3d && this.renderer3d.ready) {
+            this.renderer3d.render(this);
+            this.render3DHudOverlay(ctx, rect);
+            return;
+        }
+
         ctx.save();
         ctx.translate(this.offsetX, this.offsetY);
 
@@ -2180,6 +2188,124 @@ export function attachRendererMethods(ClashGame) {
             ctx.stroke();
         }
         ctx.restore();
+    },
+
+    render3DHudOverlay(ctx, rect) {
+        const r3d = this.renderer3d;
+        if (!r3d || !r3d.ready) return;
+
+        const drawProjectedRing = (gx, gy, radiusTiles, fillStyle, strokeStyle, dashed = false) => {
+            const pts = 28;
+            ctx.save();
+            ctx.beginPath();
+            for (let i = 0; i <= pts; i++) {
+                const a = (i / pts) * Math.PI * 2;
+                const p = r3d.projectToScreen(gx + Math.cos(a) * radiusTiles, gy + Math.sin(a) * radiusTiles, 0.08);
+                if (!p) continue;
+                if (i === 0) ctx.moveTo(p.x, p.y);
+                else ctx.lineTo(p.x, p.y);
+            }
+            ctx.closePath();
+            if (fillStyle) {
+                ctx.fillStyle = fillStyle;
+                ctx.fill();
+            }
+            if (strokeStyle) {
+                if (dashed) ctx.setLineDash([5, 4]);
+                ctx.strokeStyle = strokeStyle;
+                ctx.lineWidth = 2.2;
+                ctx.stroke();
+                if (dashed) ctx.setLineDash([]);
+            }
+            ctx.restore();
+        };
+
+        // 1. Card Placement Preview & Spell/Building Range Ring on 3D Floor
+        if (this.selectedCardIndex !== null && this.pointerGrid) {
+            const card = this.playerHand[this.selectedCardIndex];
+            if (card) {
+                const gx = this.pointerGrid.gx;
+                const gy = this.pointerGrid.gy;
+                const valid = this.isValidDeployZone('player', gx, gy, card);
+                const isSpell = card.type && card.type.startsWith('spell');
+                const previewRad = isSpell ? (card.radius || 2.5) : (card.type === 'building' && card.range > 0 ? card.range : (card.radius || 0.75));
+                drawProjectedRing(
+                    gx, gy, previewRad,
+                    valid ? 'rgba(56, 189, 248, 0.16)' : 'rgba(239, 68, 68, 0.22)',
+                    valid ? '#38bdf8' : '#ef4444'
+                );
+                if (card.type === 'building' && card.minRange) {
+                    drawProjectedRing(gx, gy, card.minRange, null, '#fbbf24', true);
+                }
+                if (!isSpell) {
+                    drawProjectedRing(
+                        gx, gy, card.radius || 0.65,
+                        valid ? 'rgba(56, 189, 248, 0.5)' : 'rgba(239, 68, 68, 0.6)',
+                        '#ffffff'
+                    );
+                }
+            }
+        }
+
+        // 2. Tapped Building Firing Range Ring
+        if (this.selectedArenaBuilding && this.selectedArenaBuilding.hp > 0 && this.units.includes(this.selectedArenaBuilding)) {
+            const sb = this.selectedArenaBuilding;
+            drawProjectedRing(
+                sb.gx, sb.gy, sb.def.range,
+                sb.team === 'player' ? 'rgba(56, 189, 248, 0.14)' : 'rgba(248, 113, 113, 0.14)',
+                sb.team === 'player' ? '#38bdf8' : '#f87171'
+            );
+            if (sb.def.minRange) {
+                drawProjectedRing(sb.gx, sb.gy, sb.def.minRange, null, '#fbbf24', true);
+            }
+        }
+
+        // 3. Projected Tower HP Bars
+        for (const t of this.towers) {
+            if (t.destroyed) continue;
+            const hTop = t.kind === 'king' ? 5.6 : 4.5;
+            const pt = r3d.projectToScreen(t.gx, t.gy, hTop);
+            if (!pt) continue;
+            const barW = t.kind === 'king' ? 62 : 50;
+            this.drawHealthBar(pt.x, pt.y, barW, 6.5, t.hp, t.maxHp, t.team, true);
+        }
+
+        // 4. Projected Unit & Building HP Bars, Shields & Deploy Clocks
+        for (const u of this.units) {
+            if (u.hp <= 0) continue;
+            const elev = u.def.flying ? 3.55 : (u.def.type === 'building' ? 2.55 : (u.isJumping ? 4.8 : Math.max(1.85, (u.def.radius || 0.42) * 3.5)));
+            const pt = r3d.projectToScreen(u.gx, u.gy, elev);
+            if (!pt) continue;
+
+            if (u.deployTimer > 0 && u.maxDeployTimer > 0) {
+                this.drawDeployClock(ctx, pt.x, pt.y + 8, 15, u.deployTimer, u.maxDeployTimer);
+            }
+
+            if (u.hp < u.maxHp || u.def.type === 'building' || (u.shieldHp && u.shieldHp > 0)) {
+                const bw = Math.max(24, Math.min(48, (u.def.radius || 0.4) * 58));
+                this.drawHealthBar(pt.x, pt.y, bw, 4.5, u.hp, u.maxHp, u.team, false);
+                if (u.shieldHp && u.shieldHp > 0) {
+                    this.drawHealthBar(pt.x, pt.y - 6, bw, 3.8, u.shieldHp, u.maxShieldHp || u.shieldHp, 'shield', false);
+                }
+            }
+        }
+
+        // 5. Projected Floating Text (+1 👑, SUDDEN DEATH!, Elixir Warnings)
+        for (const ef of this.effects) {
+            if (ef.type !== 'text') continue;
+            const pt = r3d.projectToScreen(ef.gx, ef.gy, 2.2 + (1 - ef.alpha) * 1.8);
+            if (!pt) continue;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, Math.min(1, ef.alpha));
+            ctx.font = "900 16px 'Lilita One', sans-serif";
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 3.5;
+            ctx.strokeStyle = '#0f172a';
+            ctx.strokeText(ef.text, pt.x, pt.y);
+            ctx.fillStyle = ef.color || '#ffffff';
+            ctx.fillText(ef.text, pt.x, pt.y);
+            ctx.restore();
+        }
     },
 
     drawHealthBar(cx, cy, w, h, hp, maxHp, team, showHpText = false) {

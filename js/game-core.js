@@ -1,6 +1,7 @@
 import { sfx } from './audio.js';
 import { CARD_DEFS, GRID_W, GRID_H } from './cards.js';
 import { APP_VERSION } from './version.js';
+import { Arena3DRenderer } from './renderer-3d.js';
 
 export class ClashGame {
     constructor() {
@@ -15,6 +16,11 @@ export class ClashGame {
         this.canvas = document.getElementById('arena-canvas');
         this.ctx = this.canvas.getContext('2d');
         this.wrapper = document.getElementById('arena-wrapper');
+        this.canvas3d = document.getElementById('arena-3d-canvas');
+        this.renderer3d = null;
+        this.use3D = typeof window !== 'undefined' && typeof window.THREE !== 'undefined' && Boolean(this.canvas3d);
+        const btn3d = document.getElementById('toggle-3d-btn');
+        if (btn3d) btn3d.textContent = this.use3D ? '3D' : '2D';
 
         this.tileSize = 20;
         this.offsetX = 0;
@@ -444,7 +450,43 @@ export class ClashGame {
         }
     }
 
-    // --- ARENA COORDINATES & RESIZING ---
+    // --- ARENA COORDINATES, 3D TOGGLE & RESIZING ---
+    ensure3DRenderer() {
+        if (this.renderer3d) return this.renderer3d.ready;
+        if (!this.canvas3d || typeof window === 'undefined' || !window.THREE) {
+            this.use3D = false;
+            return false;
+        }
+        this.renderer3d = new Arena3DRenderer(this.canvas3d);
+        if (!this.renderer3d.ready) {
+            this.use3D = false;
+            this.canvas3d.classList.add('hidden');
+            const btn3d = document.getElementById('toggle-3d-btn');
+            if (btn3d) btn3d.textContent = '2D';
+            return false;
+        }
+        const rect = this.wrapper.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+            this.renderer3d.resize(rect.width, rect.height);
+        }
+        return true;
+    }
+
+    toggle3DGraphics() {
+        if (!this.ensure3DRenderer()) {
+            this.showToast('3D WebGL auf diesem Gerät nicht verfügbar');
+            return;
+        }
+        this.use3D = !this.use3D;
+        if (this.canvas3d) {
+            this.canvas3d.classList.toggle('hidden', !this.use3D);
+        }
+        const btn3d = document.getElementById('toggle-3d-btn');
+        if (btn3d) btn3d.textContent = this.use3D ? '3D' : '2D';
+        this.resize();
+        if (this.running) this.render();
+    }
+
     resize() {
         const rect = this.wrapper.getBoundingClientRect();
         const dpr = window.devicePixelRatio || 1;
@@ -457,9 +499,17 @@ export class ClashGame {
         this.tileSize = Math.min(scaleX, scaleY);
         this.offsetX = (rect.width - GRID_W * this.tileSize) / 2;
         this.offsetY = (rect.height - GRID_H * this.tileSize) / 2;
+
+        if (this.renderer3d && this.renderer3d.ready) {
+            this.renderer3d.resize(rect.width, rect.height);
+        }
     }
 
     screenToGrid(sx, sy) {
+        if (this.use3D && this.renderer3d && this.renderer3d.ready) {
+            const hit = this.renderer3d.screenToGrid(sx, sy);
+            if (hit) return hit;
+        }
         const rect = this.canvas.getBoundingClientRect();
         const x = sx - rect.left - this.offsetX;
         const y = sy - rect.top - this.offsetY;
