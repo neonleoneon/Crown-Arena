@@ -207,7 +207,9 @@ class CrownArenaTests(unittest.TestCase):
         try:
             res = page.evaluate("""() => {
                 const g = window.game;
-                g.startMatch();
+                // Simulate high King XP from many card upgrades: towers must remain fixed at 3025 / 4824 HP!
+                g.kingXp = 10000;
+                g.startMatch({ mode: 'solo', enemyLevel: 25 });
                 g.update(0.1);
                 g.render();
 
@@ -241,6 +243,8 @@ class CrownArenaTests(unittest.TestCase):
                 return {
                     towerCount: towers.length,
                     allPositiveHp: towers.every(t => t.hp > 0 && t.maxHp > 0),
+                    princessHps: towers.filter(t => t.kind === 'princess').map(t => t.maxHp),
+                    kingHps: towers.filter(t => t.kind === 'king').map(t => t.maxHp),
                     kingCount: towers.filter(t => t.kind === 'king').length,
                     princessCount: towers.filter(t => t.kind === 'princess').length,
                     nonZeroPixels,
@@ -251,6 +255,8 @@ class CrownArenaTests(unittest.TestCase):
 
             self.assertEqual(res["towerCount"], 6)
             self.assertTrue(res["allPositiveHp"])
+            self.assertEqual(res["princessHps"], [3025, 3025, 3025, 3025])
+            self.assertEqual(res["kingHps"], [4824, 4824])
             self.assertEqual(res["kingCount"], 2)
             self.assertEqual(res["princessCount"], 4)
             self.assertGreater(res["nonZeroPixels"], 0)

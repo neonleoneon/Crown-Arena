@@ -61,7 +61,7 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-02 — `v1.0.5`)
+## 4. Current Status (Last Updated: 2026-12-03 — `v1.0.6`)
 - **Completed**:
   - Confirmed live GitHub Pages build working cleanly.
   - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 12 files under `js/`).
@@ -70,10 +70,8 @@
   - Built **real-time Online 1v1 Multiplayer over PeerJS WebRTC** (`v1.0.2`, `js/multiplayer.js`) with 4-digit codes, `?join=XXXX` invite links, mirrored deploys, periodic tower/clock sync, authoritative match-end, live rematch, keep-alive ping, and disconnect forfeit handling.
   - Built **Clash Royale–style startup loading screen** (`v1.0.3`, `index.html`, `styles/main.css`, `js/game-core.js`): custom SVG royal crest, rotating golden sunburst, beveled gold `CROWN ARENA ROYALE` logo, glossy blue stepped progress bar, rotating German pro tips, and fast-track loading for `?join=` invite links.
   - Overhauled **Loading Jingle, Per-Card Sounds/Voice Lines & Audio Unlock** (`v1.0.4`, `js/audio.js`, `js/card-audio.js`, `js/game-core.js`, `js/battle.js`, `index.html`): synchronous iOS/desktop unlock, ~5.45s loading screen, ~2.1s C-major loading jingle, bespoke spawn SFX + formant vocalizations + German voice lines for all 49 cards, Card Detail `🔊 Sound` preview, and Profile `🗣️ Stimmen: AN/AUS` toggle.
-  - Upgraded to **Real-Game-Style Orchestral Main Menu Theme & Web Audio Foley DSP Match SFX** (`v1.0.5`, `js/audio.js`, `js/battle.js`):
-    - Replaced main menu music with an authentic *Clash Royale*–inspired **G-major / E-minor 64-step orchestral theme** (`112 BPM`, warm concert-hall reverb, bouncy pizzicato strings, playful flute/woodwind lead, warm French horn answers, sparkling celesta peaks, and gentle timpani/woodblock pulse).
-    - Rebuilt match sound effects with a **native Web Audio Foley DSP engine** (pre-generated white/pink/brown noise buffers, sweeping biquad filters, punchy sub-bass transients, inharmonic metallic clang partials, high-voltage FM electric arcs, procedural room reverb, dynamics compressor, organic pitch jitter, and subtle left/right lane stereo panning via `gx`).
-    - Added authentic *Clash Royale* battle cues: **Elixir drop bloop** (`playElixirDrop`), **King Tower wake-up cannon pop & horn** (`playKingActivate`), **stadium crowd cheers** on match start / crown / victory, **tower hit masonry thuds** (`playTowerHit`), **Log & Bowler impact crunches**, **Poison bubbling ticks**, and **unit defeat pops/bone clatters** (`playUnitDeath`).
+  - Upgraded to **Real-Game-Style Orchestral Main Menu Theme & Web Audio Foley DSP Match SFX** (`v1.0.5`, `js/audio.js`, `js/battle.js`): G-major/E-minor orchestral main menu theme, native Web Audio foley DSP engine with stereo lane panning, pitch jitter, Elixir drop bloop, King Tower wake-up, crowd cheers, and combat/impact foley.
+  - Fixed **Tower HP Balancing** (`v1.0.6`, `js/battle.js`): removed exponential King XP / card-upgrade tower scaling in `initTowers()` so both player and enemy always have fixed fair tournament-standard tower stats (**3025 HP** Princess Towers, **4824 HP** King Towers, **109** damage) regardless of card upgrades.
 
 ---
 
