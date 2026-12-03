@@ -130,7 +130,7 @@ class CrownArenaTests(unittest.TestCase):
                 };
             }""")
 
-            self.assertEqual(result["cardCount"], 49)
+            self.assertEqual(result["cardCount"], 60)
             self.assertEqual(result["deckLen"], 8)
             self.assertEqual(result["playerName"], "TestKing")
             self.assertTrue(result["freeChestClaimed"])
@@ -267,7 +267,7 @@ class CrownArenaTests(unittest.TestCase):
             if owns:
                 ctx.close()
 
-    def test_deploy_and_render_all_49_cards(self):
+    def test_deploy_and_render_all_60_cards(self):
         ctx, owns, page, errors, failed_local = self._open_game_page()
         try:
             deployed_count = page.evaluate("""async () => {
@@ -292,7 +292,88 @@ class CrownArenaTests(unittest.TestCase):
                 return count;
             }""")
 
-            self.assertEqual(deployed_count, 49)
+            self.assertEqual(deployed_count, 60)
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
+    def test_new_11_cards_special_mechanics(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            res = page.evaluate("""async () => {
+                const { CARD_DEFS } = await import('./js/cards.js');
+                const byId = (id) => CARD_DEFS.find(c => c.id === id);
+                const g = window.game;
+                g.startMatch();
+                g.units = [];
+
+                // 1. Freeze freezes enemy troops & towers
+                const enemyKnight = g.spawnUnit('enemy', byId('knight'), 9, 12, 1);
+                g.deployCard('player', byId('freeze'), 9, 12, 1);
+                const knightFrozen = enemyKnight.freezeTimer > 3.0;
+
+                // 2. Tornado pulls enemy troops toward center
+                const enemyGiant = g.spawnUnit('enemy', byId('giant'), 12, 12, 1);
+                enemyGiant.deployTimer = 0;
+                const distBefore = Math.hypot(enemyGiant.gx - 9, enemyGiant.gy - 12);
+                g.deployCard('player', byId('tornado'), 9, 12, 1);
+                for (let i = 0; i < 6; i++) g.update(0.1);
+                const distAfter = Math.hypot(enemyGiant.gx - 9, enemyGiant.gy - 12);
+
+                // 3. Lightning strikes top-3 highest-HP targets
+                g.units = [];
+                const t1 = g.spawnUnit('enemy', byId('giant'), 9, 12, 1);
+                const t2 = g.spawnUnit('enemy', byId('knight'), 9.5, 12, 1);
+                const t3 = g.spawnUnit('enemy', byId('archers'), 8.5, 12, 1);
+                const t4 = g.spawnUnit('enemy', byId('firespirit'), 9, 12.5, 1);
+                const hp4Before = t4.hp;
+                g.deployCard('player', byId('lightning'), 9, 12, 1);
+                const lightningHitTop3Only = (t1.hp < t1.maxHp) && (t2.hp < t2.maxHp) && (t3.hp <= 0) && (t4.hp === hp4Before);
+
+                // 4. Night Witch spawns Bats periodically & on death
+                g.units = [];
+                const nw = g.spawnUnit('player', byId('nightwitch'), 9, 22, 1);
+                nw.deployTimer = 0;
+                g.damageEntity(nw, nw.hp + 50);
+                const batsSpawnedOnDeath = g.units.filter(u => u.def.id === 'bat').length;
+
+                // 5. Fire Spirit kamikaze self-destructs on attack
+                g.units = [];
+                const fs = g.spawnUnit('player', byId('firespirit'), 9, 20, 1);
+                fs.deployTimer = 0;
+                fs.cooldown = 0;
+                const foe = g.spawnUnit('enemy', byId('knight'), 9, 19.2, 1);
+                const foeHpBefore = foe.hp;
+                g.performAttack(fs, foe);
+                const fireSpiritExploded = fs.hp === 0 && foe.hp < foeHpBefore;
+
+                // 6. Electro Dragon chains lightning across 3 targets
+                g.units = [];
+                const ed = g.spawnUnit('player', byId('electrodragon'), 9, 20, 1);
+                const e1 = g.spawnUnit('enemy', byId('knight'), 9, 18, 1);
+                const e2 = g.spawnUnit('enemy', byId('knight'), 10.5, 18, 1);
+                const e3 = g.spawnUnit('enemy', byId('knight'), 12.0, 18, 1);
+                g.performAttack(ed, e1);
+                const edragChained3 = (e1.hp < e1.maxHp) && (e2.hp < e2.maxHp) && (e3.hp < e3.maxHp);
+
+                g.render();
+                return {
+                    knightFrozen,
+                    tornadoPulled: distAfter < distBefore,
+                    lightningHitTop3Only,
+                    batsSpawnedOnDeath,
+                    fireSpiritExploded,
+                    edragChained3,
+                };
+            }""")
+
+            self.assertTrue(res["knightFrozen"])
+            self.assertTrue(res["tornadoPulled"])
+            self.assertTrue(res["lightningHitTop3Only"])
+            self.assertEqual(res["batsSpawnedOnDeath"], 2)
+            self.assertTrue(res["fireSpiritExploded"])
+            self.assertTrue(res["edragChained3"])
             self._assert_clean(errors, failed_local)
         finally:
             if owns:
@@ -759,9 +840,9 @@ class CrownArenaTests(unittest.TestCase):
                 };
             }""")
 
-            self.assertEqual(res["totalCards"], 49)
+            self.assertEqual(res["totalCards"], 60)
             self.assertEqual(res["missing"], [])
-            self.assertGreaterEqual(res["voiceLineCount"], 30)
+            self.assertGreaterEqual(res["voiceLineCount"], 38)
             self.assertTrue(res["toggledVoice"])
             self.assertTrue(res["audioUnlocked"])
             self.assertEqual(res["lobbyThemeStyle"], "royal_orchestral_g_major")

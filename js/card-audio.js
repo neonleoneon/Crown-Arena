@@ -1,4 +1,4 @@
-// --- PER-CARD BESPOKE SPAWN SFX, FORMANT VOCALIZATIONS & VOICE LINES (ALL 49 CARDS + TOKENS) ---
+// --- PER-CARD BESPOKE SPAWN SFX, FORMANT VOCALIZATIONS & VOICE LINES (ALL 60 CARDS + TOKENS) ---
 
 // Helper to schedule tiny delayed sound cues cleanly without overlapping errors
 function cue(ms, fn) {
@@ -607,6 +607,136 @@ export const CARD_AUDIO_PROFILES = {
         }
     },
 
+    // ================= 11 NEW CARDS (v1.0.7 — 60 TOTAL) =================
+    freeze: {
+        attackStyle: 'iceshard',
+        voiceLine: 'Eingefroren!',
+        voicePitch: 1.15,
+        voiceRate: 1.0,
+        playSpawn(sfx) {
+            sfx.playChime(['C6', 'E6', 'G6', 'B6'], '4n', -10);
+            sfx.playWhoosh('4n', 4200, -11);
+            cue(120, () => sfx.playChime(['G6', 'B6', 'D7'], '4n', -11));
+        }
+    },
+    tornado: {
+        attackStyle: 'magicorb',
+        voiceLine: null,
+        playSpawn(sfx) {
+            sfx.playWhoosh('4n', 900, -9);
+            sfx.playPitchSlide(220, 740, 0.45, 'sine', -12);
+            cue(180, () => sfx.playWhoosh('4n', 1900, -10));
+            cue(360, () => sfx.playPitchSlide(740, 260, 0.35, 'triangle', -13));
+        }
+    },
+    lightning: {
+        attackStyle: 'lightning',
+        voiceLine: null,
+        playSpawn(sfx) {
+            sfx.playTimpani('C1', '4n', -5);
+            sfx.playZapTone(['E6', 'B6'], '16n', -8);
+            cue(130, () => sfx.playZapTone(['G#6', 'E7'], '16n', -9));
+            cue(260, () => {
+                sfx.playBrownNoise('4n', -7);
+                sfx.playZapTone(['C6', 'G6'], '8n', -8);
+            });
+        }
+    },
+    darkprince: {
+        attackStyle: 'club',
+        voiceLine: 'Für die Finsternis!',
+        voicePitch: 0.72,
+        voiceRate: 1.05,
+        playSpawn(sfx) {
+            sfx.playBrass('D4', '32n', -11);
+            cue(75, () => sfx.playBrass('F4', '32n', -10));
+            cue(150, () => {
+                sfx.playBrass(['D4', 'A4', 'D5'], '8n', -9);
+                sfx.playMetal('C3', '16n', -11);
+            });
+        }
+    },
+    electrodragon: {
+        attackStyle: 'lightning',
+        voiceLine: 'Bzzzt!',
+        voicePitch: 1.25,
+        voiceRate: 1.18,
+        playSpawn(sfx) {
+            sfx.playWhoosh('8n', 1100, -12);
+            sfx.playZapTone(['A5', 'E6'], '16n', -10);
+            cue(120, () => sfx.playFormantGrunt({ f0: 290, f1: 680, f2: 1850, dur: 0.2, pitchEnd: 380 }));
+        }
+    },
+    ramrider: {
+        attackStyle: 'club',
+        voiceLine: 'Volle Fahrt!',
+        voicePitch: 1.22,
+        voiceRate: 1.16,
+        playSpawn(sfx) {
+            playLegendarySting(sfx, 'A5', 'E6', 'A6');
+            sfx.playTimpani('E2', '16n', -8);
+            cue(90, () => sfx.playFormantGrunt({ f0: 260, f1: 720, f2: 1650, dur: 0.22, pitchEnd: 350 }));
+            cue(180, () => sfx.playBrass(['E4', 'B4'], '8n', -12));
+        }
+    },
+    nightwitch: {
+        attackStyle: 'axe',
+        voiceLine: 'Fliegt, meine Lieben!',
+        voicePitch: 1.14,
+        voiceRate: 1.04,
+        playSpawn(sfx) {
+            playLegendarySting(sfx, 'D5', 'F5', 'A5');
+            sfx.playChime(['A5', 'C6', 'E6'], '8n', -12);
+            cue(110, () => sfx.playPitchSlide(780, 1280, 0.1, 'triangle', -14));
+            cue(180, () => sfx.playFormantGrunt({ f0: 310, f1: 660, f2: 1950, dur: 0.2, pitchEnd: 250 }));
+        }
+    },
+    dartgoblin: {
+        attackStyle: 'arrow',
+        voiceLine: 'Pffft-pffft!',
+        voicePitch: 1.55,
+        voiceRate: 1.35,
+        playSpawn(sfx) {
+            sfx.playTimpani('G2', '32n', -11);
+            cue(65, () => sfx.playTimpani('D3', '32n', -11));
+            cue(130, () => sfx.playPitchSlide(520, 1180, 0.08, 'triangle', -13));
+            cue(200, () => sfx.playFormantGrunt({ f0: 470, f1: 820, f2: 2300, dur: 0.12, pitchEnd: 560 }));
+        }
+    },
+    royalgiant: {
+        attackStyle: 'cannon',
+        voiceLine: 'Feuer frei!',
+        voicePitch: 0.62,
+        voiceRate: 0.88,
+        playSpawn(sfx) {
+            sfx.playTimpani('C2', '8n', -6);
+            sfx.playMetal('G2', '16n', -11);
+            cue(120, () => sfx.playFormantGrunt({ f0: 112, f1: 430, f2: 960, dur: 0.28, pitchEnd: 92 }));
+            cue(200, () => sfx.playBrass(['C3', 'G3'], '8n', -11));
+        }
+    },
+    firespirit: {
+        attackStyle: 'fireorb',
+        voiceLine: 'Huiii!',
+        voicePitch: 1.75,
+        voiceRate: 1.35,
+        playSpawn(sfx) {
+            sfx.playWhoosh('16n', 2200, -12);
+            sfx.playPitchSlide(540, 1340, 0.14, 'sine', -12);
+        }
+    },
+    bombtower: {
+        attackStyle: 'mortar_shell',
+        voiceLine: 'Achtung, Bombe!',
+        voicePitch: 1.1,
+        voiceRate: 1.12,
+        playSpawn(sfx) {
+            sfx.playTimpani('D2', '8n', -7);
+            sfx.playMetal('A3', '16n', -13);
+            cue(120, () => sfx.playWhoosh('8n', 3300, -13)); // Burning fuse!
+        }
+    },
+
     // ================= SUB-UNITS / TOKENS =================
     goblin: {
         attackStyle: 'claws',
@@ -620,6 +750,13 @@ export const CARD_AUDIO_PROFILES = {
         voiceLine: null,
         playSpawn(sfx) {
             sfx.playChime('D6', '32n', -19);
+        }
+    },
+    bat: {
+        attackStyle: 'claws',
+        voiceLine: null,
+        playSpawn(sfx) {
+            sfx.playPitchSlide(920, 1480, 0.08, 'sine', -17);
         }
     },
     lavapup: {

@@ -205,6 +205,59 @@ export function attachRendererMethods(ClashGame) {
             }
         }
 
+        // 4b. Freeze Spell Ice Zones
+        for (const fz of (this.freezeZones || [])) {
+            const fx = fz.gx * ts;
+            const fy = fz.gy * ts;
+            const fr = fz.radius * ts;
+            const fade = Math.min(1, fz.timer / 0.6);
+            ctx.save();
+            ctx.globalAlpha = fade;
+            ctx.fillStyle = 'rgba(125, 211, 252, 0.28)';
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            // Frost crystal star lines
+            ctx.strokeStyle = 'rgba(224, 242, 254, 0.65)';
+            ctx.lineWidth = 1.5;
+            for (let cIdx = 0; cIdx < 6; cIdx++) {
+                const a = (cIdx / 6) * Math.PI * 2;
+                ctx.beginPath();
+                ctx.moveTo(fx, fy);
+                ctx.lineTo(fx + Math.cos(a) * fr * 0.72, fy + Math.sin(a) * fr * 0.72);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // 4c. Tornado Swirling Vortex Zones
+        for (const tz of (this.tornadoZones || [])) {
+            const tx = tz.gx * ts;
+            const ty = tz.gy * ts;
+            const tr = tz.radius * ts;
+            const spin = tz.spin || 0;
+            ctx.save();
+            ctx.fillStyle = 'rgba(45, 212, 191, 0.16)';
+            ctx.strokeStyle = 'rgba(94, 234, 212, 0.75)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            for (let ring = 1; ring <= 3; ring++) {
+                const rr = tr * (ring / 3.4);
+                ctx.strokeStyle = ring === 1 ? '#ccfbf1' : 'rgba(94, 234, 212, 0.75)';
+                ctx.lineWidth = 2.4;
+                ctx.beginPath();
+                ctx.arc(tx, ty, rr, spin + ring * 1.4, spin + ring * 1.4 + Math.PI * 1.15);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
         // 5. Rolling Logs
         for (const lg of this.logs) {
             const lx = lg.gx * ts;
@@ -1041,6 +1094,28 @@ export function attachRendererMethods(ClashGame) {
                 ctx.lineTo(m2x, m2y);
                 ctx.lineTo(ex, ey);
                 ctx.stroke();
+            } else if (ef.type === 'chain_bolt') {
+                const sx = ef.sx * ts;
+                const sy = ef.sy * ts;
+                const tx = ef.tx * ts;
+                const ty = ef.ty * ts;
+                const mx = (sx + tx) / 2 + (Math.random() - 0.5) * 16;
+                const my = (sy + ty) / 2 + (Math.random() - 0.5) * 16;
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 5.5;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(sx, sy);
+                ctx.lineTo(mx, my);
+                ctx.lineTo(tx, ty);
+                ctx.stroke();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.moveTo(sx, sy);
+                ctx.lineTo(mx, my);
+                ctx.lineTo(tx, ty);
+                ctx.stroke();
             } else if (ef.type === 'trail') {
                 const tR = ef.radius * ts;
                 const tGrad = ctx.createRadialGradient(ex, ey, 1, ex, ey, tR);
@@ -1063,13 +1138,13 @@ export function attachRendererMethods(ClashGame) {
             } else if (ef.type === 'dirt') {
                 ctx.fillStyle = ef.color;
                 ctx.beginPath();
-                ctx.arc(ex, ey, ef.radius * ts, 0, Math.PI * 2);
+                ctx.arc(ex, ey, Math.max(0.5, ef.radius * ts), 0, Math.PI * 2);
                 ctx.fill();
             } else {
                 ctx.strokeStyle = ef.color;
                 ctx.lineWidth = 3.2;
                 ctx.beginPath();
-                ctx.arc(ex, ey, ef.radius * ts, 0, Math.PI * 2);
+                ctx.arc(ex, ey, Math.max(0.5, ef.radius * ts), 0, Math.PI * 2);
                 ctx.stroke();
             }
             ctx.restore();
@@ -1326,6 +1401,24 @@ export function attachRendererMethods(ClashGame) {
             ctx.strokeStyle = '#facc15';
             ctx.lineWidth = 2;
             ctx.stroke();
+        } else if (u.def.id === 'bombtower') {
+            // Stone Watchtower + Bomber Skeleton holding a live lit Bomb!
+            ctx.fillStyle = flash ? '#ffffff' : '#64748b';
+            ctx.beginPath();
+            ctx.roundRect(cx - r * 0.92, cy - r * 0.55, r * 1.84, r * 1.2, 6);
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.fillStyle = u.team === 'player' ? '#2563eb' : '#dc2626';
+            ctx.fillRect(cx - r * 0.72, cy - r * 0.65, r * 1.44, r * 0.25);
+            // Bomber skull on top + black bomb with orange spark
+            this.draw3DSphere(ctx, cx, cy - r * 0.85, r * 0.42, '#f8fafc', '#e2e8f0', '#94a3b8');
+            this.draw3DSphere(ctx, cx + r * 0.55, cy - r * 0.9, r * 0.34, '#475569', '#1e293b', '#020617', '#f97316');
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(cx + r * 0.55, cy - r * 1.28, 3, 0, Math.PI * 2);
+            ctx.fill();
         }
         ctx.restore();
     },
@@ -1984,6 +2077,107 @@ export function attachRendererMethods(ClashGame) {
                 ctx.fillStyle = '#b45309';
                 ctx.fillRect(cx + r * 0.68, cy - r * 1.15 + bob, 3, r * 1.5);
             }
+        } else if (id === 'darkprince') {
+            // Black Armored Bucket Helmet + Spiked Mace + Iron Shield
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(cx - r * 0.52, cy - r * 1.02 + bob, r * 1.04, r * 0.62);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(cx - r * 0.36, cy - r * 0.72 + bob, r * 0.72, 2.5);
+            if (u.shieldHp && u.shieldHp > 0) {
+                this.draw3DSphere(ctx, cx - r * 0.82, cy + bob, r * 0.52, '#64748b', '#334155', '#0f172a', '#cbd5e1');
+            }
+            this.draw3DSphere(ctx, cx + r * 0.85, cy - r * 0.55 + bob, r * 0.36, '#94a3b8', '#475569', '#0f172a', '#facc15');
+        } else if (id === 'electrodragon') {
+            // Electric Cyan Dragon Wings + Glowing Lightning Horns
+            const flap = Math.sin(nowSec * 16) * r * 0.38;
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.moveTo(cx - r * 0.35, cy - r * 0.2 + bob);
+            ctx.lineTo(cx - r * 1.5, cy - r * 0.9 + flap + bob);
+            ctx.lineTo(cx - r * 1.1, cy + r * 0.25 + bob);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(cx + r * 0.35, cy - r * 0.2 + bob);
+            ctx.lineTo(cx + r * 1.5, cy - r * 0.9 + flap + bob);
+            ctx.lineTo(cx + r * 1.1, cy + r * 0.25 + bob);
+            ctx.fill();
+            this.draw3DSphere(ctx, cx, cy - r * 0.35 + bob, r * 0.55, '#bae6fd', '#38bdf8', '#0369a1', '#ffffff');
+        } else if (id === 'ramrider') {
+            // Charging Ram Horns + Rider with Golden Snare Bola
+            ctx.strokeStyle = '#fef3c7';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(cx - r * 0.58, cy - r * 0.32 + bob, r * 0.34, Math.PI * 0.5, Math.PI * 1.8);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx + r * 0.58, cy - r * 0.32 + bob, r * 0.34, -Math.PI * 0.8, Math.PI * 0.5);
+            ctx.stroke();
+            this.draw3DSphere(ctx, cx + r * 0.82, cy - r * 0.65 + bob, r * 0.28, '#fef08a', '#f59e0b', '#b45309');
+        } else if (id === 'nightwitch') {
+            // Dark Hood + Glowing Purple Battle-Axe Staff
+            ctx.fillStyle = '#3b0764';
+            ctx.beginPath();
+            ctx.arc(cx, cy - r * 0.66 + bob, r * 0.58, Math.PI, 0);
+            ctx.fill();
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(cx + r * 0.72, cy - r * 1.25 + bob, 3.2, r * 1.65);
+            ctx.fillStyle = '#e879f9';
+            ctx.beginPath();
+            ctx.arc(cx + r * 0.76, cy - r * 1.05 + bob, r * 0.34, -Math.PI * 0.5, Math.PI * 0.5);
+            ctx.fill();
+        } else if (id === 'dartgoblin') {
+            // Tribal Wooden Mask + Long Bamboo Blowpipe!
+            ctx.fillStyle = '#92400e';
+            ctx.fillRect(cx - r * 0.45, cy - r * 0.92 + bob, r * 0.9, r * 0.58);
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(cx - r * 0.25, cy - r * 0.72 + bob, 3, 3);
+            ctx.fillRect(cx + r * 0.12, cy - r * 0.72 + bob, 3, 3);
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(cx + r * 0.55, cy - r * 0.55 + bob, r * 1.15, 3.5);
+        } else if (id === 'royalgiant') {
+            // Golden Crown + Massive Shoulder Iron Cannon!
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(cx - r * 0.45, cy - r * 1.05 + bob, r * 0.9, r * 0.32);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(cx + r * 0.35, cy - r * 0.75 + bob, r * 0.85, r * 0.52);
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 1.6;
+            ctx.strokeRect(cx + r * 0.35, cy - r * 0.75 + bob, r * 0.85, r * 0.52);
+        } else if (id === 'firespirit') {
+            // Glowing Blazing Ember Body + Bright Flame Crown!
+            this.draw3DSphere(ctx, cx, cy - r * 0.15 + bob, r * 0.78, '#fef08a', '#f97316', '#dc2626', '#fde047');
+        } else if (id === 'bat') {
+            // Fast Flapping Purple Bat Wings!
+            const flap = Math.sin(nowSec * 22) * r * 0.5;
+            ctx.fillStyle = '#581c87';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + bob);
+            ctx.lineTo(cx - r * 1.35, cy - r * 0.5 + flap + bob);
+            ctx.lineTo(cx - r * 0.7, cy + r * 0.4 + bob);
+            ctx.moveTo(cx, cy + bob);
+            ctx.lineTo(cx + r * 1.35, cy - r * 0.5 + flap + bob);
+            ctx.lineTo(cx + r * 0.7, cy + r * 0.4 + bob);
+            ctx.fill();
+        }
+
+        // Golden Charge Speed Aura (Dark Prince & Ram Rider)
+        if (u.isCharged) {
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.9)';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(cx, cy + bob, r * 1.15, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        // Translucent Ice Block Shell when Frozen by Freeze Spell!
+        if (u.freezeTimer > 0) {
+            ctx.fillStyle = 'rgba(125, 211, 252, 0.45)';
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(cx - r * 0.95, cy - r * 1.1, r * 1.9, r * 1.85, 6);
+            ctx.fill();
+            ctx.stroke();
         }
         ctx.restore();
     },

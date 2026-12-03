@@ -632,7 +632,10 @@ export function attachProgressionMethods(ClashGame) {
             spell_log: 'Zauber',
             spell_barrel: 'Zauber',
             spell_poison: 'Zauber',
-            spell_graveyard: 'Zauber'
+            spell_graveyard: 'Zauber',
+            spell_freeze: 'Zauber',
+            spell_tornado: 'Zauber',
+            spell_lightning: 'Zauber'
         };
 
         document.getElementById('cd-name').textContent = card.name;

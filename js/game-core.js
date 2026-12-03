@@ -110,6 +110,8 @@ export class ClashGame {
         this.rageZones = [];
         this.poisonZones = [];
         this.graveyards = [];
+        this.freezeZones = [];
+        this.tornadoZones = [];
 
         this.loadingTimers = [];
         this.loadingDismissed = false;
@@ -137,8 +139,8 @@ export class ClashGame {
             'Tipp: Kontere schwere Tanks wie Golem oder P.E.K.K.A. mit Schwarm-Truppen oder dem Infernoturm!',
             'Tipp: Zerstöre zuerst einen Prinzessinnenturm, um Truppen direkt auf der gegnerischen Seite zu setzen!',
             'Tipp: Spiele über 🌐 Online 1v1 mit einem 4-stelligen Lobby-Code live gegen deine Freunde!',
-            'Tipp: Im Sudden Death gewinnt der Erste, der einen Turm zerstört!',
-            'Tipp: Jede der 49 Karten hat ihren eigenen Spawn-Sound & Spruch – teste sie im Karten-Deck!'
+            'Tipp: Ziehe feindliche Truppen mit dem Tornado zusammen oder friere Türme mit Frost ein!',
+            'Tipp: Jede der 60 Karten hat ihren eigenen Spawn-Sound & Spruch – teste sie im Karten-Deck!'
         ];
         if (tipEl) {
             tipEl.textContent = tips[Math.floor(Math.random() * tips.length)];
@@ -212,7 +214,7 @@ export class ClashGame {
             ]
             : [
                 { ms: 80, pct: 15, text: 'Verbinde mit Arena...' },
-                { ms: 650, pct: 42, text: 'Lade 49 Karten & Stimmen...' },
+                { ms: 650, pct: 42, text: 'Lade 60 Karten & Stimmen...' },
                 { ms: 1550, pct: 50, text: 'Lade Arena-Audio & Effekte...' },
                 { ms: 2600, pct: 75, text: 'Bereite Arenatürme vor...' },
                 { ms: 3550, pct: 86, text: 'Synchronisiere Decks & Clan...' },
