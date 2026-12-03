@@ -1,6 +1,6 @@
 // --- REAL 3D WEBGL ARENA RENDERER (Three.js) ---
 import { GRID_W, GRID_H, RIVER_Y, BRIDGE_LEFT_X, BRIDGE_RIGHT_X } from './cards.js';
-import { buildTower3D, buildBuilding3D, buildTroop3D, buildProjectile3D, getMat } from './models-3d.js';
+import { buildTower3D, buildBuilding3D, buildTroop3D, buildProjectile3D, getMat, parseHexColor } from './models-3d.js';
 
 export class Arena3DRenderer {
     constructor(canvasEl) {
@@ -47,12 +47,16 @@ export class Arena3DRenderer {
             this.renderer.shadowMap.enabled = true;
             this.renderer.shadowMap.type = THREE.PCFShadowMap;
             if (THREE.sRGBEncoding) this.renderer.outputEncoding = THREE.sRGBEncoding;
+            if (THREE.ACESFilmicToneMapping) {
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 0.84;
+            }
 
             window.addEventListener('beforeunload', () => this.dispose(), { once: true });
 
             this.scene = new THREE.Scene();
-            this.scene.background = new THREE.Color(0x1e3a5f);
-            this.scene.fog = new THREE.Fog(0x1e3a5f, 44, 78);
+            this.scene.background = new THREE.Color(0x111f36);
+            this.scene.fog = new THREE.Fog(0x111f36, 46, 82);
 
             this.camera = new THREE.PerspectiveCamera(42, 400 / 700, 0.5, 130);
             this.raycaster = new THREE.Raycaster();
@@ -84,12 +88,12 @@ export class Arena3DRenderer {
     _setupLighting() {
         const THREE = window.THREE;
 
-        // Warm royal sky + lush grass bounce light
-        const hemi = new THREE.HemisphereLight(0xdbeafe, 0x3f6b2c, 0.85);
+        // Balanced royal twilight sky + deep grass bounce (matches rich 2D contrast without washing out)
+        const hemi = new THREE.HemisphereLight(0xa8c5e8, 0x1b3016, 0.48);
         this.scene.add(hemi);
 
-        // Golden-hour sunlight casting real-time 3D shadows across the arena!
-        const sun = new THREE.DirectionalLight(0xfff6e5, 1.25);
+        // Warm directional sunlight casting crisp 3D shadows across the arena
+        const sun = new THREE.DirectionalLight(0xffe8c6, 0.88);
         sun.position.set(22, 34, 24);
         sun.castShadow = true;
         const shadowSize = this.isSoftwareWebGL ? 512 : 1024;
@@ -106,8 +110,8 @@ export class Arena3DRenderer {
         this.scene.add(sun);
         this.scene.add(sun.target);
 
-        // Cool royal rim light from opposite side for crisp metallic armor highlights
-        const rim = new THREE.DirectionalLight(0x60a5fa, 0.35);
+        // Subtle cool rim light from opposite side for metallic armor edges
+        const rim = new THREE.DirectionalLight(0x4f86c6, 0.24);
         rim.position.set(-10, 18, 4);
         this.scene.add(rim);
     }
@@ -122,21 +126,36 @@ export class Arena3DRenderer {
         const tw = c.width / GRID_W;
         const th = c.height / GRID_H;
 
+        // Rich 2D-matched emerald checkerboard turf with subtle organic grass grain
         for (let gx = 0; gx < GRID_W; gx++) {
             for (let gy = 0; gy < GRID_H; gy++) {
                 const alt = (gx + gy) % 2 === 0;
-                ctx.fillStyle = alt ? '#64b044' : '#579f3a';
+                ctx.fillStyle = alt ? '#417b2f' : '#386d28';
                 ctx.fillRect(gx * tw, gy * th, tw + 0.5, th + 0.5);
+                // Subtle tuft speckles
+                ctx.fillStyle = alt ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.05)';
+                ctx.fillRect(gx * tw + 4, gy * th + 6, 4, 2);
+                ctx.fillRect(gx * tw + tw * 0.55, gy * th + th * 0.6, 5, 2);
             }
         }
 
         // Cobblestone royal lane paths connecting King, Princesses & Bridges!
-        ctx.fillStyle = '#c8b38a';
         const drawPath = (x, y, w, h) => {
-            ctx.fillRect(x * tw, y * th, w * tw, h * th);
-            ctx.strokeStyle = 'rgba(120, 90, 50, 0.32)';
+            const px = x * tw, py = y * th, pw = w * tw, ph = h * th;
+            ctx.fillStyle = '#9c8660';
+            ctx.fillRect(px, py, pw, ph);
+            // Individual cobblestone flagstone seams
+            ctx.strokeStyle = 'rgba(65, 48, 28, 0.35)';
+            ctx.lineWidth = 1.5;
+            for (let sy = py; sy < py + ph; sy += 16) {
+                ctx.beginPath();
+                ctx.moveTo(px, sy);
+                ctx.lineTo(px + pw, sy);
+                ctx.stroke();
+            }
+            ctx.strokeStyle = 'rgba(55, 40, 22, 0.45)';
             ctx.lineWidth = 2;
-            ctx.strokeRect(x * tw, y * th, w * tw, h * th);
+            ctx.strokeRect(px, py, pw, ph);
         };
         drawPath(BRIDGE_LEFT_X - 0.85, 5.5, 1.7, 21.0);
         drawPath(BRIDGE_RIGHT_X - 0.85, 5.5, 1.7, 21.0);
@@ -159,17 +178,17 @@ export class Arena3DRenderer {
         // Outer dark castle courtyard floor
         const outerFloor = new THREE.Mesh(
             new THREE.PlaneGeometry(70, 90),
-            getMat(0x274c2a, { roughness: 0.95 })
+            getMat(0x1b331d, { roughness: 0.96 })
         );
         outerFloor.rotation.x = -Math.PI / 2;
         outerFloor.position.set(GRID_W / 2, -0.55, GRID_H / 2);
         env.add(outerFloor);
 
-        // Split grass turf into North & South halves so the sunken 3D River sits naturally between them!
+        // Textured royal arena grass & cobblestone turf
         const grassTex = this._createArenaGrassTexture();
         const grassMat = new THREE.MeshStandardMaterial({
             map: grassTex,
-            roughness: 0.88,
+            roughness: 0.92,
             metalness: 0.02
         });
 
@@ -178,24 +197,24 @@ export class Arena3DRenderer {
         turf.receiveShadow = true;
         env.add(turf);
 
-        // Sunken Shimmering 3D River!
+        // Sunken Deep Shimmering 3D River!
         const riverBed = new THREE.Mesh(
             new THREE.BoxGeometry(GRID_W + 0.4, 0.12, 2.2),
-            getMat(0x0c4a6e, { roughness: 0.9 })
+            getMat(0x082f49, { roughness: 0.92 })
         );
         riverBed.position.set(GRID_W / 2, -0.02, RIVER_Y);
         env.add(riverBed);
 
         this.waterMesh = new THREE.Mesh(
             new THREE.BoxGeometry(GRID_W + 0.2, 0.14, 1.92),
-            getMat(0x0ea5e9, { roughness: 0.18, metalness: 0.25, emissive: 0x0369a1, emissiveIntensity: 0.25, transparent: true, opacity: 0.88 })
+            getMat(0x0284c7, { roughness: 0.22, metalness: 0.28, emissive: 0x075985, emissiveIntensity: 0.22, transparent: true, opacity: 0.9 })
         );
         this.waterMesh.position.set(GRID_W / 2, 0.02, RIVER_Y);
         this.waterMesh.receiveShadow = true;
         env.add(this.waterMesh);
 
-        // Stone riverbanks
-        const bankMat = getMat(0x64748b, { roughness: 0.9, flatShading: true });
+        // Textured stone riverbanks
+        const bankMat = getMat(0x64748b, { roughness: 0.9, tex: 'stone', bumpScale: 0.08 });
         for (const zOff of [-1.05, 1.05]) {
             const bank = new THREE.Mesh(new THREE.BoxGeometry(GRID_W + 0.4, 0.22, 0.24), bankMat);
             bank.position.set(GRID_W / 2, 0.05, RIVER_Y + zOff);
@@ -203,27 +222,26 @@ export class Arena3DRenderer {
             env.add(bank);
         }
 
-        // Two Detailed 3D Wooden Arch Bridges!
-        const plankMat = getMat(0xb45309, { roughness: 0.82 });
-        const railMat = getMat(0x78350f, { roughness: 0.85 });
+        // Two Detailed Textured Oak 3D Arch Bridges!
+        const plankMat = getMat(0x92400e, { roughness: 0.85, tex: 'wood', bumpScale: 0.08 });
+        const railMat = getMat(0x5c2808, { roughness: 0.88, tex: 'wood', bumpScale: 0.07 });
         for (const bx of [BRIDGE_LEFT_X, BRIDGE_RIGHT_X]) {
             const bridge = new THREE.Group();
             bridge.position.set(bx, 0.12, RIVER_Y);
             for (let p = -3; p <= 3; p++) {
-                const plank = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.16, 0.34), plankMat);
+                const plank = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.16, 0.34), plankMat);
                 plank.position.set(0, Math.cos(p * 0.32) * 0.12, p * 0.38);
                 plank.castShadow = true;
                 plank.receiveShadow = true;
                 bridge.add(plank);
             }
-            // Side rails & timber posts
-            for (const sx of [-1.12, 1.12]) {
+            for (const sx of [-1.14, 1.14]) {
                 const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 2.75), railMat);
                 rail.position.set(sx, 0.3, 0);
                 rail.castShadow = true;
                 bridge.add(rail);
                 for (const sz of [-1.15, 0, 1.15]) {
-                    const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.52, 0.2), railMat);
+                    const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.54, 0.22), railMat);
                     post.position.set(sx, 0.22, sz);
                     post.castShadow = true;
                     bridge.add(post);
@@ -232,17 +250,17 @@ export class Arena3DRenderer {
             env.add(bridge);
         }
 
-        // Extruded Medieval Stone Perimeter Walls around the Arena
-        const wallMat = getMat(0x78716c, { roughness: 0.9, flatShading: true });
-        const wallCap = getMat(0xa8a29e, { roughness: 0.85, flatShading: true });
+        // Textured Medieval Stone Perimeter Walls around the Arena
+        const wallMat = getMat(0x64748b, { roughness: 0.92, tex: 'stone', bumpScale: 0.09 });
+        const wallCap = getMat(0x94a3b8, { roughness: 0.85, tex: 'stone', bumpScale: 0.07 });
         const addWall = (x, z, w, d, h = 1.1) => {
             const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
             m.position.set(x, h / 2 - 0.1, z);
             m.castShadow = true;
             m.receiveShadow = true;
             env.add(m);
-            const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.16, d + 0.12), wallCap);
-            cap.position.set(x, h - 0.05, z);
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.18, d + 0.14), wallCap);
+            cap.position.set(x, h - 0.04, z);
             env.add(cap);
         };
         addWall(-0.55, GRID_H / 2, 0.9, GRID_H + 1.8, 1.15);
@@ -253,13 +271,13 @@ export class Arena3DRenderer {
         // Corner Castle Pillars + Flickering 3D Glowing Torches!
         this.torches = [];
         for (const [tx, tz] of [[-0.55, -0.55], [GRID_W + 0.55, -0.55], [-0.55, GRID_H + 0.55], [GRID_W + 0.55, GRID_H + 0.55]]) {
-            const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, 1.4), wallCap);
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.2, 1.42), wallCap);
             pillar.position.set(tx, 1.0, tz);
             pillar.castShadow = true;
             env.add(pillar);
             const flame = new THREE.Mesh(
                 new THREE.ConeGeometry(0.32, 0.85, 7),
-                getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 1.6 })
+                getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 1.8 })
             );
             flame.position.set(tx, 2.55, tz);
             env.add(flame);
@@ -465,8 +483,9 @@ export class Arena3DRenderer {
             }
         );
 
-        // 3. Sync All 3D Projectiles with Parabolic Arcs!
+        // 3. Sync All 3D Projectiles with Parabolic Arcs & Flight Pitch!
         let pIdx = 0;
+        const projTrails = [];
         this._syncMap(
             this.projMeshes,
             game.projectiles,
@@ -479,28 +498,37 @@ export class Arena3DRenderer {
                 const tx = p.targetUnit ? p.targetUnit.gx : (p.tx ?? p.x);
                 const ty = p.targetUnit ? p.targetUnit.gy : (p.ty ?? p.y);
                 let arcY = 1.15;
+                let prog = 0.5;
+                let peak = 1.4;
                 if (p.sx !== undefined && p.sy !== undefined) {
                     const totalD = Math.max(0.1, Math.hypot(tx - p.sx, ty - p.sy));
                     const curD = Math.hypot(p.x - p.sx, p.y - p.sy);
-                    const prog = Math.max(0, Math.min(1, curD / totalD));
-                    const peak = (p.kind === 'fireball' || p.kind === 'barrel') ? 5.2
-                        : (p.style === 'mortar_shell' || p.style === 'bomb' ? 4.2 : 1.4);
+                    prog = Math.max(0, Math.min(1, curD / totalD));
+                    peak = (p.kind === 'fireball' || p.kind === 'barrel') ? 4.8
+                        : (p.style === 'mortar_shell' || p.style === 'bomb' ? 3.8 : 1.4);
                     arcY = 0.8 + Math.sin(prog * Math.PI) * peak;
                 }
                 mesh.position.set(p.x, arcY, p.y);
 
                 if (p.kind === 'boomerang' || p.style === 'bola') {
-                    mesh.rotation.y = nowSec * 20;
+                    mesh.rotation.set(0, nowSec * 20, 0);
                 } else if (p.kind === 'barrel') {
-                    mesh.rotation.x = nowSec * 12;
+                    mesh.rotation.set(nowSec * 11, Math.atan2(tx - p.x, ty - p.y), 0);
                 } else {
                     const ang = Math.atan2(tx - p.x, ty - p.y);
-                    mesh.rotation.y = ang;
+                    // Tilt upward on launch, downward on descent for Fireball/Rocket/Arrows!
+                    const pitch = (p.kind === 'fireball' || p.isRocket || p.isArrows) ? -Math.cos(prog * Math.PI) * 0.65 : 0;
+                    mesh.rotation.set(pitch, ang, 0);
+                }
+
+                // Collect glowing 3D smoke/flame trail behind spell missiles so they are unmistakable!
+                if (p.kind === 'fireball' || p.isRocket || p.isArrows || p.kind === 'barrel') {
+                    projTrails.push({ p, tx, ty, peak, prog });
                 }
             }
         );
 
-        // 4. Sync Rolling 3D Logs!
+        // 4. Sync Rolling 3D Textured Logs!
         this._syncMap(
             this.logMeshes,
             game.logs,
@@ -511,23 +539,29 @@ export class Arena3DRenderer {
             lg => {
                 const g = new THREE.Group();
                 const cyl = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.42, 0.42, lg.width || 3.9, 12),
-                    getMat(0x78350f, { roughness: 0.85 })
+                    new THREE.CylinderGeometry(0.45, 0.45, lg.width || 3.9, 12),
+                    getMat(0x78350f, { roughness: 0.85, tex: 'wood', bumpScale: 0.08 })
                 );
                 cyl.rotation.z = Math.PI / 2;
                 cyl.castShadow = true;
                 g.add(cyl);
-                // Iron spikes along the log!
-                const spikeMat = getMat(0xcbd5e1, { metalness: 0.85, roughness: 0.25 });
-                for (let s = -1.4; s <= 1.4; s += 0.7) {
-                    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 5), spikeMat);
-                    sp.position.set(s, 0.48, 0);
+                const bandMat = getMat(0x334155, { metalness: 0.8, roughness: 0.35, tex: 'metal' });
+                for (const bx of [-1.2, 1.2]) {
+                    const band = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.055, 6, 14), bandMat);
+                    band.rotation.y = Math.PI / 2;
+                    band.position.x = bx;
+                    g.add(band);
+                }
+                const spikeMat = getMat(0xe2e8f0, { metalness: 0.88, roughness: 0.22 });
+                for (let s = -1.45; s <= 1.45; s += 0.58) {
+                    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.36, 5), spikeMat);
+                    sp.position.set(s, 0.5, 0);
                     g.add(sp);
                 }
                 return g;
             },
             (mesh, lg) => {
-                mesh.position.set(lg.gx, 0.44, lg.gy);
+                mesh.position.set(lg.gx, 0.46, lg.gy);
                 mesh.rotation.x = nowSec * 10 * lg.dir;
             }
         );
@@ -542,14 +576,14 @@ export class Arena3DRenderer {
             },
             () => {
                 const m = new THREE.Mesh(
-                    new THREE.DodecahedronGeometry(0.58, 0),
-                    getMat(0x64748b, { roughness: 0.9, flatShading: true })
+                    new THREE.DodecahedronGeometry(0.62, 0),
+                    getMat(0x64748b, { roughness: 0.9, flatShading: true, tex: 'stone', bumpScale: 0.08 })
                 );
                 m.castShadow = true;
                 return m;
             },
             (mesh, bd) => {
-                mesh.position.set(bd.gx, 0.58, bd.gy);
+                mesh.position.set(bd.gx, 0.62, bd.gy);
                 mesh.rotation.x = bd.spin || 0;
                 mesh.rotation.z = (bd.spin || 0) * 0.4;
             }
@@ -564,8 +598,8 @@ export class Arena3DRenderer {
                 return b._mid;
             },
             () => new THREE.Mesh(
-                new THREE.DodecahedronGeometry(0.55, 0),
-                getMat(0x78350f, { roughness: 0.95, flatShading: true })
+                new THREE.DodecahedronGeometry(0.58, 0),
+                getMat(0x78350f, { roughness: 0.95, flatShading: true, tex: 'stone' })
             ),
             (mesh, b) => {
                 mesh.position.set(b.x, 0.25, b.y);
@@ -573,81 +607,244 @@ export class Arena3DRenderer {
             }
         );
 
-        // 7. Rebuild Transient 3D VFX (Beams, Spell Zones, Explosions, Lightning Bolts)
+        // 7. Rebuild Transient 3D VFX (Beams, Spell Zones, Projectiles Trails, Rings, Explosions, Lightning)
         while (this.dynamicFxGroup.children.length > 0) {
             const ch = this.dynamicFxGroup.children[0];
             this.dynamicFxGroup.remove(ch);
             if (ch.geometry && ch.userData && ch.userData.disposeGeo) ch.geometry.dispose();
         }
 
-        // 7a. 3D Inferno Heat Beams
+        const addFx = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+            const m = new THREE.Mesh(geo, mat);
+            m.userData.disposeGeo = true;
+            m.position.set(x, y, z);
+            if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+            this.dynamicFxGroup.add(m);
+            return m;
+        };
+
+        // 7a. Glowing 3D Trails behind Flying Spell Projectiles (Fireball, Rocket, Arrows, Barrel)
+        for (const tr of projTrails) {
+            const { p, tx, ty, peak, prog } = tr;
+            const col = p.isRocket ? 0xf97316 : (p.isArrows ? 0xe0f2fe : (p.kind === 'barrel' ? 0x4ade80 : 0xfb923c));
+            const steps = p.isArrows ? 3 : 4;
+            for (let k = 1; k <= steps; k++) {
+                const tp = Math.max(0, prog - k * 0.055);
+                const px = p.sx + (tx - p.sx) * tp;
+                const py = p.sy + (ty - p.sy) * tp;
+                const pzY = 0.8 + Math.sin(tp * Math.PI) * peak;
+                const r = Math.max(0.1, (p.isRocket ? 0.34 : 0.28) * (1 - k * 0.18));
+                addFx(
+                    new THREE.SphereGeometry(r, 7, 6),
+                    getMat(col, { emissive: col, emissiveIntensity: 1.5, transparent: true, opacity: 0.65 - k * 0.12, depthWrite: false }),
+                    px, pzY, py
+                );
+            }
+        }
+
+        // 7b. 3D Inferno Heat Beams
         for (const bm of game.beams) {
             const start = new THREE.Vector3(bm.sx, 2.0, bm.sy);
             const end = new THREE.Vector3(bm.tx, 1.0, bm.ty);
             const dist = start.distanceTo(end);
             if (dist > 0.05) {
-                const rad = bm.stage === 3 ? 0.22 : (bm.stage === 2 ? 0.14 : 0.08);
+                const rad = bm.stage === 3 ? 0.24 : (bm.stage === 2 ? 0.15 : 0.09);
                 const geo = new THREE.CylinderGeometry(rad, rad * 1.2, dist, 8);
                 const col = bm.stage === 3 ? 0xef4444 : 0xf97316;
-                const mesh = new THREE.Mesh(geo, getMat(0xfef08a, { emissive: col, emissiveIntensity: 1.8, transparent: true, opacity: 0.9 }));
-                mesh.userData.disposeGeo = true;
-                mesh.position.copy(start).add(end).multiplyScalar(0.5);
-                mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(start).normalize());
-                this.dynamicFxGroup.add(mesh);
+                const mesh = addFx(
+                    geo,
+                    getMat(0xfef08a, { emissive: col, emissiveIntensity: 2.0, transparent: true, opacity: 0.92, depthWrite: false }),
+                    0, 0, 0
+                );
+                meshPosAlign(mesh, start, end);
             }
         }
 
-        // 7b. 3D Spell Zones (Rage, Poison, Graveyard, Freeze, Tornado)
-        const addZoneRing = (gx, gy, r, col, opacity = 0.28) => {
-            const geo = new THREE.CircleGeometry(r, 28);
-            const m = new THREE.Mesh(geo, getMat(col, { emissive: col, emissiveIntensity: 0.55, transparent: true, opacity }));
-            m.userData.disposeGeo = true;
-            m.rotation.x = -Math.PI / 2;
-            m.position.set(gx, 0.06, gy);
-            this.dynamicFxGroup.add(m);
+        // 7c. Vivid Volumetric 3D Spell Zones (Rage, Poison, Graveyard, Freeze, Tornado)
+        const addSpellZone = (gx, gy, r, fillCol, rimCol, fillOp = 0.42) => {
+            // Glowing translucent ground fill disc
+            addFx(
+                new THREE.CircleGeometry(r, 32),
+                getMat(fillCol, { emissive: fillCol, emissiveIntensity: 0.85, transparent: true, opacity: fillOp, doubleSide: true, depthWrite: false }),
+                gx, 0.09, gy, -Math.PI / 2, 0, 0
+            );
+            // Bright crisp glowing outer spell border ring!
+            addFx(
+                new THREE.RingGeometry(Math.max(0.1, r - 0.22), r + 0.08, 36),
+                getMat(rimCol, { emissive: rimCol, emissiveIntensity: 1.8, transparent: true, opacity: 0.92, doubleSide: true, depthWrite: false }),
+                gx, 0.13, gy, -Math.PI / 2, 0, 0
+            );
         };
-        for (const rz of game.rageZones) addZoneRing(rz.gx, rz.gy, rz.radius, 0xd946ef, 0.26);
-        for (const pz of game.poisonZones) addZoneRing(pz.gx, pz.gy, pz.radius, 0xa855f7, 0.3);
-        for (const gyz of game.graveyards) addZoneRing(gyz.gx, gyz.gy, gyz.radius, 0x6b21a8, 0.26);
-        for (const fz of (game.freezeZones || [])) {
-            addZoneRing(fz.gx, fz.gy, fz.radius, 0x7dd3fc, 0.32);
-        }
-        for (const tz of (game.tornadoZones || [])) {
-            // Swirling 3D Tornado Funnel!
-            const funnelGeo = new THREE.CylinderGeometry(tz.radius * 0.72, 0.55, 3.2, 16, 1, true);
-            const funnel = new THREE.Mesh(funnelGeo, getMat(0x2dd4bf, { emissive: 0x14b8a6, emissiveIntensity: 0.7, transparent: true, opacity: 0.34 }));
-            funnel.userData.disposeGeo = true;
-            funnel.position.set(tz.gx, 1.65, tz.gy);
-            funnel.rotation.y = tz.spin || 0;
-            this.dynamicFxGroup.add(funnel);
+
+        for (const rz of game.rageZones) {
+            const pulse = 1 + Math.sin(nowSec * 9) * 0.04;
+            addSpellZone(rz.gx, rz.gy, rz.radius * pulse, 0xd946ef, 0xf0abfc, 0.42);
+            // Rising glowing magenta speed sparks!
+            for (let k = 0; k < 5; k++) {
+                const ang = nowSec * 2.5 + k * 1.25;
+                const dist = rz.radius * 0.62;
+                const h = ((nowSec * 2.4 + k * 0.45) % 1.8) + 0.25;
+                addFx(
+                    new THREE.ConeGeometry(0.14, 0.36, 5),
+                    getMat(0xf5d0fe, { emissive: 0xe879f9, emissiveIntensity: 1.8, transparent: true, opacity: 0.85, depthWrite: false }),
+                    rz.gx + Math.cos(ang) * dist, h, rz.gy + Math.sin(ang) * dist
+                );
+            }
         }
 
-        // 7c. 3D Explosions, Rings, Skybolts & Chain Bolts
+        for (const pz of game.poisonZones) {
+            addSpellZone(pz.gx, pz.gy, pz.radius, 0x9333ea, 0xd8b4fe, 0.45);
+            // Rising bubbling 3D toxic poison orbs!
+            for (let k = 0; k < 6; k++) {
+                const ang = k * 1.05 + nowSec * 0.7;
+                const dist = pz.radius * (0.3 + ((k * 37) % 55) / 100);
+                const life = (nowSec * 1.3 + k * 0.33) % 1;
+                const r = 0.16 + Math.sin(life * Math.PI) * 0.2;
+                addFx(
+                    new THREE.SphereGeometry(r, 8, 6),
+                    getMat(0xc084fc, { emissive: 0xa855f7, emissiveIntensity: 1.4, transparent: true, opacity: 0.8 * (1 - life * 0.5), depthWrite: false }),
+                    pz.gx + Math.cos(ang) * dist, 0.2 + life * 1.35, pz.gy + Math.sin(ang) * dist
+                );
+            }
+        }
+
+        for (const gyz of game.graveyards) {
+            addSpellZone(gyz.gx, gyz.gy, gyz.radius, 0x581c87, 0xc084fc, 0.46);
+            // 6 miniature 3D cursed stone gravestones around the Graveyard perimeter!
+            const gravMat = getMat(0x94a3b8, { roughness: 0.9, tex: 'stone', emissive: 0x6b21a8, emissiveIntensity: 0.35 });
+            for (let k = 0; k < 6; k++) {
+                const ang = (k / 6) * Math.PI * 2 + 0.3;
+                const gx = gyz.gx + Math.cos(ang) * (gyz.radius * 0.78);
+                const gz = gyz.gy + Math.sin(ang) * (gyz.radius * 0.78);
+                addFx(new THREE.BoxGeometry(0.42, 0.68, 0.16), gravMat, gx, 0.34, gz, 0, -ang, 0.12);
+            }
+        }
+
+        for (const fz of (game.freezeZones || [])) {
+            addSpellZone(fz.gx, fz.gy, fz.radius, 0x38bdf8, 0xe0f2fe, 0.48);
+            // Crystalline 3D ice spikes jutting around the Freeze zone!
+            const iceSpikeMat = getMat(0xbae6fd, { emissive: 0x38bdf8, emissiveIntensity: 1.1, transparent: true, opacity: 0.8, tex: 'ice', depthWrite: false });
+            for (let k = 0; k < 7; k++) {
+                const ang = (k / 7) * Math.PI * 2;
+                const dist = fz.radius * 0.72;
+                addFx(
+                    new THREE.ConeGeometry(0.24, 0.95, 5),
+                    iceSpikeMat,
+                    fz.gx + Math.cos(ang) * dist, 0.48, fz.gy + Math.sin(ang) * dist, 0.18, ang, 0
+                );
+            }
+        }
+
+        for (const tz of (game.tornadoZones || [])) {
+            addSpellZone(tz.gx, tz.gy, tz.radius, 0x14b8a6, 0x99f6e4, 0.38);
+            // Multi-layered swirling 3D Tornado Funnel + 3 spinning helical wind rings!
+            const funnelMat = getMat(0x5eead4, { emissive: 0x14b8a6, emissiveIntensity: 1.1, transparent: true, opacity: 0.45, doubleSide: true, depthWrite: false });
+            addFx(
+                new THREE.CylinderGeometry(tz.radius * 0.65, 0.55, 3.8, 18, 1, true),
+                funnelMat,
+                tz.gx, 1.9, tz.gy, 0, tz.spin || 0, 0
+            );
+            for (let k = 0; k < 3; k++) {
+                const h = 0.75 + k * 1.05;
+                const rad = 0.85 + k * (tz.radius * 0.18);
+                addFx(
+                    new THREE.TorusGeometry(rad, 0.1, 6, 22),
+                    getMat(0xccfbf1, { emissive: 0x2dd4bf, emissiveIntensity: 1.6, transparent: true, opacity: 0.78, depthWrite: false }),
+                    tz.gx, h, tz.gy, Math.PI / 2 + Math.sin(nowSec * 8 + k) * 0.15, (tz.spin || 0) * (1 + k * 0.4), 0
+                );
+            }
+        }
+
+        // 7d. ALL Transient Combat & Spell Effects (Explosion, Ring, Skybolt, Chain Bolt, Slash, Trail, Dirt)
         for (const ef of game.effects) {
+            const alpha = Math.max(0.05, Math.min(1, ef.alpha ?? 1));
+            const col = parseHexColor(ef.color, 0xf97316);
+
             if (ef.type === 'explosion') {
-                const rad = Math.max(0.15, ef.radius);
-                const geo = new THREE.SphereGeometry(rad, 12, 10);
-                const m = new THREE.Mesh(geo, getMat(ef.color || 0xf97316, { emissive: ef.color || 0xf97316, emissiveIntensity: 1.4, transparent: true, opacity: Math.min(0.75, ef.alpha * 0.75) }));
-                m.userData.disposeGeo = true;
-                m.position.set(ef.gx, 0.45, ef.gy);
-                this.dynamicFxGroup.add(m);
+                const rad = Math.max(0.22, ef.radius || 0.8);
+                // Glowing 3D blast dome
+                addFx(
+                    new THREE.SphereGeometry(rad, 14, 10),
+                    getMat(col, { emissive: col, emissiveIntensity: 1.7, transparent: true, opacity: Math.min(0.82, alpha * 0.82), depthWrite: false }),
+                    ef.gx, 0.45, ef.gy
+                );
+                // Bright inner white-hot core
+                addFx(
+                    new THREE.SphereGeometry(rad * 0.52, 10, 8),
+                    getMat(0xffffff, { emissive: 0xfef08a, emissiveIntensity: 2.0, transparent: true, opacity: Math.min(0.85, alpha * 0.85), depthWrite: false }),
+                    ef.gx, 0.45, ef.gy
+                );
+                // Ground shockwave ring
+                addFx(
+                    new THREE.RingGeometry(Math.max(0.08, rad * 0.75), rad * 1.08, 28),
+                    getMat(col, { emissive: col, emissiveIntensity: 2.0, transparent: true, opacity: alpha, doubleSide: true, depthWrite: false }),
+                    ef.gx, 0.15, ef.gy, -Math.PI / 2, 0, 0
+                );
+            } else if (ef.type === 'ring') {
+                const rad = Math.max(0.25, ef.radius || 1.0);
+                const inner = Math.max(0.08, rad - 0.28);
+                addFx(
+                    new THREE.RingGeometry(inner, rad + 0.06, 32),
+                    getMat(col, { emissive: col, emissiveIntensity: 1.9, transparent: true, opacity: Math.min(0.95, alpha), doubleSide: true, depthWrite: false }),
+                    ef.gx, 0.16, ef.gy, -Math.PI / 2, 0, 0
+                );
+                // Subtle translucent inner glow disc so instant spells pop clearly
+                addFx(
+                    new THREE.CircleGeometry(rad, 24),
+                    getMat(col, { emissive: col, emissiveIntensity: 1.1, transparent: true, opacity: alpha * 0.25, doubleSide: true, depthWrite: false }),
+                    ef.gx, 0.11, ef.gy, -Math.PI / 2, 0, 0
+                );
             } else if (ef.type === 'skybolt') {
-                const geo = new THREE.CylinderGeometry(0.18, 0.26, 11, 6);
-                const m = new THREE.Mesh(geo, getMat(0xe0f2fe, { emissive: 0x38bdf8, emissiveIntensity: 2.0, transparent: true, opacity: ef.alpha }));
-                m.userData.disposeGeo = true;
-                m.position.set(ef.gx, 5.5, ef.gy);
-                this.dynamicFxGroup.add(m);
+                // Dramatic jagged 4-segment 3D Lightning Bolt from Sky to Ground!
+                const pts = [
+                    new THREE.Vector3(ef.gx + 0.4, 13.5, ef.gy - 0.3),
+                    new THREE.Vector3(ef.gx - 0.55, 9.5, ef.gy + 0.35),
+                    new THREE.Vector3(ef.gx + 0.45, 5.2, ef.gy - 0.25),
+                    new THREE.Vector3(ef.gx - 0.25, 2.1, ef.gy + 0.15),
+                    new THREE.Vector3(ef.gx, 0.2, ef.gy)
+                ];
+                const coreMat = getMat(0xffffff, { emissive: 0xe0f2fe, emissiveIntensity: 2.4, transparent: true, opacity: alpha, depthWrite: false });
+                const glowMat = getMat(0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 2.0, transparent: true, opacity: alpha * 0.55, depthWrite: false });
+                for (let s = 0; s < pts.length - 1; s++) {
+                    const a = pts[s], b = pts[s + 1];
+                    const dist = a.distanceTo(b);
+                    const core = addFx(new THREE.CylinderGeometry(0.14, 0.18, dist, 6), coreMat, 0, 0, 0);
+                    meshPosAlign(core, a, b);
+                    const glow = addFx(new THREE.CylinderGeometry(0.36, 0.42, dist, 6), glowMat, 0, 0, 0);
+                    meshPosAlign(glow, a, b);
+                }
+                // Ground electric flash disc
+                addFx(
+                    new THREE.CircleGeometry(1.4, 20),
+                    getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 2.0, transparent: true, opacity: alpha * 0.75, doubleSide: true, depthWrite: false }),
+                    ef.gx, 0.16, ef.gy, -Math.PI / 2, 0, 0
+                );
             } else if (ef.type === 'chain_bolt') {
                 const start = new THREE.Vector3(ef.sx, 1.4, ef.sy);
                 const end = new THREE.Vector3(ef.tx, 1.1, ef.ty);
                 const dist = start.distanceTo(end);
                 if (dist > 0.05) {
-                    const geo = new THREE.CylinderGeometry(0.09, 0.09, dist, 6);
-                    const m = new THREE.Mesh(geo, getMat(0xe0f2fe, { emissive: 0x38bdf8, emissiveIntensity: 2.0, transparent: true, opacity: ef.alpha }));
-                    m.userData.disposeGeo = true;
+                    const m = addFx(
+                        new THREE.CylinderGeometry(0.12, 0.12, dist, 6),
+                        getMat(0xe0f2fe, { emissive: 0x38bdf8, emissiveIntensity: 2.2, transparent: true, opacity: alpha, depthWrite: false }),
+                        0, 0, 0
+                    );
                     meshPosAlign(m, start, end);
-                    this.dynamicFxGroup.add(m);
                 }
+            } else if (ef.type === 'slash') {
+                const rad = Math.max(0.4, ef.radius || 0.9);
+                addFx(
+                    new THREE.RingGeometry(rad * 0.65, rad, 16, 1, 0, Math.PI * 1.15),
+                    getMat(col, { emissive: col, emissiveIntensity: 1.8, transparent: true, opacity: alpha, doubleSide: true, depthWrite: false }),
+                    ef.gx, 0.95, ef.gy, -Math.PI / 2, ef.angle || 0, 0
+                );
+            } else if (ef.type === 'trail' || ef.type === 'dirt') {
+                const rad = Math.max(0.12, ef.radius || 0.22);
+                addFx(
+                    new THREE.SphereGeometry(rad, 7, 6),
+                    getMat(col, { emissive: ef.type === 'trail' ? col : 0x000000, emissiveIntensity: ef.type === 'trail' ? 1.2 : 0, transparent: true, opacity: alpha * 0.75, depthWrite: false }),
+                    ef.gx, ef.type === 'dirt' ? 0.2 : 0.75, ef.gy
+                );
             }
         }
 

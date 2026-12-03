@@ -378,6 +378,9 @@ class CrownArenaTests(unittest.TestCase):
                 const edragChained3 = (e1.hp < e1.maxHp) && (e2.hp < e2.maxHp) && (e3.hp < e3.maxHp);
 
                 g.render();
+                const fxMeshCount = g.renderer3d && g.renderer3d.dynamicFxGroup
+                    ? g.renderer3d.dynamicFxGroup.children.length
+                    : 0;
                 return {
                     knightFrozen,
                     tornadoPulled: distAfter < distBefore,
@@ -385,6 +388,7 @@ class CrownArenaTests(unittest.TestCase):
                     batsSpawnedOnDeath,
                     fireSpiritExploded,
                     edragChained3,
+                    fxMeshCount,
                 };
             }""")
 
@@ -394,6 +398,7 @@ class CrownArenaTests(unittest.TestCase):
             self.assertEqual(res["batsSpawnedOnDeath"], 2)
             self.assertTrue(res["fireSpiritExploded"])
             self.assertTrue(res["edragChained3"])
+            self.assertGreater(res["fxMeshCount"], 5, "Expected vivid 3D spell VFX meshes in dynamicFxGroup")
             self._assert_clean(errors, failed_local)
         finally:
             if owns:

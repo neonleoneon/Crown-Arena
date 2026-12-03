@@ -1,5 +1,6 @@
-// --- REAL 3D PROCEDURAL MODEL FACTORY (Three.js) FOR ALL 60 CARDS, TOWERS, BUILDINGS & PROJECTILES ---
-// Uses shared geometry & material caches so 60 FPS holds rock-solid even during massive 2x Elixir pushes!
+// --- REAL 3D PROCEDURAL MODEL & PBR TEXTURE FACTORY (Three.js) ---
+// Procedural Canvas textures (stone, wood, metal, cloth, scales, fur, bone, ice, lava) + bump maps,
+// shared geometry & material caches, and richly detailed multi-part 3D miniatures for all 60 cards & towers.
 
 function getTHREE() {
     return typeof window !== 'undefined' ? window.THREE : null;
@@ -7,23 +8,257 @@ function getTHREE() {
 
 const matCache = new Map();
 const geoCache = new Map();
+const texCache = new Map();
+
+/**
+ * Safely parse numeric hex, '#rrggbb', or 'rgb/rgba(...)' strings into a 24-bit integer color.
+ */
+export function parseHexColor(col, fallback = 0xffffff) {
+    if (typeof col === 'number' && Number.isFinite(col)) return col;
+    if (typeof col !== 'string') return fallback;
+    const s = col.trim();
+    if (s.startsWith('#')) {
+        const hex = s.slice(1);
+        if (hex.length === 3) {
+            const r = parseInt(hex[0] + hex[0], 16);
+            const g = parseInt(hex[1] + hex[1], 16);
+            const b = parseInt(hex[2] + hex[2], 16);
+            return (r << 16) | (g << 8) | b;
+        }
+        const n = parseInt(hex.slice(0, 6), 16);
+        return Number.isFinite(n) ? n : fallback;
+    }
+    const m = s.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if (m) {
+        const r = Math.min(255, parseInt(m[1], 10));
+        const g = Math.min(255, parseInt(m[2], 10));
+        const b = Math.min(255, parseInt(m[3], 10));
+        return (r << 16) | (g << 8) | b;
+    }
+    return fallback;
+}
+
+/**
+ * Procedural grayscale/detail CanvasTextures (used as both color detail map + bumpMap).
+ * Neutral bright-gray base so Three.js material.color tints them cleanly without darkening too much.
+ */
+export function getProceduralTexture(kind) {
+    if (!kind) return null;
+    if (texCache.has(kind)) return texCache.get(kind);
+    const THREE = getTHREE();
+    if (!THREE || typeof document === 'undefined') return null;
+
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+
+    if (kind === 'stone') {
+        ctx.fillStyle = '#c8c8c8';
+        ctx.fillRect(0, 0, size, size);
+        const rows = 4;
+        const rh = size / rows;
+        for (let r = 0; r < rows; r++) {
+            const offset = (r % 2) * 32;
+            for (let x = -32; x < size + 32; x += 64) {
+                const shade = 192 + ((r * 29 + x * 13) % 34) - 17;
+                ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+                ctx.fillRect(x + offset + 2, r * rh + 2, 60, rh - 4);
+                // Top-left bevel highlight
+                ctx.fillStyle = 'rgba(255,255,255,0.18)';
+                ctx.fillRect(x + offset + 2, r * rh + 2, 60, 3);
+                // Mortar shadow
+                ctx.strokeStyle = 'rgba(40,42,48,0.58)';
+                ctx.lineWidth = 2.5;
+                ctx.strokeRect(x + offset + 1, r * rh + 1, 62, rh - 2);
+            }
+        }
+        // Subtle weathered stone speckles
+        for (let i = 0; i < 160; i++) {
+            const px = (i * 53) % size;
+            const py = (i * 97) % size;
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.09)' : 'rgba(255,255,255,0.08)';
+            ctx.fillRect(px, py, 3, 2);
+        }
+    } else if (kind === 'wood') {
+        ctx.fillStyle = '#d4c8b8';
+        ctx.fillRect(0, 0, size, size);
+        const planks = 4;
+        const pw = size / planks;
+        for (let p = 0; p < planks; p++) {
+            const shade = 195 + ((p * 37) % 30) - 15;
+            ctx.fillStyle = `rgb(${shade},${shade - 6},${shade - 14})`;
+            ctx.fillRect(p * pw + 1, 0, pw - 2, size);
+            // Wood grain lines
+            ctx.strokeStyle = 'rgba(60,35,15,0.18)';
+            ctx.lineWidth = 1.2;
+            for (let g = 0; g < 6; g++) {
+                ctx.beginPath();
+                const gx = p * pw + 4 + g * 4.5;
+                ctx.moveTo(gx, 0);
+                ctx.bezierCurveTo(gx + 3, size * 0.33, gx - 3, size * 0.66, gx, size);
+                ctx.stroke();
+            }
+            // Plank seam
+            ctx.fillStyle = 'rgba(30,15,5,0.55)';
+            ctx.fillRect(p * pw, 0, 2, size);
+            // Iron nails
+            ctx.fillStyle = 'rgba(40,40,45,0.65)';
+            ctx.beginPath();
+            ctx.arc(p * pw + pw * 0.5, 14, 2.2, 0, Math.PI * 2);
+            ctx.arc(p * pw + pw * 0.5, size - 14, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    } else if (kind === 'metal') {
+        ctx.fillStyle = '#dcdcdc';
+        ctx.fillRect(0, 0, size, size);
+        // Brushed steel horizontal grain
+        for (let y = 0; y < size; y += 2) {
+            const v = 205 + ((y * 19) % 28) - 14;
+            ctx.fillStyle = `rgb(${v},${v},${v})`;
+            ctx.fillRect(0, y, size, 2);
+        }
+        // Plate seam & rivets
+        ctx.strokeStyle = 'rgba(40,45,55,0.45)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(4, 4, size - 8, size - 8);
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        for (const [rx, ry] of [[12, 12], [size - 12, 12], [12, size - 12], [size - 12, size - 12], [size / 2, 12], [size / 2, size - 12]]) {
+            ctx.beginPath();
+            ctx.arc(rx, ry, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(30,35,45,0.45)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+    } else if (kind === 'cloth') {
+        ctx.fillStyle = '#d8d8d8';
+        ctx.fillRect(0, 0, size, size);
+        // Fine woven fabric crosshatch + subtle folds
+        for (let i = 0; i < size; i += 4) {
+            ctx.fillStyle = 'rgba(0,0,0,0.06)';
+            ctx.fillRect(i, 0, 1.5, size);
+            ctx.fillRect(0, i, size, 1.5);
+        }
+        // Subtle vertical drape highlights
+        const grad = ctx.createLinearGradient(0, 0, size, 0);
+        grad.addColorStop(0, 'rgba(0,0,0,0.14)');
+        grad.addColorStop(0.25, 'rgba(255,255,255,0.12)');
+        grad.addColorStop(0.5, 'rgba(0,0,0,0.1)');
+        grad.addColorStop(0.75, 'rgba(255,255,255,0.12)');
+        grad.addColorStop(1, 'rgba(0,0,0,0.14)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+    } else if (kind === 'scales') {
+        ctx.fillStyle = '#bcbcbc';
+        ctx.fillRect(0, 0, size, size);
+        const r = 14;
+        for (let row = -1; row < 10; row++) {
+            for (let col = -1; col < 10; col++) {
+                const cx = col * 24 + (row % 2) * 12;
+                const cy = row * 16;
+                ctx.fillStyle = (row + col) % 2 === 0 ? '#dcdcdc' : '#cccccc';
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(30,35,40,0.48)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+    } else if (kind === 'fur') {
+        ctx.fillStyle = '#cfcfcf';
+        ctx.fillRect(0, 0, size, size);
+        for (let i = 0; i < 240; i++) {
+            const fx = (i * 37) % size;
+            const fy = (i * 71) % size;
+            ctx.strokeStyle = i % 2 === 0 ? 'rgba(40,25,10,0.22)' : 'rgba(255,255,255,0.22)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(fx, fy);
+            ctx.lineTo(fx + ((i % 5) - 2), fy + 10);
+            ctx.stroke();
+        }
+    } else if (kind === 'bone') {
+        ctx.fillStyle = '#e5e2d8';
+        ctx.fillRect(0, 0, size, size);
+        for (let i = 0; i < 80; i++) {
+            const bx = (i * 43) % size;
+            const by = (i * 89) % size;
+            ctx.fillStyle = 'rgba(90,80,60,0.12)';
+            ctx.fillRect(bx, by, 6, 2);
+        }
+    } else if (kind === 'ice') {
+        ctx.fillStyle = '#d8f3ff';
+        ctx.fillRect(0, 0, size, size);
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 14; i++) {
+            const x1 = (i * 41) % size;
+            const y1 = (i * 67) % size;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x1 + 26, y1 + 18);
+            ctx.lineTo(x1 + 12, y1 + 40);
+            ctx.stroke();
+        }
+    } else if (kind === 'lava') {
+        ctx.fillStyle = '#383030';
+        ctx.fillRect(0, 0, size, size);
+        ctx.strokeStyle = '#ff7a18';
+        ctx.lineWidth = 4;
+        for (let i = 0; i < 10; i++) {
+            const lx = (i * 31) % size;
+            ctx.beginPath();
+            ctx.moveTo(lx, 0);
+            ctx.lineTo(lx + 18, size * 0.45);
+            ctx.lineTo(lx - 10, size);
+            ctx.stroke();
+        }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    texCache.set(kind, tex);
+    return tex;
+}
 
 export function getMat(color, opts = {}) {
     const THREE = getTHREE();
+    const hexColor = parseHexColor(color, 0xffffff);
+    const hexEmissive = opts.emissive !== undefined ? parseHexColor(opts.emissive, 0x000000) : 0x000000;
     const rawOp = opts.opacity ?? 1;
     const opacity = rawOp < 1 ? Math.round(rawOp * 20) / 20 : 1;
-    const key = `${color}_${opts.roughness ?? 0.65}_${opts.metalness ?? 0.1}_${opts.emissive ?? 0}_${opts.emissiveIntensity ?? 0}_${opacity}_${opts.transparent ? 1 : 0}_${opts.flatShading ? 1 : 0}`;
+    const texKind = opts.tex || '';
+    const doubleSide = opts.doubleSide ? 1 : 0;
+    const depthWrite = opts.depthWrite === false ? 0 : 1;
+    const key = `${hexColor}_${opts.roughness ?? 0.65}_${opts.metalness ?? 0.1}_${hexEmissive}_${opts.emissiveIntensity ?? 0}_${opacity}_${opts.transparent ? 1 : 0}_${opts.flatShading ? 1 : 0}_${texKind}_${doubleSide}_${depthWrite}`;
     if (matCache.has(key)) return matCache.get(key);
-    const m = new THREE.MeshStandardMaterial({
-        color,
+
+    const matOpts = {
+        color: hexColor,
         roughness: opts.roughness ?? 0.65,
         metalness: opts.metalness ?? 0.1,
-        emissive: opts.emissive ?? 0x000000,
+        emissive: hexEmissive,
         emissiveIntensity: opts.emissiveIntensity ?? 0,
         transparent: Boolean(opts.transparent),
         opacity,
-        flatShading: Boolean(opts.flatShading)
-    });
+        flatShading: Boolean(opts.flatShading),
+        depthWrite: opts.depthWrite !== false
+    };
+    if (doubleSide) matOpts.side = THREE.DoubleSide;
+    if (texKind) {
+        const tex = getProceduralTexture(texKind);
+        if (tex) {
+            matOpts.map = tex;
+            matOpts.bumpMap = tex;
+            matOpts.bumpScale = opts.bumpScale ?? 0.055;
+        }
+    }
+    const m = new THREE.MeshStandardMaterial(matOpts);
     matCache.set(key, m);
     return m;
 }
@@ -49,713 +284,904 @@ function getCyl(rt, rb, h, seg = 10) {
     return geoCache.get(k);
 }
 
-function getCone(r, h, seg = 10) {
+function getCone(r, h, seg = 8) {
     const THREE = getTHREE();
-    const k = `n_${r}_${h}_${seg}`;
+    const k = `cn_${r}_${h}_${seg}`;
     if (!geoCache.has(k)) geoCache.set(k, new THREE.ConeGeometry(r, h, seg));
     return geoCache.get(k);
 }
 
-function makeMesh(geo, mat, x = 0, y = 0, z = 0, shadow = true) {
+function getTorus(r, tube, rs = 8, ts = 16) {
+    const THREE = getTHREE();
+    const k = `t_${r}_${tube}_${rs}_${ts}`;
+    if (!geoCache.has(k)) geoCache.set(k, new THREE.TorusGeometry(r, tube, rs, ts));
+    return geoCache.get(k);
+}
+
+function addPart(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, cast = true) {
     const THREE = getTHREE();
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
-    if (shadow) {
-        m.castShadow = true;
-        m.receiveShadow = true;
-    }
+    if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    parent.add(m);
     return m;
 }
 
-// ==================== 1. REAL 3D PRINCESS & KING TOWERS ====================
+function teamColors(team) {
+    return team === 'player'
+        ? { main: 0x1d4ed8, light: 0x3b82f6, dark: 0x1e3a8a, accent: 0xfacc15, banner: 0x2563eb }
+        : { main: 0xb91c1c, light: 0xef4444, dark: 0x7f1d1d, accent: 0xfde047, banner: 0xdc2626 };
+}
+
+// =========================================================================
+// 1. REAL 3D PRINCESS & KING TOWERS (Textured Masonry, Buttresses, Gate, Banners, King Cannon)
+// =========================================================================
 export function buildTower3D(tower) {
     const THREE = getTHREE();
     const root = new THREE.Group();
-    const isPlayer = tower.team === 'player';
     const isKing = tower.kind === 'king';
-    const teamHex = isPlayer ? 0x2563eb : 0xdc2626;
-    const teamLight = isPlayer ? 0x60a5fa : 0xf87171;
-    const stoneLight = getMat(0xcbd5e1, { roughness: 0.85, flatShading: true });
-    const stoneMid = getMat(0x94a3b8, { roughness: 0.9, flatShading: true });
-    const stoneDark = getMat(0x64748b, { roughness: 0.9, flatShading: true });
-    const woodMat = getMat(0x92400e, { roughness: 0.8 });
-    const goldMat = getMat(0xfacc15, { roughness: 0.28, metalness: 0.72 });
-    const teamMat = getMat(teamHex, { roughness: 0.55 });
-    const teamTrim = getMat(teamLight, { roughness: 0.45 });
-    const skinMat = getMat(0xfdba74, { roughness: 0.7 });
+    const tc = teamColors(tower.team);
 
-    const aliveGroup = new THREE.Group();
-    root.add(aliveGroup);
+    const stoneMat = getMat(0xcbd5e1, { roughness: 0.88, tex: 'stone', bumpScale: 0.08 });
+    const stoneDark = getMat(0x64748b, { roughness: 0.92, tex: 'stone', bumpScale: 0.09 });
+    const stoneTrim = getMat(0x94a3b8, { roughness: 0.82, tex: 'stone', bumpScale: 0.06 });
+    const woodMat = getMat(0x7c3f12, { roughness: 0.85, tex: 'wood', bumpScale: 0.07 });
+    const woodDark = getMat(0x451a03, { roughness: 0.9, tex: 'wood', bumpScale: 0.06 });
+    const teamCloth = getMat(tc.banner, { roughness: 0.65, tex: 'cloth', bumpScale: 0.04 });
+    const goldMat = getMat(0xf59e0b, { roughness: 0.28, metalness: 0.78, tex: 'metal', bumpScale: 0.03 });
+    const ironMat = getMat(0x334155, { roughness: 0.42, metalness: 0.72, tex: 'metal', bumpScale: 0.04 });
 
-    const w = isKing ? 2.8 : 2.1;
-    const h = isKing ? 3.2 : 2.55;
+    const intact = new THREE.Group();
+    const w = isKing ? 3.15 : 2.32;
+    const h = isKing ? 3.55 : 2.75;
 
     // Stepped stone foundation plinth
-    aliveGroup.add(makeMesh(getBox(w + 0.45, 0.35, w + 0.45), stoneDark, 0, 0.175, 0));
-    aliveGroup.add(makeMesh(getBox(w + 0.22, 0.3, w + 0.22), stoneMid, 0, 0.48, 0));
+    addPart(intact, getBox(w + 0.56, 0.36, w + 0.56), stoneDark, 0, 0.18, 0);
+    addPart(intact, getBox(w + 0.3, 0.28, w + 0.3), stoneTrim, 0, 0.48, 0);
 
-    // Main stone tower body
-    aliveGroup.add(makeMesh(getBox(w, h, w), stoneLight, 0, 0.6 + h / 2, 0));
+    // Main stone fortress body
+    addPart(intact, getBox(w, h, w), stoneMat, 0, 0.58 + h / 2, 0);
 
-    // Corner stone buttresses
-    const cOff = w * 0.48;
+    // 4 Corner stone buttress pillars with iron bands
+    const cOff = w / 2 - 0.02;
     for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
-            aliveGroup.add(makeMesh(getBox(0.42, h + 0.15, 0.42), stoneMid, sx * cOff, 0.6 + h / 2, sz * cOff));
+            addPart(intact, getBox(0.42, h + 0.14, 0.42), stoneDark, sx * cOff, 0.6 + h / 2, sz * cOff);
+            addPart(intact, getBox(0.46, 0.14, 0.46), ironMat, sx * cOff, 1.35, sz * cOff);
         }
     }
 
-    // Team-colored royal banner draped on front & back
-    const bannerDir = isPlayer ? -1 : 1;
-    aliveGroup.add(makeMesh(getBox(w * 0.62, h * 0.65, 0.14), teamMat, 0, 0.6 + h * 0.52, bannerDir * (w / 2 + 0.04)));
-    aliveGroup.add(makeMesh(getBox(w * 0.7, 0.14, 0.18), goldMat, 0, 0.6 + h * 0.85, bannerDir * (w / 2 + 0.05)));
-    // Golden crown emblem on banner
-    aliveGroup.add(makeMesh(getCyl(0.28, 0.22, 0.24, 6), goldMat, 0, 0.6 + h * 0.56, bannerDir * (w / 2 + 0.1)));
+    // Recessed arched oak castle gate on the front face
+    const frontZ = tower.team === 'player' ? -w / 2 - 0.04 : w / 2 + 0.04;
+    const dirZ = tower.team === 'player' ? -1 : 1;
+    addPart(intact, getBox(isKing ? 1.15 : 0.82, isKing ? 1.35 : 1.05, 0.14), stoneDark, 0, 1.12, frontZ);
+    addPart(intact, getBox(isKing ? 0.92 : 0.64, isKing ? 1.15 : 0.88, 0.16), woodDark, 0, 1.04, frontZ + dirZ * 0.02);
+    // Iron gate cross-bars
+    addPart(intact, getBox(isKing ? 0.94 : 0.66, 0.08, 0.18), ironMat, 0, 0.82, frontZ + dirZ * 0.03);
+    addPart(intact, getBox(isKing ? 0.94 : 0.66, 0.08, 0.18), ironMat, 0, 1.24, frontZ + dirZ * 0.03);
 
-    // Wooden top parapet platform
-    const topY = 0.6 + h;
-    aliveGroup.add(makeMesh(getBox(w + 0.24, 0.24, w + 0.24), woodMat, 0, topY + 0.12, 0));
-    // Colored trim belt
-    aliveGroup.add(makeMesh(getBox(w + 0.3, 0.18, w + 0.3), teamMat, 0, topY - 0.06, 0));
+    // Wooden timber brackets supporting the parapet overhang
+    const deckY = 0.58 + h;
+    addPart(intact, getBox(w + 0.44, 0.24, w + 0.44), woodMat, 0, deckY - 0.06, 0);
+    addPart(intact, getBox(w + 0.34, 0.22, w + 0.34), stoneTrim, 0, deckY + 0.12, 0);
 
-    // Individual 3D stone battlements (crenellations) around parapet
-    const battOff = (w + 0.06) / 2;
-    const battCoords = [
-        [-battOff, -battOff], [0, -battOff], [battOff, -battOff],
-        [-battOff, battOff], [0, battOff], [battOff, battOff],
-        [-battOff, 0], [battOff, 0]
-    ];
-    for (const [bx, bz] of battCoords) {
-        aliveGroup.add(makeMesh(getBox(0.44, 0.45, 0.44), stoneLight, bx, topY + 0.42, bz));
+    // Royal team cloth skirt & pleated hanging banners with gold trim
+    addPart(intact, getBox(w + 0.08, 0.44, w + 0.08), teamCloth, 0, deckY - 0.38, 0);
+    addPart(intact, getBox(w + 0.11, 0.08, w + 0.11), goldMat, 0, deckY - 0.6, 0);
+    // Front & side royal tapestry banners
+    const banW = isKing ? 1.05 : 0.78;
+    const banH = isKing ? 1.28 : 0.98;
+    addPart(intact, getBox(banW, banH, 0.08), teamCloth, 0, deckY - 0.95, frontZ + dirZ * 0.06);
+    addPart(intact, getBox(banW + 0.08, 0.1, 0.1), goldMat, 0, deckY - 0.34, frontZ + dirZ * 0.07);
+    addPart(intact, getBox(banW * 0.55, 0.18, 0.1), goldMat, 0, deckY - 0.98, frontZ + dirZ * 0.08);
+    // Side heraldic shields
+    for (const sx of [-1, 1]) {
+        addPart(intact, getCyl(0.32, 0.26, 0.1, 6), goldMat, sx * (w / 2 + 0.05), deckY - 1.15, 0, 0, 0, Math.PI / 2);
+        addPart(intact, getCyl(0.24, 0.2, 0.12, 6), teamCloth, sx * (w / 2 + 0.07), deckY - 1.15, 0, 0, 0, Math.PI / 2);
     }
 
-    // Rotating top defender (King + Cannon OR Princess Archer)
-    const turret = new THREE.Group();
-    turret.position.set(0, topY + 0.28, 0);
-    turret.rotation.y = isPlayer ? Math.PI : 0;
-    aliveGroup.add(turret);
+    // Top parapet stone crenellations (merlons)
+    const crenelY = deckY + 0.44;
+    const half = (w + 0.26) / 2;
+    const steps = isKing ? [-half, -half * 0.34, half * 0.34, half] : [-half, 0, half];
+    for (const cx of steps) {
+        addPart(intact, getBox(0.38, 0.44, 0.34), stoneMat, cx, crenelY, -half);
+        addPart(intact, getBox(0.38, 0.44, 0.34), stoneMat, cx, crenelY, half);
+    }
+    for (const cz of steps.slice(1, -1)) {
+        addPart(intact, getBox(0.34, 0.44, 0.38), stoneMat, -half, crenelY, cz);
+        addPart(intact, getBox(0.34, 0.44, 0.38), stoneMat, half, crenelY, cz);
+    }
+
+    // Wooden inner fighting deck floor
+    addPart(intact, getBox(w - 0.15, 0.1, w - 0.15), woodMat, 0, deckY + 0.22, 0);
+
+    // Defender on top: Crowned King + Velvet Throne + Cannon OR Aiming Princess Archer!
+    const defender = new THREE.Group();
+    defender.position.set(0, deckY + 0.28, 0);
+
+    const skinMat = getMat(0xfcd5b5, { roughness: 0.65 });
+    const hairMat = getMat(0x5c3317, { roughness: 0.85, tex: 'fur', bumpScale: 0.03 });
 
     if (isKing) {
-        // Royal King standing on citadel!
-        turret.add(makeMesh(getCyl(0.36, 0.48, 0.85, 10), teamMat, 0, 0.42, -0.2));
-        turret.add(makeMesh(getSphere(0.34, 12, 10), skinMat, 0, 1.05, -0.2));
-        // Beard & Mustache
-        turret.add(makeMesh(getBox(0.42, 0.18, 0.22), getMat(0x5c3a21), 0, 0.94, 0.06));
-        // Iconic 3D Golden King Crown!
-        turret.add(makeMesh(getCyl(0.36, 0.28, 0.3, 8), goldMat, 0, 1.38, -0.2));
-        turret.add(makeMesh(getSphere(0.1, 8, 8), teamTrim, 0, 1.42, 0.08, false));
+        // Ornate velvet & gold royal throne backrest
+        addPart(defender, getBox(1.15, 1.15, 0.18), goldMat, 0, 0.58, -dirZ * 0.42);
+        addPart(defender, getBox(0.92, 0.96, 0.2), teamCloth, 0, 0.56, -dirZ * 0.4);
+        // King body with white ermine fur collar
+        addPart(defender, getCyl(0.46, 0.58, 0.95, 10), teamCloth, 0, 0.48, 0);
+        addPart(defender, getTorus(0.46, 0.12, 8, 14), getMat(0xf8fafc, { roughness: 0.9, tex: 'fur' }), 0, 0.86, 0, Math.PI / 2, 0, 0);
+        addPart(defender, getCyl(0.56, 0.56, 0.14, 10), goldMat, 0, 0.36, 0);
+        // Head, eyes, bushy mustache & royal beard
+        addPart(defender, getSphere(0.4, 12, 10), skinMat, 0, 1.24, 0);
+        addPart(defender, getBox(0.46, 0.24, 0.24), hairMat, 0, 1.06, dirZ * 0.28);
+        addPart(defender, getBox(0.54, 0.12, 0.14), hairMat, 0, 1.18, dirZ * 0.35);
+        addPart(defender, getSphere(0.06, 6, 6), getMat(0x111827), -0.14, 1.29, dirZ * 0.34, 0, 0, 0, false);
+        addPart(defender, getSphere(0.06, 6, 6), getMat(0x111827), 0.14, 1.29, dirZ * 0.34, 0, 0, 0, false);
+        // Jeweled Golden Crown with 5 spires
+        addPart(defender, getCyl(0.42, 0.36, 0.28, 8), goldMat, 0, 1.56, 0);
+        for (let k = 0; k < 5; k++) {
+            const ang = (k / 5) * Math.PI * 2;
+            addPart(defender, getCone(0.1, 0.26, 5), goldMat, Math.cos(ang) * 0.32, 1.78, Math.sin(ang) * 0.32);
+        }
+        addPart(defender, getSphere(0.08, 8, 8), getMat(0xef4444, { emissive: 0x991b1b, emissiveIntensity: 0.4 }), 0, 1.58, dirZ * 0.38, 0, 0, 0, false);
 
-        // King Cannon (hidden until tower.active === true!)
+        // Detailed King Cannon (pops out when active!)
         const cannon = new THREE.Group();
-        cannon.position.set(0, 0.45, 0.55);
-        const ironMat = getMat(0x1e293b, { roughness: 0.35, metalness: 0.78 });
-        const barrel = makeMesh(getCyl(0.24, 0.3, 1.35, 12), ironMat, 0, 0, 0.45);
-        barrel.rotation.x = Math.PI / 2;
-        cannon.add(barrel);
-        const rim = makeMesh(getCyl(0.28, 0.28, 0.12, 12), goldMat, 0, 0, 1.1);
-        rim.rotation.x = Math.PI / 2;
-        cannon.add(rim);
-        cannon.visible = Boolean(tower.active);
-        turret.add(cannon);
+        addPart(cannon, getBox(0.7, 0.28, 0.72), woodMat, 0, 0.32, 0.55);
+        addPart(cannon, getCyl(0.24, 0.34, 1.18, 12), ironMat, 0, 0.56, 0.82, Math.PI / 2, 0, 0);
+        addPart(cannon, getTorus(0.26, 0.05, 8, 14), goldMat, 0, 0.56, 1.38);
+        addPart(cannon, getTorus(0.32, 0.05, 8, 14), goldMat, 0, 0.56, 0.75);
+        for (const sx of [-0.42, 0.42]) {
+            addPart(cannon, getCyl(0.24, 0.24, 0.1, 10), woodDark, sx, 0.26, 0.62, 0, 0, Math.PI / 2);
+        }
+        cannon.visible = false;
+        defender.add(cannon);
         root.userData.kingCannon = cannon;
     } else {
-        // Royal Princess Archer standing on top!
-        turret.add(makeMesh(getCone(0.4, 0.9, 10), teamMat, 0, 0.45, 0));
-        turret.add(makeMesh(getSphere(0.27, 10, 10), skinMat, 0, 1.05, 0));
-        // Hair & Golden Tiara
-        turret.add(makeMesh(getSphere(0.29, 10, 8), getMat(0x78350f), 0, 1.12, -0.07));
-        turret.add(makeMesh(getCyl(0.24, 0.18, 0.2, 6), goldMat, 0, 1.32, 0));
-        // Drawn Bow
-        const bow = makeMesh(getCyl(0.05, 0.05, 0.75, 6), woodMat, 0.35, 0.72, 0.38);
-        bow.rotation.z = 0.2;
-        turret.add(bow);
+        // Princess Archer on top!
+        addPart(defender, getCone(0.36, 0.88, 10), teamCloth, 0, 0.44, 0);
+        addPart(defender, getBox(0.56, 0.18, 0.26), getMat(tc.light, { tex: 'cloth' }), 0, 0.78, 0);
+        // Arrow quiver on back
+        addPart(defender, getCyl(0.09, 0.07, 0.5, 8), woodMat, -0.18, 0.68, -0.24, 0.25, 0, 0.2);
+        // Head, hair bun & golden tiara
+        addPart(defender, getSphere(0.27, 10, 8), skinMat, 0, 1.05, 0);
+        addPart(defender, getSphere(0.29, 10, 8), hairMat, 0, 1.1, -0.06);
+        addPart(defender, getSphere(0.14, 8, 6), hairMat, 0, 1.16, -0.26);
+        addPart(defender, getTorus(0.22, 0.04, 6, 12), goldMat, 0, 1.24, 0.02, Math.PI / 2, 0, 0);
+        // Curved 3D Bow + nocked fire arrow
+        addPart(defender, getTorus(0.34, 0.04, 6, 12), woodMat, 0.32, 0.74, 0.28, 0, Math.PI / 2, 0);
+        addPart(defender, getCyl(0.025, 0.025, 0.62, 6), woodDark, 0.32, 0.74, 0.36, Math.PI / 2, 0, 0);
+        addPart(defender, getSphere(0.06, 6, 6), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.4 }), 0.32, 0.74, 0.68, 0, 0, 0, false);
     }
+    intact.add(defender);
+    root.userData.turret = defender;
 
-    // Destroyed 3D Stone Rubble Ruins (shown when tower.destroyed === true)
-    const ruinGroup = new THREE.Group();
-    ruinGroup.visible = false;
-    ruinGroup.add(makeMesh(getBox(w + 0.3, 0.32, w + 0.3), stoneDark, 0, 0.16, 0));
-    ruinGroup.add(makeMesh(getBox(w * 0.55, 0.55, w * 0.5), stoneMid, -0.4, 0.42, 0.3));
-    ruinGroup.add(makeMesh(getBox(w * 0.45, 0.42, w * 0.48), stoneLight, 0.48, 0.35, -0.35));
-    ruinGroup.add(makeMesh(getBox(w * 0.35, 0.35, w * 0.35), getMat(0x334155), 0.1, 0.32, 0.45));
-    // Glowing ember core
-    ruinGroup.add(makeMesh(getSphere(0.4, 8, 8), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 0.9 }), 0, 0.28, 0, false));
-    root.add(ruinGroup);
+    // Destroyed Stone Rubble Ruins (shown when tower.destroyed)
+    const ruins = new THREE.Group();
+    addPart(ruins, getBox(w + 0.42, 0.26, w + 0.42), stoneDark, 0, 0.13, 0);
+    addPart(ruins, getCyl(w * 0.46, w * 0.5, 0.12, 10), getMat(0x1e293b, { roughness: 1 }), 0, 0.28, 0);
+    const rubblePos = [
+        [-0.75, 0.48, -0.55, 0.78, 0.68, 0.66],
+        [0.68, 0.42, -0.52, 0.74, 0.52, 0.7],
+        [-0.58, 0.38, 0.65, 0.82, 0.46, 0.6],
+        [0.64, 0.54, 0.54, 0.68, 0.82, 0.62],
+        [0.05, 0.32, 0.12, 0.9, 0.34, 0.75]
+    ];
+    for (const [rx, ry, rz, rw, rh, rd] of rubblePos) {
+        addPart(ruins, getBox(rw, rh, rd), stoneMat, rx, ry, rz, 0.18, rx * 1.1, rz * 0.4);
+    }
+    ruins.visible = false;
 
-    // Translucent 3D Ice Block for Freeze Spell
-    const iceBlock = makeMesh(
-        getBox(w + 0.55, h + 1.5, w + 0.55),
-        getMat(0x7dd3fc, { roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.45, emissive: 0x38bdf8, emissiveIntensity: 0.35 }),
-        0, (h + 1.5) / 2, 0, false
-    );
+    // Crystalline translucent 3D Ice Encasement when Frozen!
+    const iceBlock = new THREE.Group();
+    const iceMat = getMat(0x7dd3fc, {
+        roughness: 0.12,
+        metalness: 0.15,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.55,
+        transparent: true,
+        opacity: 0.58,
+        tex: 'ice',
+        bumpScale: 0.08,
+        depthWrite: false
+    });
+    addPart(iceBlock, getBox(w + 0.65, h + 1.4, w + 0.65), iceMat, 0, (h + 1.4) / 2, 0, 0, 0, 0, false);
+    for (let s = 0; s < 4; s++) {
+        const ang = (s / 4) * Math.PI * 2 + 0.4;
+        addPart(iceBlock, getCone(0.45, 1.5, 5), iceMat, Math.cos(ang) * (w * 0.58), 0.75, Math.sin(ang) * (w * 0.58), 0.2, ang, 0, false);
+    }
     iceBlock.visible = false;
-    root.add(iceBlock);
 
-    root.userData.aliveGroup = aliveGroup;
-    root.userData.ruinGroup = ruinGroup;
-    root.userData.turret = turret;
+    root.add(intact);
+    root.add(ruins);
+    root.add(iceBlock);
+    root.userData.aliveGroup = intact;
+    root.userData.ruinGroup = ruins;
     root.userData.iceBlock = iceBlock;
     return root;
 }
 
-// ==================== 2. REAL 3D BUILDINGS ====================
-export function buildBuilding3D(u) {
+// =========================================================================
+// 2. REAL 3D BUILDINGS (Textured Stone, Timber, Brass, Glowing Cores)
+// =========================================================================
+export function buildBuilding3D(unit) {
     const THREE = getTHREE();
-    const id = u.def.id;
     const root = new THREE.Group();
-    const isPlayer = u.team === 'player';
-    const teamHex = isPlayer ? 0x2563eb : 0xdc2626;
-    const stoneMat = getMat(0x64748b, { roughness: 0.85, flatShading: true });
-    const woodMat = getMat(0x92400e, { roughness: 0.8 });
-    const ironMat = getMat(0x1e293b, { roughness: 0.35, metalness: 0.78 });
-    const goldMat = getMat(0xfacc15, { roughness: 0.28, metalness: 0.75 });
-    const teamMat = getMat(teamHex, { roughness: 0.5 });
+    const id = unit.def.id;
+    const tc = teamColors(unit.team);
 
-    // Base plinth
-    root.add(makeMesh(getCyl(0.85, 0.95, 0.22, 10), stoneMat, 0, 0.11, 0));
+    const stoneMat = getMat(0x94a3b8, { roughness: 0.9, tex: 'stone', bumpScale: 0.08 });
+    const stoneDark = getMat(0x475569, { roughness: 0.92, tex: 'stone', bumpScale: 0.09 });
+    const woodMat = getMat(0x854d0e, { roughness: 0.85, tex: 'wood', bumpScale: 0.07 });
+    const woodDark = getMat(0x451a03, { roughness: 0.9, tex: 'wood', bumpScale: 0.06 });
+    const ironMat = getMat(0x334155, { roughness: 0.4, metalness: 0.74, tex: 'metal', bumpScale: 0.04 });
+    const goldMat = getMat(0xf59e0b, { roughness: 0.28, metalness: 0.8, tex: 'metal', bumpScale: 0.03 });
+    const teamMat = getMat(tc.main, { roughness: 0.55, tex: 'cloth', bumpScale: 0.04 });
+
+    // Octagonal stone base with team trim
+    addPart(root, getCyl(1.08, 1.18, 0.34, 8), stoneDark, 0, 0.17, 0);
+    addPart(root, getCyl(0.95, 1.0, 0.1, 8), teamMat, 0, 0.38, 0);
 
     const turret = new THREE.Group();
-    turret.position.set(0, 0.22, 0);
-    root.add(turret);
+    turret.position.set(0, 0.42, 0);
 
     if (id === 'cannon') {
-        // Wooden wheeled carriage + heavy iron cannon barrel
-        turret.add(makeMesh(getBox(0.95, 0.35, 1.05), woodMat, 0, 0.32, 0));
-        turret.add(makeMesh(getCyl(0.32, 0.32, 0.16, 10), woodMat, -0.54, 0.28, 0).rotateZ(Math.PI / 2));
-        turret.add(makeMesh(getCyl(0.32, 0.32, 0.16, 10), woodMat, 0.54, 0.28, 0).rotateZ(Math.PI / 2));
-        const barrel = makeMesh(getCyl(0.24, 0.32, 1.3, 12), ironMat, 0, 0.62, 0.25);
-        barrel.rotation.x = Math.PI / 2;
-        turret.add(barrel);
-        const band = makeMesh(getCyl(0.29, 0.29, 0.14, 12), teamMat, 0, 0.62, 0.7);
-        band.rotation.x = Math.PI / 2;
-        turret.add(band);
-    } else if (id === 'tesla') {
-        // Wooden trapdoor hatch + retractable copper Tesla coil!
-        root.add(makeMesh(getBox(1.25, 0.14, 1.25), woodMat, 0, 0.22, 0));
-        const spire = new THREE.Group();
-        spire.add(makeMesh(getCyl(0.22, 0.38, 1.2, 10), woodMat, 0, 0.6, 0));
-        spire.add(makeMesh(getCyl(0.36, 0.36, 0.14, 10), getMat(0xd97706, { metalness: 0.7, roughness: 0.3 }), 0, 1.05, 0));
-        spire.add(makeMesh(getCyl(0.3, 0.3, 0.12, 10), getMat(0xd97706, { metalness: 0.7, roughness: 0.3 }), 0, 1.3, 0));
-        spire.add(makeMesh(getSphere(0.28, 10, 10), getMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 1.0, roughness: 0.2 }), 0, 1.65, 0, false));
-        turret.add(spire);
-        root.userData.teslaSpire = spire;
-    } else if (id === 'infernotower') {
-        // Volcanic obsidian spire with glowing spinning magma eye!
-        turret.add(makeMesh(getCyl(0.45, 0.75, 1.65, 8), getMat(0x334155, { roughness: 0.9, flatShading: true }), 0, 0.82, 0));
-        turret.add(makeMesh(getCyl(0.55, 0.55, 0.2, 8), teamMat, 0, 0.9, 0));
-        // Twin volcanic horns cradling the burning eye
-        turret.add(makeMesh(getCone(0.18, 0.75, 6), ironMat, -0.38, 1.9, 0));
-        turret.add(makeMesh(getCone(0.18, 0.75, 6), ironMat, 0.38, 1.9, 0));
-        const eye = makeMesh(getSphere(0.36, 12, 10), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 1.3, roughness: 0.15 }), 0, 2.0, 0, false);
-        turret.add(eye);
-        root.userData.infernoEye = eye;
-    } else if (id === 'bombtower') {
-        // Stone watchtower + Bomber Skeleton holding a big lit black bomb!
-        turret.add(makeMesh(getBox(1.3, 1.45, 1.3), stoneMat, 0, 0.72, 0));
-        turret.add(makeMesh(getBox(1.42, 0.22, 1.42), teamMat, 0, 1.38, 0));
-        // Bomber skeleton on top
-        turret.add(makeMesh(getSphere(0.28, 10, 10), getMat(0xf8fafc), 0, 1.85, 0));
-        turret.add(makeMesh(getSphere(0.32, 10, 10), ironMat, 0.42, 1.88, 0.2));
-        turret.add(makeMesh(getSphere(0.1, 6, 6), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 1.4 }), 0.42, 2.24, 0.2, false));
-    } else if (id === 'xbow') {
-        // Giant rotating 3D siege crossbow!
-        turret.add(makeMesh(getBox(1.15, 0.35, 1.15), woodMat, 0, 0.22, 0));
-        turret.add(makeMesh(getBox(0.36, 0.32, 1.45), ironMat, 0, 0.65, 0.15));
-        turret.add(makeMesh(getBox(1.65, 0.18, 0.22), goldMat, 0, 0.68, 0.55));
-        turret.add(makeMesh(getBox(0.14, 0.12, 0.85), getMat(0xfde047, { emissive: 0xfacc15, emissiveIntensity: 0.7 }), 0, 0.84, 0.35, false));
-    } else if (id === 'mortar') {
-        // Heavy tilted cast-iron mortar tube with golden rim!
-        turret.add(makeMesh(getBox(1.25, 0.35, 1.25), woodMat, 0, 0.2, 0));
-        const tube = makeMesh(getCyl(0.46, 0.54, 1.25, 12), ironMat, 0, 0.85, 0.15);
-        tube.rotation.x = 0.52;
-        turret.add(tube);
-        const rim = makeMesh(getCyl(0.5, 0.5, 0.14, 12), goldMat, 0, 1.38, 0.45);
-        rim.rotation.x = 0.52;
-        turret.add(rim);
-    } else if (id === 'goblincage') {
-        // Iron-barred prison cage with angry green Goblin Brawler inside!
-        turret.add(makeMesh(getBox(1.3, 0.18, 1.3), woodMat, 0, 0.1, 0));
-        turret.add(makeMesh(getBox(1.32, 0.18, 1.32), teamMat, 0, 1.32, 0));
-        for (const bx of [-0.55, -0.18, 0.18, 0.55]) {
-            turret.add(makeMesh(getCyl(0.055, 0.055, 1.2, 6), ironMat, bx, 0.7, 0.55));
-            turret.add(makeMesh(getCyl(0.055, 0.055, 1.2, 6), ironMat, bx, 0.7, -0.55));
+        addPart(turret, getBox(0.84, 0.34, 0.94), woodMat, 0, 0.22, 0);
+        addPart(turret, getCyl(0.3, 0.4, 1.38, 12), ironMat, 0, 0.62, 0.24, Math.PI / 2, 0, 0);
+        addPart(turret, getTorus(0.32, 0.05, 8, 14), goldMat, 0, 0.62, 0.88);
+        addPart(turret, getTorus(0.38, 0.05, 8, 14), goldMat, 0, 0.62, 0.1);
+        for (const sx of [-0.52, 0.52]) {
+            addPart(turret, getCyl(0.34, 0.34, 0.12, 12), woodDark, sx, 0.3, 0, 0, 0, Math.PI / 2);
+            addPart(turret, getCyl(0.12, 0.12, 0.15, 8), ironMat, sx, 0.3, 0, 0, 0, Math.PI / 2);
         }
-        // Brawler peeking inside
-        turret.add(makeMesh(getSphere(0.36, 10, 10), getMat(0x16a34a), 0, 0.65, 0));
+    } else if (id === 'bombtower') {
+        addPart(root, getCyl(0.76, 0.92, 1.5, 8), stoneMat, 0, 1.14, 0);
+        addPart(root, getCyl(0.96, 0.86, 0.28, 8), woodMat, 0, 1.98, 0);
+        addPart(root, getCyl(0.92, 0.92, 0.14, 8), teamMat, 0, 1.82, 0);
+        turret.position.set(0, 2.1, 0);
+        // Skeleton bombardier + lit giant bomb + stacked bombs
+        addPart(turret, getSphere(0.24, 10, 8), getMat(0xf1f5f9, { tex: 'bone' }), 0, 0.54, 0);
+        addPart(turret, getCyl(0.18, 0.22, 0.36, 8), getMat(0x1e293b, { tex: 'cloth' }), 0, 0.22, 0);
+        addPart(turret, getSphere(0.26, 10, 8), ironMat, 0.36, 0.5, 0.26);
+        addPart(turret, getSphere(0.09, 6, 6), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 2.0 }), 0.36, 0.78, 0.26, 0, 0, 0, false);
+        addPart(turret, getSphere(0.2, 8, 6), ironMat, -0.36, 0.2, -0.2);
+    } else if (id === 'infernotower') {
+        const lavaStone = getMat(0x27272a, { roughness: 0.85, tex: 'lava', bumpScale: 0.08, emissive: 0x7c2d12, emissiveIntensity: 0.45 });
+        addPart(root, getCyl(0.46, 0.78, 2.05, 8), lavaStone, 0, 1.38, 0);
+        addPart(root, getTorus(0.64, 0.08, 8, 14), ironMat, 0, 0.92, 0, Math.PI / 2, 0, 0);
+        addPart(root, getTorus(0.54, 0.07, 8, 14), ironMat, 0, 1.65, 0, Math.PI / 2, 0, 0);
+        // Twin volcanic horns flanking the floating Eye of Fire
+        addPart(root, getCone(0.18, 0.78, 6), ironMat, -0.45, 2.55, 0, 0, 0, 0.22);
+        addPart(root, getCone(0.18, 0.78, 6), ironMat, 0.45, 2.55, 0, 0, 0, -0.22);
+        const eye = addPart(root, getSphere(0.42, 12, 10), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.8, roughness: 0.2 }), 0, 2.66, 0);
+        addPart(eye, getTorus(0.55, 0.06, 8, 16), getMat(0xfef08a, { emissive: 0xf59e0b, emissiveIntensity: 1.5 }), 0, 0, 0, Math.PI / 3, 0, 0, false);
+        root.userData.infernoEye = eye;
+    } else if (id === 'tesla') {
+        // Oak trapdoor frame
+        addPart(root, getBox(1.56, 0.14, 1.56), woodDark, 0, 0.42, 0);
+        const coil = new THREE.Group();
+        addPart(coil, getCyl(0.32, 0.44, 1.25, 10), woodMat, 0, 0.65, 0);
+        const copper = getMat(0xd97706, { metalness: 0.85, roughness: 0.25, tex: 'metal' });
+        for (const ry of [0.95, 1.28, 1.6]) {
+            addPart(coil, getTorus(0.42, 0.08, 8, 16), copper, 0, ry, 0, Math.PI / 2, 0, 0);
+        }
+        addPart(coil, getSphere(0.36, 12, 10), getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.9, roughness: 0.1 }), 0, 2.02, 0);
+        root.add(coil);
+        root.userData.teslaCoil = coil;
+    } else if (id === 'xbow') {
+        addPart(turret, getBox(0.95, 0.36, 0.95), woodMat, 0, 0.24, 0);
+        addPart(turret, getBox(0.32, 0.28, 1.48), ironMat, 0, 0.62, 0.18);
+        addPart(turret, getBox(1.72, 0.14, 0.22), goldMat, 0, 0.68, 0.56);
+        addPart(turret, getBox(0.84, 0.14, 0.18), woodDark, -0.52, 0.68, 0.34, 0, 0.45, 0);
+        addPart(turret, getBox(0.84, 0.14, 0.18), woodDark, 0.52, 0.68, 0.34, 0, -0.45, 0);
+        addPart(turret, getCyl(0.2, 0.2, 0.22, 8), goldMat, 0, 0.54, -0.45, 0, 0, Math.PI / 2);
+    } else if (id === 'mortar') {
+        addPart(turret, getBox(1.08, 0.32, 1.08), woodDark, 0, 0.22, 0);
+        addPart(turret, getCyl(0.48, 0.56, 1.28, 12), ironMat, 0, 0.84, 0.16, 0.62, 0, 0);
+        addPart(turret, getTorus(0.5, 0.07, 8, 14), goldMat, 0, 1.32, 0.48, 0.62, 0, 0);
+        addPart(turret, getSphere(0.24, 8, 8), ironMat, -0.62, 0.26, -0.25);
+        addPart(turret, getSphere(0.24, 8, 8), ironMat, 0.62, 0.26, -0.25);
+    } else if (id === 'elixircollector') {
+        const glassMat = getMat(0xf0abfc, { emissive: 0xd946ef, emissiveIntensity: 1.25, transparent: true, opacity: 0.86, roughness: 0.12 });
+        addPart(root, getCyl(0.68, 0.78, 0.52, 10), ironMat, 0, 0.65, 0);
+        addPart(root, getCyl(0.54, 0.54, 1.22, 12), glassMat, 0, 1.48, 0);
+        addPart(root, getCyl(0.66, 0.66, 0.2, 10), goldMat, 0, 2.15, 0);
+        addPart(root, getTorus(0.62, 0.07, 8, 14), goldMat, 0, 1.48, 0, Math.PI / 2, 0, 0);
+        addPart(root, getCyl(0.14, 0.14, 0.72, 8), goldMat, 0.66, 1.2, 0, 0, 0, -0.3);
+    } else if (id === 'tombstone') {
+        addPart(root, getCyl(0.75, 0.92, 0.26, 8), getMat(0x57534e, { tex: 'stone' }), 0, 0.42, 0);
+        addPart(root, getBox(0.94, 1.46, 0.34), stoneMat, 0, 1.18, 0);
+        addPart(root, getCyl(0.47, 0.47, 0.34, 10), stoneMat, 0, 1.9, 0, Math.PI / 2, 0, 0);
+        // Carved bone skull relief
+        addPart(root, getSphere(0.22, 8, 8), getMat(0xf1f5f9, { tex: 'bone' }), 0, 1.44, 0.18);
+        addPart(root, getBox(0.16, 0.1, 0.12), getMat(0xf1f5f9, { tex: 'bone' }), 0, 1.24, 0.18);
+    } else {
+        // Goblin Hut / Barbarian Hut — Detailed timber cabin with pitched roof & glowing doorway
+        const roofCol = id === 'goblinhut' ? 0x15803d : 0x9a3412;
+        addPart(root, getBox(1.52, 1.15, 1.42), woodMat, 0, 0.95, 0);
+        addPart(root, getBox(0.58, 0.76, 0.12), getMat(0x1c1917, { emissive: 0x7c2d12, emissiveIntensity: 0.45 }), 0, 0.76, 0.72);
+        addPart(root, getCone(1.36, 1.08, 4), getMat(roofCol, { roughness: 0.82, tex: 'wood' }), 0, 2.02, 0, 0, Math.PI / 4, 0);
+        addPart(root, getBox(1.58, 0.14, 0.14), teamMat, 0, 1.52, 0.72);
     }
 
-    const iceBlock = makeMesh(
-        getBox(1.85, 2.2, 1.85),
-        getMat(0x7dd3fc, { roughness: 0.15, transparent: true, opacity: 0.45, emissive: 0x38bdf8, emissiveIntensity: 0.35 }),
-        0, 1.1, 0, false
-    );
-    iceBlock.visible = false;
-    root.add(iceBlock);
-
+    root.add(turret);
     root.userData.turret = turret;
-    root.userData.iceBlock = iceBlock;
     return root;
 }
 
-// ==================== 3. REAL ARTICULATED 3D TROOP MODELS (ALL TROOPS & TOKENS) ====================
-export function buildTroop3D(u) {
+// =========================================================================
+// 3. REAL 3D ARTICULATED TROOP MODELS (ALL 60 CARDS + SUB-UNITS)
+// =========================================================================
+export function buildTroop3D(unit) {
     const THREE = getTHREE();
-    const id = u.def.id;
     const root = new THREE.Group();
-    const isPlayer = u.team === 'player';
-    const teamHex = isPlayer ? 0x2563eb : 0xdc2626;
-    const teamLight = isPlayer ? 0x38bdf8 : 0xf87171;
-    const teamMat = getMat(teamHex, { roughness: 0.5 });
-    const teamGlow = getMat(teamLight, { roughness: 0.4 });
-    const skinMat = getMat(0xfdba74, { roughness: 0.7 });
-    const ironMat = getMat(0x334155, { roughness: 0.35, metalness: 0.75 });
-    const steelMat = getMat(0xcbd5e1, { roughness: 0.28, metalness: 0.82 });
-    const goldMat = getMat(0xfacc15, { roughness: 0.25, metalness: 0.8 });
-    const woodMat = getMat(0x92400e, { roughness: 0.8 });
-    const darkMat = getMat(0x1e293b, { roughness: 0.7 });
+    const body = new THREE.Group();
+    root.add(body);
+    root.userData.body = body;
 
-    // Team-colored ground selection ring for instant readability in 3D!
-    const ringR = Math.max(0.42, (u.def.radius || 0.4) * 1.18);
-    const ringGeo = new THREE.RingGeometry(ringR * 0.72, ringR, 20);
-    const baseRing = new THREE.Mesh(ringGeo, getMat(teamLight, { emissive: teamHex, emissiveIntensity: 0.55, transparent: true, opacity: 0.72 }));
+    const id = unit.def.id;
+    const tc = teamColors(unit.team);
+    const scale = Math.max(0.72, Math.min(2.1, (unit.def.radius || 0.42) * 2.15));
+
+    // Shared textured materials
+    const skinMat = getMat(0xfcd5b5, { roughness: 0.65 });
+    const goblinSkin = getMat(0x4ade80, { roughness: 0.62, tex: 'scales', bumpScale: 0.03 });
+    const boneMat = getMat(0xf1f5f9, { roughness: 0.55, tex: 'bone', bumpScale: 0.04 });
+    const steelMat = getMat(0xcbd5e1, { roughness: 0.3, metalness: 0.82, tex: 'metal', bumpScale: 0.04 });
+    const darkArmor = getMat(0x1e293b, { roughness: 0.32, metalness: 0.86, tex: 'metal', bumpScale: 0.05 });
+    const teamCloth = getMat(tc.main, { roughness: 0.6, tex: 'cloth', bumpScale: 0.04 });
+    const teamLight = getMat(tc.light, { roughness: 0.55, tex: 'cloth', bumpScale: 0.03 });
+    const goldMat = getMat(0xf59e0b, { roughness: 0.25, metalness: 0.85, tex: 'metal', bumpScale: 0.03 });
+    const woodMat = getMat(0x854d0e, { roughness: 0.82, tex: 'wood', bumpScale: 0.06 });
+    const leatherMat = getMat(0x78350f, { roughness: 0.8, tex: 'fur', bumpScale: 0.04 });
+
+    // Subtle colored ground selection base ring
+    const baseRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.32, 0.46, 18),
+        getMat(tc.light, { emissive: tc.main, emissiveIntensity: 0.45, transparent: true, opacity: 0.65, doubleSide: true, depthWrite: false })
+    );
     baseRing.rotation.x = -Math.PI / 2;
     baseRing.position.y = 0.04;
     root.add(baseRing);
 
-    const body = new THREE.Group();
-    root.add(body);
-
-    const r = u.def.radius || 0.42;
-    const scale = Math.max(0.62, Math.min(1.85, r * 2.15));
-
-    // ---- SPECIAL NON-HUMANOID 3D MODELS ----
+    // --- A. FLYING DRAGONS, LAVA HOUND, MINIONS, BATS & BALLOON ---
     if (id === 'balloon') {
-        // Real 3D Hot-Air Balloon with striped envelope, ropes, wooden basket & bomber!
-        const bag = makeMesh(getSphere(0.95, 16, 14), teamMat, 0, 1.55, 0);
-        bag.scale.set(1, 1.18, 1);
-        body.add(bag);
-        body.add(makeMesh(getCyl(0.97, 0.97, 0.22, 16), goldMat, 0, 1.55, 0));
-        body.add(makeMesh(getBox(0.62, 0.48, 0.62), woodMat, 0, 0.25, 0));
-        // Ropes
-        for (const sx of [-0.26, 0.26]) {
-            for (const sz of [-0.26, 0.26]) {
-                body.add(makeMesh(getCyl(0.025, 0.025, 0.65, 5), woodMat, sx, 0.72, sz, false));
-            }
+        // Wooden stitched gondola + sandbags + 4 rigging ropes + multi-band stitched canopy
+        addPart(body, getBox(0.72, 0.46, 0.72), woodMat, 0, 0.32, 0);
+        addPart(body, getSphere(0.14, 6, 6), leatherMat, -0.4, 0.25, 0.2);
+        addPart(body, getSphere(0.14, 6, 6), leatherMat, 0.4, 0.25, -0.2);
+        // Pilot skeleton peeking out
+        addPart(body, getSphere(0.2, 8, 8), boneMat, 0, 0.68, 0.12);
+        addPart(body, getBox(0.18, 0.14, 0.16), leatherMat, 0, 0.78, 0.1);
+        for (const [rx, rz] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) {
+            addPart(body, getCyl(0.025, 0.025, 0.92, 5), woodMat, rx, 0.92, rz);
         }
-        // Skeleton pilot
-        body.add(makeMesh(getSphere(0.22, 8, 8), getMat(0xf8fafc), 0, 0.62, 0.08));
-    } else if (id === 'babydragon' || id === 'infernodragon' || id === 'electrodragon' || id === 'lavahound' || id === 'lavapup') {
-        // Real 3D Articulated Winged Dragons & Lava Hound!
+        addPart(body, getSphere(1.06, 16, 14), getMat(tc.main, { roughness: 0.45, tex: 'cloth' }), 0, 2.08, 0);
+        addPart(body, getTorus(1.04, 0.08, 8, 20), goldMat, 0, 2.08, 0, Math.PI / 2, 0, 0);
+        addPart(body, getTorus(0.75, 0.06, 8, 16), teamLight, 0, 1.48, 0, Math.PI / 2, 0, 0);
+        // Hanging skull bomb underneath
+        addPart(body, getSphere(0.22, 8, 8), darkArmor, 0, -0.05, 0);
+        body.scale.setScalar(scale * 0.72);
+        return root;
+    }
+
+    if (id === 'babydragon' || id === 'infernodragon' || id === 'electrodragon' || id === 'lavahound' || id === 'lavapup') {
         const isLava = id === 'lavahound' || id === 'lavapup';
         const isElectro = id === 'electrodragon';
         const isInferno = id === 'infernodragon';
-        const mainCol = isLava ? 0x44403c : (isElectro ? 0x0284c7 : (isInferno ? 0x15803d : 0x10b981));
-        const bellyCol = isLava ? 0xf97316 : (isElectro ? 0x7dd3fc : (isInferno ? 0xf97316 : 0x86efac));
-        const dScale = id === 'lavahound' ? 1.55 : (id === 'lavapup' ? 0.62 : 1.0);
-        body.scale.setScalar(dScale);
+        const bodyCol = isLava ? 0x451a03 : (isElectro ? 0x2563eb : (isInferno ? 0xb91c1c : 0x22c55e));
+        const bellyCol = isLava ? 0xf97316 : (isElectro ? 0x93c5fd : (isInferno ? 0xfbbf24 : 0x86efac));
+        const bodyTex = isLava ? 'lava' : 'scales';
+        const dMat = getMat(bodyCol, {
+            roughness: isLava ? 0.85 : 0.48,
+            tex: bodyTex,
+            bumpScale: 0.07,
+            emissive: isLava ? 0xea580c : (isElectro ? 0x1d4ed8 : 0x000000),
+            emissiveIntensity: isLava ? 0.55 : (isElectro ? 0.35 : 0)
+        });
+        const bellyMat = getMat(bellyCol, { roughness: 0.55, tex: 'scales' });
+        const wingMat = getMat(isLava ? 0xf97316 : (isElectro ? 0x60a5fa : tc.main), {
+            roughness: 0.42,
+            tex: 'cloth',
+            emissive: isElectro ? 0x38bdf8 : (isLava ? 0xc2410c : 0x000000),
+            emissiveIntensity: isElectro ? 0.5 : (isLava ? 0.4 : 0)
+        });
 
-        const dMat = getMat(mainCol, { roughness: isLava ? 0.9 : 0.55, flatShading: isLava });
-        const bMat = getMat(bellyCol, { emissive: isLava || isElectro ? bellyCol : 0x000000, emissiveIntensity: isLava ? 0.75 : (isElectro ? 0.55 : 0) });
+        // Sculpted dragon torso + belly plates + segmented spiked tail
+        addPart(body, getSphere(0.46, 12, 10), dMat, 0, 0.55, 0);
+        addPart(body, getSphere(0.34, 10, 8), bellyMat, 0, 0.44, 0.16);
+        addPart(body, getCone(0.22, 0.85, 7), dMat, 0, 0.46, -0.68, -Math.PI / 2.2, 0, 0);
+        // Dorsal spine ridges
+        for (let sp = 0; sp < 3; sp++) {
+            addPart(body, getCone(0.08, 0.22, 5), isElectro ? getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.4 }) : goldMat, 0, 0.96 - sp * 0.08, -0.15 - sp * 0.22);
+        }
+        // Dragon head, snout, nostrils, glowing eyes & horns
+        addPart(body, getSphere(0.32, 10, 8), dMat, 0, 0.84, 0.46);
+        addPart(body, getBox(0.3, 0.2, 0.36), dMat, 0, 0.78, 0.72);
+        const eyeCol = isElectro ? 0x7dd3fc : (isLava ? 0xfef08a : 0xfacc15);
+        addPart(body, getSphere(0.075, 6, 6), getMat(eyeCol, { emissive: eyeCol, emissiveIntensity: 1.5 }), -0.15, 0.92, 0.68, 0, 0, 0, false);
+        addPart(body, getSphere(0.075, 6, 6), getMat(eyeCol, { emissive: eyeCol, emissiveIntensity: 1.5 }), 0.15, 0.92, 0.68, 0, 0, 0, false);
+        addPart(body, getCone(0.07, 0.32, 5), boneMat, -0.18, 1.12, 0.34, -0.4, 0, 0.25);
+        addPart(body, getCone(0.07, 0.32, 5), boneMat, 0.18, 1.12, 0.34, -0.4, 0, -0.25);
 
-        // Torso, Snout & Tail
-        const torso = makeMesh(getSphere(0.48, 12, 10), dMat, 0, 0.5, 0);
-        torso.scale.set(0.95, 0.85, 1.35);
-        body.add(torso);
-        body.add(makeMesh(getSphere(0.34, 10, 10), dMat, 0, 0.72, 0.58));
-        body.add(makeMesh(getBox(0.32, 0.22, 0.34), bMat, 0, 0.66, 0.84));
-        body.add(makeMesh(getCone(0.18, 0.68, 8), dMat, 0, 0.45, -0.78).rotateX(-Math.PI / 2));
-
-        // Helmet for Inferno Dragon / Glowing Horns for Electro Dragon
         if (isInferno) {
-            body.add(makeMesh(getCyl(0.36, 0.38, 0.42, 10), ironMat, 0, 0.82, 0.58));
-            body.add(makeMesh(getBox(0.36, 0.14, 0.14), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 1.2 }), 0, 0.82, 0.88, false));
-        } else if (isElectro) {
-            body.add(makeMesh(getCone(0.1, 0.4, 6), getMat(0xe0f2fe, { emissive: 0x38bdf8, emissiveIntensity: 1.0 }), -0.2, 1.08, 0.52, false));
-            body.add(makeMesh(getCone(0.1, 0.4, 6), getMat(0xe0f2fe, { emissive: 0x38bdf8, emissiveIntensity: 1.0 }), 0.2, 1.08, 0.52, false));
+            // Iconic Inferno Dragon copper helmet & fuel barrel backpack
+            addPart(body, getCyl(0.35, 0.34, 0.36, 10), goldMat, 0, 0.9, 0.46);
+            addPart(body, getCyl(0.24, 0.24, 0.56, 10), getMat(0x9a3412, { tex: 'metal' }), 0, 0.96, -0.12, Math.PI / 2, 0, 0);
         }
 
-        // Articulated Flapping 3D Wings!
-        const leftWing = new THREE.Group();
-        leftWing.position.set(-0.42, 0.65, 0);
-        leftWing.add(makeMesh(getBox(0.95, 0.08, 0.58), isLava ? bMat : teamMat, -0.45, 0, 0));
-        body.add(leftWing);
+        // Articulated 3D flapping dragon wings with bone spars
+        const wL = new THREE.Group();
+        wL.position.set(-0.36, 0.72, 0);
+        addPart(wL, getBox(0.95, 0.06, 0.56), wingMat, -0.48, 0, -0.04);
+        addPart(wL, getCyl(0.04, 0.04, 0.98, 6), dMat, -0.48, 0.04, 0.22, 0, 0, Math.PI / 2);
+        const wR = new THREE.Group();
+        wR.position.set(0.36, 0.72, 0);
+        addPart(wR, getBox(0.95, 0.06, 0.56), wingMat, 0.48, 0, -0.04);
+        addPart(wR, getCyl(0.04, 0.04, 0.98, 6), dMat, 0.48, 0.04, 0.22, 0, 0, Math.PI / 2);
+        body.add(wL, wR);
+        root.userData.wings = [wL, wR];
+        body.scale.setScalar(scale * 0.85);
+        return root;
+    }
 
-        const rightWing = new THREE.Group();
-        rightWing.position.set(0.42, 0.65, 0);
-        rightWing.add(makeMesh(getBox(0.95, 0.08, 0.58), isLava ? bMat : teamMat, 0.45, 0, 0));
-        body.add(rightWing);
-        root.userData.wings = [leftWing, rightWing];
-    } else if (id === 'minionhorde' || id === 'megaminion' || id === 'bat') {
-        // Flying Minions, Armored Mega Minion & Bats!
-        const isMega = id === 'megaminion';
+    if (id === 'minion' || id === 'minionhorde' || id === 'megaminion' || id === 'bat') {
         const isBat = id === 'bat';
-        const mScale = isMega ? 1.15 : (isBat ? 0.62 : 0.72);
-        body.scale.setScalar(mScale);
-        const mCol = isBat ? 0x581c87 : 0x3b82f6;
-        body.add(makeMesh(getSphere(0.38, 10, 10), getMat(mCol, { roughness: 0.55 }), 0, 0.5, 0));
+        const isMega = id === 'megaminion';
+        const mCol = isBat ? 0x4c1d95 : (isMega ? 0x334155 : 0x3b82f6);
+        const mMat = getMat(mCol, { roughness: isMega ? 0.35 : 0.6, metalness: isMega ? 0.8 : 0.1, tex: isMega ? 'metal' : 'fur' });
+        addPart(body, getSphere(0.32, 10, 8), mMat, 0, 0.52, 0);
         if (isMega) {
-            body.add(makeMesh(getCyl(0.42, 0.44, 0.45, 10), ironMat, 0, 0.58, 0));
-            body.add(makeMesh(getCone(0.1, 0.32, 6), steelMat, -0.26, 0.92, 0));
-            body.add(makeMesh(getCone(0.1, 0.32, 6), steelMat, 0.26, 0.92, 0));
+            addPart(body, getBox(0.56, 0.46, 0.48), steelMat, 0, 0.62, 0.04);
+            addPart(body, getCone(0.1, 0.34, 5), goldMat, -0.24, 0.96, 0.05, 0, 0, 0.35);
+            addPart(body, getCone(0.1, 0.34, 5), goldMat, 0.24, 0.96, 0.05, 0, 0, -0.35);
+        } else {
+            addPart(body, getCone(0.08, 0.26, 5), mMat, -0.16, 0.84, 0.06, 0, 0, 0.25);
+            addPart(body, getCone(0.08, 0.26, 5), mMat, 0.16, 0.84, 0.06, 0, 0, -0.25);
         }
-        const leftWing = new THREE.Group();
-        leftWing.position.set(-0.32, 0.58, 0);
-        leftWing.add(makeMesh(getBox(0.68, 0.06, 0.38), darkMat, -0.34, 0, 0));
-        body.add(leftWing);
-        const rightWing = new THREE.Group();
-        rightWing.position.set(0.32, 0.58, 0);
-        rightWing.add(makeMesh(getBox(0.68, 0.06, 0.38), darkMat, 0.34, 0, 0));
-        body.add(rightWing);
-        root.userData.wings = [leftWing, rightWing];
-    } else if (id === 'sparky') {
-        // Real 3D Wheeled Siege Tesla Tank (Sparky!)
-        body.add(makeMesh(getBox(1.15, 0.45, 1.35), woodMat, 0, 0.48, 0));
-        for (const wx of [-0.66, 0.66]) {
-            for (const wz of [-0.42, 0.42]) {
-                body.add(makeMesh(getCyl(0.28, 0.28, 0.16, 10), darkMat, wx, 0.28, wz).rotateZ(Math.PI / 2));
+        addPart(body, getSphere(0.065, 6, 6), getMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 1.5 }), -0.12, 0.58, 0.28, 0, 0, 0, false);
+        addPart(body, getSphere(0.065, 6, 6), getMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 1.5 }), 0.12, 0.58, 0.28, 0, 0, 0, false);
+        const wMat = getMat(isBat ? 0x1e1b4b : 0x1e293b, { roughness: 0.7, tex: 'cloth' });
+        const wL = new THREE.Group();
+        wL.position.set(-0.24, 0.6, 0);
+        addPart(wL, getBox(0.62, 0.05, 0.36), wMat, -0.32, 0, 0);
+        const wR = new THREE.Group();
+        wR.position.set(0.24, 0.6, 0);
+        addPart(wR, getBox(0.62, 0.05, 0.36), wMat, 0.32, 0, 0);
+        body.add(wL, wR);
+        root.userData.wings = [wL, wR];
+        body.scale.setScalar(scale * (isBat ? 0.72 : 0.95));
+        return root;
+    }
+
+    // --- B. SPARKY (Wheeled Tesla Siege Machine) ---
+    if (id === 'sparky') {
+        addPart(body, getBox(1.05, 0.44, 1.38), woodMat, 0, 0.46, 0);
+        addPart(body, getBox(1.12, 0.14, 1.44), darkArmor, 0, 0.68, 0);
+        for (const sx of [-0.62, 0.62]) {
+            for (const sz of [-0.46, 0.46]) {
+                addPart(body, getCyl(0.3, 0.3, 0.16, 10), darkArmor, sx, 0.3, sz, 0, 0, Math.PI / 2);
+                addPart(body, getCyl(0.12, 0.12, 0.18, 8), goldMat, sx, 0.3, sz, 0, 0, Math.PI / 2);
             }
         }
-        // Twin golden/copper Tesla coils + glowing electric plasma cannon!
-        body.add(makeMesh(getCyl(0.2, 0.24, 0.95, 10), goldMat, -0.32, 0.95, 0.2).rotateX(Math.PI / 3));
-        body.add(makeMesh(getCyl(0.2, 0.24, 0.95, 10), goldMat, 0.32, 0.95, 0.2).rotateX(Math.PI / 3));
-        body.add(makeMesh(getSphere(0.34, 12, 10), getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.4 }), 0, 1.05, 0.72, false));
-    } else if (id === 'firespirit') {
-        // Blazing 3D Fire Spirit!
-        body.add(makeMesh(getSphere(0.36, 12, 10), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.0 }), 0, 0.45, 0, false));
-        body.add(makeMesh(getCone(0.3, 0.58, 8), getMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 1.3 }), 0, 0.85, 0, false));
-        body.add(makeMesh(getSphere(0.07, 6, 6), getMat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.2 }), -0.13, 0.5, 0.32, false));
-        body.add(makeMesh(getSphere(0.07, 6, 6), getMat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.2 }), 0.13, 0.5, 0.32, false));
-    } else if (id === 'hogrider' || id === 'prince' || id === 'darkprince' || id === 'ramrider') {
-        // Real 3D Mounted Cavalry (Hog / White Steed / Dark Armored Steed / Horned Ram + Articulated Rider!)
+        // Copper Tesla coil rings + glowing cyan plasma core
+        addPart(body, getCyl(0.26, 0.36, 0.92, 10), goldMat, 0, 0.96, 0.25, Math.PI / 2.2, 0, 0);
+        addPart(body, getTorus(0.36, 0.06, 8, 14), goldMat, 0, 0.96, 0.46);
+        addPart(body, getSphere(0.32, 10, 10), getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 2.0 }), 0, 1.06, 0.78);
+        body.scale.setScalar(scale * 0.72);
+        return root;
+    }
+
+    // --- C. BATTLE RAM (Two Barbarians Carrying Iron-Tipped Timber Ram) ---
+    if (id === 'battleram') {
+        addPart(body, getCyl(0.24, 0.26, 1.65, 10), woodMat, 0, 0.76, 0.12, Math.PI / 2, 0, 0);
+        addPart(body, getCone(0.3, 0.44, 8), steelMat, 0, 0.76, 1.06, Math.PI / 2, 0, 0);
+        addPart(body, getTorus(0.26, 0.05, 6, 12), darkArmor, 0, 0.76, 0.45);
+        addPart(body, getTorus(0.26, 0.05, 6, 12), darkArmor, 0, 0.76, -0.35);
+        for (const sx of [-0.44, 0.44]) {
+            addPart(body, getCyl(0.2, 0.22, 0.56, 8), skinMat, sx, 0.56, -0.1);
+            addPart(body, getSphere(0.2, 8, 8), skinMat, sx, 0.98, -0.1);
+            addPart(body, getBox(0.36, 0.12, 0.2), goldMat, sx, 1.08, -0.1);
+        }
+        body.scale.setScalar(scale * 0.85);
+        return root;
+    }
+
+    // --- D. SPIRITS (Fire Spirit, Ice Spirit, Electro Spirit) ---
+    if (id === 'firespirit' || id === 'icespirit' || id === 'electrospirit') {
+        const sCol = id === 'firespirit' ? 0xf97316 : (id === 'icespirit' ? 0x7dd3fc : 0x60a5fa);
+        const eCol = id === 'firespirit' ? 0xea580c : (id === 'icespirit' ? 0x0284c7 : 0x3b82f6);
+        const sMat = getMat(sCol, { emissive: eCol, emissiveIntensity: 1.35, roughness: 0.2, tex: id === 'icespirit' ? 'ice' : '' });
+        addPart(body, getSphere(0.36, 12, 10), sMat, 0, 0.42, 0);
+        addPart(body, getCone(0.24, 0.46, 7), sMat, 0, 0.82, 0);
+        addPart(body, getSphere(0.065, 6, 6), getMat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.2 }), -0.13, 0.46, 0.3, 0, 0, 0, false);
+        addPart(body, getSphere(0.065, 6, 6), getMat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.2 }), 0.13, 0.46, 0.3, 0, 0, 0, false);
+        body.scale.setScalar(scale * 1.05);
+        return root;
+    }
+
+    // --- E. MOUNTED RIDERS (Hog Rider, Prince, Dark Prince, Ram Rider) ---
+    if (id === 'hogrider' || id === 'prince' || id === 'darkprince' || id === 'ramrider') {
         const isHog = id === 'hogrider';
         const isRam = id === 'ramrider';
         const isDark = id === 'darkprince';
-        const mountMat = isHog ? getMat(0x9a3412, { roughness: 0.85 }) : (isRam ? getMat(0xf5f5f4, { roughness: 0.9 }) : (isDark ? ironMat : getMat(0xf8fafc, { roughness: 0.6 })));
+        const mountCol = isHog ? 0x92400e : (isRam ? 0xd6d3d1 : (isDark ? 0x1e293b : 0xb45309));
+        const mountMat = getMat(mountCol, { roughness: 0.78, tex: 'fur', bumpScale: 0.06 });
 
-        // Mount torso + head
-        body.add(makeMesh(getBox(0.68, 0.56, 1.15), mountMat, 0, 0.58, 0));
-        body.add(makeMesh(getBox(0.46, 0.44, 0.5), mountMat, 0, 0.76, 0.72));
+        // Sculpted mount body + saddle + neck + head + legs
+        addPart(body, getBox(0.62, 0.52, 1.18), mountMat, 0, 0.62, 0);
+        addPart(body, getBox(0.66, 0.14, 0.56), leatherMat, 0, 0.9, -0.05);
+        addPart(body, getBox(0.36, 0.44, 0.48), mountMat, 0, 0.92, 0.68, 0.2, 0, 0);
         if (isHog) {
-            // Tusks
-            body.add(makeMesh(getCone(0.06, 0.25, 6), getMat(0xfef3c7), -0.18, 0.72, 1.0));
-            body.add(makeMesh(getCone(0.06, 0.25, 6), getMat(0xfef3c7), 0.18, 0.72, 1.0));
+            addPart(body, getCyl(0.14, 0.16, 0.16, 8), getMat(0xfda4af), 0, 0.84, 0.96, Math.PI / 2, 0, 0);
+            addPart(body, getCone(0.05, 0.24, 5), boneMat, -0.16, 0.88, 0.94, 0.6, 0, 0.3);
+            addPart(body, getCone(0.05, 0.24, 5), boneMat, 0.16, 0.88, 0.94, 0.6, 0, -0.3);
         } else if (isRam) {
-            // Curled Ram Horns!
-            body.add(makeMesh(getCyl(0.09, 0.12, 0.45, 8), getMat(0xd6d3d1), -0.32, 0.88, 0.75).rotateZ(0.6));
-            body.add(makeMesh(getCyl(0.09, 0.12, 0.45, 8), getMat(0xd6d3d1), 0.32, 0.88, 0.75).rotateZ(-0.6));
+            addPart(body, getTorus(0.18, 0.06, 6, 12), leatherMat, -0.24, 1.06, 0.72, 0, Math.PI / 2, 0);
+            addPart(body, getTorus(0.18, 0.06, 6, 12), leatherMat, 0.24, 1.06, 0.72, 0, Math.PI / 2, 0);
+        } else {
+            // Horse armor barding & bridle
+            addPart(body, getBox(0.66, 0.38, 0.46), isDark ? darkArmor : goldMat, 0, 0.7, 0.42);
         }
-        // 4 animated mount legs
-        const lLeg = makeMesh(getBox(0.18, 0.42, 0.18), darkMat, -0.24, 0.21, 0.36);
-        const rLeg = makeMesh(getBox(0.18, 0.42, 0.18), darkMat, 0.24, 0.21, 0.36);
-        body.add(lLeg, rLeg);
-        body.add(makeMesh(getBox(0.18, 0.42, 0.18), darkMat, -0.24, 0.21, -0.36));
-        body.add(makeMesh(getBox(0.18, 0.42, 0.18), darkMat, 0.24, 0.21, -0.36));
-        root.userData.leftLeg = lLeg;
-        root.userData.rightLeg = rLeg;
 
-        // Rider on top
-        const riderMat = isDark ? ironMat : (id === 'prince' ? goldMat : teamMat);
-        body.add(makeMesh(getBox(0.48, 0.56, 0.38), riderMat, 0, 1.12, -0.05));
-        body.add(makeMesh(getSphere(0.24, 10, 10), isHog || isRam ? getMat(0x7c2d12) : skinMat, 0, 1.56, -0.05));
+        const legL = new THREE.Group();
+        const legR = new THREE.Group();
+        addPart(legL, getCyl(0.1, 0.09, 0.48, 7), mountMat, -0.22, 0.24, 0.38);
+        addPart(legL, getCyl(0.1, 0.09, 0.48, 7), mountMat, 0.22, 0.24, -0.38);
+        addPart(legR, getCyl(0.1, 0.09, 0.48, 7), mountMat, 0.22, 0.24, 0.38);
+        addPart(legR, getCyl(0.1, 0.09, 0.48, 7), mountMat, -0.22, 0.24, -0.38);
+        body.add(legL, legR);
+        root.userData.leftLeg = legL;
+        root.userData.rightLeg = legR;
+
+        // Detailed Rider on top!
+        const riderSkin = (isHog || isRam) ? getMat(0x854d0e, { roughness: 0.7 }) : skinMat;
+        const torsoMat = isDark ? darkArmor : (id === 'prince' ? goldMat : teamCloth);
+        addPart(body, getBox(0.46, 0.56, 0.34), torsoMat, 0, 1.24, -0.05);
+        // Flowing royal cape for Princes
+        if (id === 'prince' || isDark) {
+            addPart(body, getBox(0.44, 0.62, 0.08), teamCloth, 0, 1.12, -0.28, 0.25, 0, 0);
+        }
+        addPart(body, getSphere(0.24, 10, 8), isDark ? darkArmor : riderSkin, 0, 1.66, -0.02);
         if (isHog) {
-            // Iconic Mohawk!
-            body.add(makeMesh(getBox(0.12, 0.28, 0.36), darkMat, 0, 1.78, -0.05));
-        } else if (isDark) {
-            body.add(makeMesh(getCyl(0.27, 0.29, 0.38, 10), ironMat, 0, 1.58, -0.05));
+            addPart(body, getBox(0.12, 0.26, 0.38), getMat(0x1c1917), 0, 1.9, -0.02); // Mohawk!
         } else if (id === 'prince') {
-            body.add(makeMesh(getCyl(0.26, 0.26, 0.24, 8), goldMat, 0, 1.74, -0.05));
+            addPart(body, getCyl(0.24, 0.26, 0.28, 8), goldMat, 0, 1.76, -0.02);
+            addPart(body, getCone(0.1, 0.32, 6), teamCloth, 0, 2.02, -0.04); // Plume!
+        } else if (isDark) {
+            addPart(body, getCyl(0.26, 0.28, 0.32, 8), darkArmor, 0, 1.74, -0.02);
+            addPart(body, getCone(0.08, 0.26, 5), steelMat, 0, 2.0, -0.02);
+        } else if (isRam) {
+            addPart(body, getSphere(0.26, 8, 8), getMat(0x1c1917, { tex: 'fur' }), 0, 1.74, -0.06);
         }
 
-        // Rider Weapon Arm
         const rArm = new THREE.Group();
-        rArm.position.set(0.36, 1.25, 0.05);
-        if (id === 'prince') {
-            rArm.add(makeMesh(getCone(0.14, 1.55, 8), goldMat, 0, 0.05, 0.75).rotateX(Math.PI / 2));
+        rArm.position.set(0.32, 1.38, 0.04);
+        if (isHog) {
+            addPart(rArm, getCyl(0.055, 0.055, 0.85, 6), woodMat, 0, 0.2, 0.14, 0.3, 0, 0);
+            addPart(rArm, getBox(0.38, 0.28, 0.28), darkArmor, 0, 0.6, 0.26);
+        } else if (id === 'prince') {
+            addPart(rArm, getCone(0.15, 1.95, 8), goldMat, 0, 0.06, 0.95, Math.PI / 2, 0, 0);
+            addPart(rArm, getTorus(0.18, 0.04, 6, 12), teamCloth, 0, 0.06, 0.22);
         } else if (isDark) {
-            rArm.add(makeMesh(getCyl(0.05, 0.05, 0.85, 6), woodMat, 0, 0.25, 0.25));
-            rArm.add(makeMesh(getSphere(0.24, 8, 8), steelMat, 0, 0.68, 0.3));
-        } else if (isHog) {
-            rArm.add(makeMesh(getCyl(0.06, 0.06, 0.72, 6), woodMat, 0, 0.25, 0.2));
-            rArm.add(makeMesh(getBox(0.38, 0.26, 0.26), ironMat, 0, 0.62, 0.2));
-        } else if (isRam) {
-            rArm.add(makeMesh(getSphere(0.2, 8, 8), goldMat, 0, 0.35, 0.28));
+            addPart(rArm, getCyl(0.05, 0.05, 0.9, 6), darkArmor, 0, 0.12, 0.28, 0.45, 0, 0);
+            addPart(rArm, getSphere(0.22, 8, 8), steelMat, 0, 0.48, 0.54);
+        } else {
+            // Ram Rider spinning bola
+            addPart(rArm, getSphere(0.14, 8, 8), getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.0 }), 0, 0.42, 0.25);
         }
         body.add(rArm);
         root.userData.rightArm = rArm;
 
         if (isDark) {
-            const shield = makeMesh(getCyl(0.38, 0.38, 0.1, 10), ironMat, -0.44, 1.12, 0.2);
-            shield.rotation.z = Math.PI / 2;
-            body.add(shield);
-            root.userData.shieldMesh = shield;
+            // Dark Prince Shield on left arm
+            addPart(body, getBox(0.1, 0.56, 0.46), darkArmor, -0.36, 1.24, 0.16);
+            addPart(body, getBox(0.12, 0.36, 0.28), teamCloth, -0.37, 1.24, 0.16);
         }
+        body.scale.setScalar(scale * 0.78);
+        return root;
+    }
+
+    // --- F. DETAILED BIPEDAL TROOPS (All Remaining Ground Cards + Tokens) ---
+    const isSkeleton = id === 'skeletons' || id === 'skeletonarmy' || id === 'skeleton_token' || id === 'guards' || id === 'bomber' || id === 'giantskeleton' || id === 'wallbreakers';
+    const isGoblin = id === 'goblins' || id === 'speargoblins' || id === 'goblin_token' || id === 'goblinbrawler' || id === 'dartgoblin';
+    const isGolem = id === 'golem' || id === 'golemite' || id === 'icegolem';
+    const isPekka = id === 'pekka' || id === 'minipekka' || id === 'megaknight';
+    const isCaster = id === 'wizard' || id === 'icewizard' || id === 'electrowizard' || id === 'witch' || id === 'nightwitch' || id === 'magicarcher';
+    const isGiant = id === 'giant' || id === 'royalgiant' || id === 'bowler';
+
+    const headMat = isSkeleton ? boneMat
+        : (isGoblin ? goblinSkin
+            : (isGolem ? getMat(id === 'icegolem' ? 0xbae6fd : 0x64748b, { roughness: 0.88, tex: id === 'icegolem' ? 'ice' : 'stone', bumpScale: 0.09 })
+                : (isPekka ? darkArmor
+                    : (id === 'bowler' ? getMat(0x9333ea, { roughness: 0.72, tex: 'fur' })
+                        : skinMat))));
+
+    const torsoMat = isSkeleton ? boneMat
+        : (isPekka ? darkArmor
+            : (isGolem ? headMat
+                : (id === 'knight' || id === 'valkyrie' ? steelMat
+                    : (id === 'lumberjack' || id === 'barbarians' || id === 'elitebarbarians' || id === 'giant' ? leatherMat
+                        : (id === 'royalgiant' ? getMat(0x1e293b, { tex: 'metal', metalness: 0.7 })
+                            : teamCloth)))));
+
+    // Articulated Legs with boots/greaves
+    const lLeg = new THREE.Group();
+    lLeg.position.set(-0.17, 0.46, 0);
+    addPart(lLeg, getCyl(0.11, 0.1, 0.44, 8), isSkeleton ? boneMat : (isPekka ? darkArmor : leatherMat), 0, -0.22, 0);
+    addPart(lLeg, getBox(0.18, 0.14, 0.24), darkArmor, 0, -0.42, 0.04);
+
+    const rLeg = new THREE.Group();
+    rLeg.position.set(0.17, 0.46, 0);
+    addPart(rLeg, getCyl(0.11, 0.1, 0.44, 8), isSkeleton ? boneMat : (isPekka ? darkArmor : leatherMat), 0, -0.22, 0);
+    addPart(rLeg, getBox(0.18, 0.14, 0.24), darkArmor, 0, -0.42, 0.04);
+    body.add(lLeg, rLeg);
+    root.userData.leftLeg = lLeg;
+    root.userData.rightLeg = rLeg;
+
+    // Sculpted Torso, Belt, Pauldrons & Cloak
+    if (isSkeleton) {
+        addPart(body, getCyl(0.12, 0.1, 0.56, 7), boneMat, 0, 0.76, 0);
+        for (const ry of [0.66, 0.8, 0.94]) {
+            addPart(body, getBox(0.38, 0.07, 0.24), boneMat, 0, ry, 0);
+        }
+        if (id === 'giantskeleton') {
+            // Massive strapped bomb on Giant Skeleton's back!
+            addPart(body, getSphere(0.42, 10, 8), darkArmor, 0, 0.96, -0.36);
+            addPart(body, getSphere(0.12, 6, 6), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.8 }), 0, 1.42, -0.36, 0, 0, 0, false);
+        }
+    } else if (isCaster) {
+        // Flowing wizard/witch robes + shoulder mantle + gold trim
+        addPart(body, getCone(0.44, 0.96, 10), teamCloth, 0, 0.56, 0);
+        addPart(body, getBox(0.58, 0.24, 0.36), teamLight, 0, 0.96, 0);
+        addPart(body, getCyl(0.32, 0.34, 0.1, 10), goldMat, 0, 0.58, 0);
     } else {
-        // ---- ARTICULATED 3D HUMANOID / TITAN / GOLEM / SKELETON / GOBLIN RIGS ----
-        const isSkeleton = id === 'skarmy' || id === 'skeleton_token' || id === 'guards' || id === 'giantskeleton';
-        const isGoblin = id === 'speargoblins' || id === 'goblin' || id === 'goblinbrawler' || id === 'dartgoblin';
-        const isGolem = id === 'golem';
-        const isPekka = id === 'pekka' || id === 'minipekka';
-        const isMegaKnight = id === 'megaknight';
-        const isBowler = id === 'bowler';
-
-        const headSkin = isSkeleton ? getMat(0xf8fafc, { roughness: 0.75 })
-            : (isGoblin ? getMat(0x22c55e, { roughness: 0.65 })
-            : (isGolem ? getMat(0x57534e, { roughness: 0.95, flatShading: true })
-            : (isBowler ? getMat(0x7c3aed, { roughness: 0.75 })
-            : (isPekka ? getMat(0x312e81, { roughness: 0.3, metalness: 0.85 })
-            : (isMegaKnight ? ironMat : skinMat)))));
-
-        const armorMat = isPekka ? getMat(0x312e81, { roughness: 0.28, metalness: 0.85 })
-            : (isMegaKnight ? getMat(0x1e293b, { roughness: 0.3, metalness: 0.85 })
-            : (isGolem ? getMat(0x44403c, { roughness: 0.95, flatShading: true })
-            : (id === 'witch' || id === 'nightwitch' ? getMat(0x581c87, { roughness: 0.65 })
-            : (id === 'icewizard' ? getMat(0x0284c7, { roughness: 0.5 })
-            : (id === 'giant' || id === 'royalgiant' ? getMat(0x92400e, { roughness: 0.8 })
-            : teamMat)))));
-
-        body.scale.setScalar(scale);
-
-        // Legs (articulated!)
-        const lLeg = makeMesh(getBox(0.2, 0.42, 0.2), darkMat, -0.16, 0.21, 0);
-        const rLeg = makeMesh(getBox(0.2, 0.42, 0.2), darkMat, 0.16, 0.21, 0);
-        body.add(lLeg, rLeg);
-        root.userData.leftLeg = lLeg;
-        root.userData.rightLeg = rLeg;
-
-        // Torso
-        const torsoW = isGolem || isMegaKnight || id === 'giant' || id === 'royalgiant' ? 0.78 : (isSkeleton ? 0.4 : 0.54);
-        const torsoH = isGolem ? 0.72 : 0.58;
-        body.add(makeMesh(getBox(torsoW, torsoH, 0.38), armorMat, 0, 0.42 + torsoH / 2, 0));
-        // Team shoulder belt / sash
-        body.add(makeMesh(getBox(torsoW + 0.06, 0.12, 0.42), teamGlow, 0, 0.68, 0));
-
-        // Head
-        const headY = 0.42 + torsoH + 0.26;
-        body.add(makeMesh(getSphere(0.26, 10, 10), headSkin, 0, headY, 0));
-
-        // Left & Right Arms (articulated!)
-        const lArm = new THREE.Group();
-        lArm.position.set(-(torsoW / 2 + 0.12), 0.42 + torsoH - 0.1, 0);
-        lArm.add(makeMesh(getBox(0.18, 0.44, 0.18), armorMat, 0, -0.18, 0));
-        body.add(lArm);
-
-        const rArm = new THREE.Group();
-        rArm.position.set(torsoW / 2 + 0.12, 0.42 + torsoH - 0.1, 0);
-        rArm.add(makeMesh(getBox(0.18, 0.44, 0.18), armorMat, 0, -0.18, 0));
-        body.add(rArm);
-
-        root.userData.leftArm = lArm;
-        root.userData.rightArm = rArm;
-
-        // ---- ICONIC CARD-SPECIFIC 3D DETAILS, HELMETS & WEAPONS ----
-        if (isPekka) {
-            // Samurai Horns + Glowing Visor + Giant Broadsword!
-            const glowCol = id === 'pekka' ? 0xe879f9 : 0x38bdf8;
-            body.add(makeMesh(getCone(0.09, 0.36, 6), getMat(glowCol, { emissive: glowCol, emissiveIntensity: 0.9 }), -0.22, headY + 0.28, 0, false));
-            body.add(makeMesh(getCone(0.09, 0.36, 6), getMat(glowCol, { emissive: glowCol, emissiveIntensity: 0.9 }), 0.22, headY + 0.28, 0, false));
-            body.add(makeMesh(getBox(0.32, 0.1, 0.1), getMat(glowCol, { emissive: glowCol, emissiveIntensity: 1.4 }), 0, headY + 0.02, 0.24, false));
-            rArm.add(makeMesh(getBox(0.12, 0.95, 0.22), steelMat, 0, -0.22, 0.36).rotateX(Math.PI / 3));
-        } else if (isMegaKnight) {
-            // Giant Spiked Gauntlet Maces on BOTH fists + Horned Dark Visor!
-            body.add(makeMesh(getBox(0.34, 0.1, 0.1), getMat(0xfacc15, { emissive: 0xf59e0b, emissiveIntensity: 1.0 }), 0, headY, 0.24, false));
-            lArm.add(makeMesh(getSphere(0.26, 8, 8), ironMat, 0, -0.4, 0.14));
-            rArm.add(makeMesh(getSphere(0.26, 8, 8), ironMat, 0, -0.4, 0.14));
-        } else if (isGolem) {
-            // Glowing Purple Elixir Crystals embedded in Rocky Back!
-            const crystalMat = getMat(0xd946ef, { emissive: 0xa855f7, emissiveIntensity: 1.1 });
-            body.add(makeMesh(getCone(0.16, 0.45, 5), crystalMat, -0.24, 1.25, -0.18, false));
-            body.add(makeMesh(getCone(0.14, 0.38, 5), crystalMat, 0.22, 1.2, -0.15, false));
-        } else if (id === 'royalgiant') {
-            // Golden Crown + Massive Shoulder-Mounted Iron Cannon!
-            body.add(makeMesh(getCyl(0.24, 0.2, 0.22, 6), goldMat, 0, headY + 0.24, 0));
-            const rgCannon = makeMesh(getCyl(0.22, 0.26, 1.15, 10), ironMat, 0.12, 0.0, 0.42);
-            rgCannon.rotation.x = Math.PI / 2;
-            rArm.add(rgCannon);
-        } else if (id === 'knight') {
-            body.add(makeMesh(getCyl(0.28, 0.28, 0.28, 10), steelMat, 0, headY + 0.14, 0));
-            rArm.add(makeMesh(getBox(0.09, 0.82, 0.14), steelMat, 0, -0.2, 0.32).rotateX(Math.PI / 3));
-        } else if (id === 'valkyrie') {
-            // Ginger hair + Double-sided Battle Axe!
-            body.add(makeMesh(getSphere(0.28, 8, 8), getMat(0xea580c), 0, headY + 0.08, -0.06));
-            rArm.add(makeMesh(getCyl(0.05, 0.05, 1.0, 6), woodMat, 0, -0.2, 0.3).rotateX(Math.PI / 2.5));
-            rArm.add(makeMesh(getBox(0.48, 0.1, 0.32), steelMat, 0, -0.25, 0.72));
-        } else if (id === 'wizard' || id === 'icewizard' || id === 'ewiz') {
-            const orbCol = id === 'wizard' ? 0xf97316 : (id === 'icewizard' ? 0x7dd3fc : 0x38bdf8);
-            const orbMat = getMat(orbCol, { emissive: orbCol, emissiveIntensity: 1.3 });
-            lArm.add(makeMesh(getSphere(0.16, 8, 8), orbMat, 0, -0.38, 0.16, false));
-            rArm.add(makeMesh(getSphere(0.16, 8, 8), orbMat, 0, -0.38, 0.16, false));
-            if (id === 'wizard') body.add(makeMesh(getCone(0.32, 0.45, 8), teamMat, 0, headY + 0.22, 0));
-            else body.add(makeMesh(getCone(0.26, 0.38, 6), getMat(id === 'icewizard' ? 0xbae6fd : 0x1e293b), 0, headY + 0.24, 0));
-        } else if (id === 'witch' || id === 'nightwitch') {
-            const staffCol = id === 'nightwitch' ? 0xe879f9 : 0xc084fc;
-            body.add(makeMesh(getCone(0.3, 0.42, 8), getMat(0x3b0764), 0, headY + 0.2, 0));
-            rArm.add(makeMesh(getCyl(0.045, 0.045, 1.1, 6), woodMat, 0, -0.05, 0.2));
-            rArm.add(makeMesh(getSphere(0.16, 8, 8), getMat(staffCol, { emissive: staffCol, emissiveIntensity: 1.3 }), 0, 0.52, 0.2, false));
-        } else if (id === 'musketeer' || id === 'hunter' || id === 'firecracker') {
-            body.add(makeMesh(getCyl(0.34, 0.34, 0.18, 10), id === 'firecracker' ? getMat(0xe11d48) : darkMat, 0, headY + 0.2, 0));
-            const gun = makeMesh(getCyl(0.08, 0.1, 0.95, 8), id === 'firecracker' ? goldMat : ironMat, 0, -0.15, 0.42);
-            gun.rotation.x = Math.PI / 2;
-            rArm.add(gun);
-        } else if (id === 'princess' || id === 'archers' || id === 'magicarcher') {
-            const bowCol = id === 'magicarcher' ? 0x22d3ee : 0x92400e;
-            body.add(makeMesh(getCyl(0.24, 0.2, 0.2, 8), id === 'princess' ? goldMat : (id === 'archers' ? getMat(0xec4899) : getMat(0x0f766e)), 0, headY + 0.2, 0));
-            rArm.add(makeMesh(getCyl(0.045, 0.045, 0.78, 6), getMat(bowCol, { emissive: id === 'magicarcher' ? 0x06b6d4 : 0x000000, emissiveIntensity: 1.0 }), 0, -0.12, 0.35));
-        } else if (id === 'dartgoblin') {
-            // Tribal wooden mask + long bamboo blowpipe!
-            body.add(makeMesh(getBox(0.36, 0.36, 0.18), woodMat, 0, headY, 0.2));
-            rArm.add(makeMesh(getCyl(0.045, 0.045, 1.05, 6), getMat(0x15803d), 0, -0.05, 0.5).rotateX(Math.PI / 2));
-        } else if (id === 'giantskeleton') {
-            body.add(makeMesh(getBox(0.46, 0.2, 0.46), getMat(0x1e3a8a), 0, headY + 0.22, 0));
-            // Huge Black Bomb with Glowing Fuse!
-            body.add(makeMesh(getSphere(0.4, 10, 10), ironMat, 0, 0.85, -0.38));
-            body.add(makeMesh(getSphere(0.1, 6, 6), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 1.5 }), 0, 1.3, -0.38, false));
-        } else if (id === 'bowler') {
-            rArm.add(makeMesh(getSphere(0.36, 10, 10), getMat(0x64748b, { flatShading: true }), -0.1, -0.22, 0.38));
-        } else if (id === 'executioner') {
-            body.add(makeMesh(getSphere(0.29, 8, 8), darkMat, 0, headY + 0.05, 0));
-            rArm.add(makeMesh(getCyl(0.34, 0.34, 0.07, 10), steelMat, 0, -0.15, 0.42));
-        } else if (id === 'miner') {
-            body.add(makeMesh(getCyl(0.29, 0.3, 0.2, 10), goldMat, 0, headY + 0.18, 0));
-            body.add(makeMesh(getSphere(0.09, 6, 6), getMat(0xfef08a, { emissive: 0xf59e0b, emissiveIntensity: 1.4 }), 0, headY + 0.34, 0.18, false));
-            rArm.add(makeMesh(getCyl(0.05, 0.05, 0.85, 6), woodMat, 0, -0.18, 0.28).rotateX(Math.PI / 3));
-        } else if (id === 'lumberjack') {
-            body.add(makeMesh(getBox(0.38, 0.22, 0.38), getMat(0x78350f), 0, headY + 0.2, 0));
-            body.add(makeMesh(getCyl(0.14, 0.14, 0.35, 8), getMat(0xd946ef, { emissive: 0xa855f7, emissiveIntensity: 1.0 }), 0, 0.8, -0.28, false));
-            rArm.add(makeMesh(getBox(0.1, 0.72, 0.24), steelMat, 0, -0.2, 0.3).rotateX(Math.PI / 3));
-        } else if (id === 'guards') {
-            const shield = makeMesh(getCyl(0.32, 0.32, 0.08, 10), steelMat, -0.12, -0.18, 0.22);
-            shield.rotation.x = Math.PI / 2;
-            lArm.add(shield);
-            root.userData.shieldMesh = shield;
-            rArm.add(makeMesh(getCyl(0.04, 0.04, 1.05, 6), woodMat, 0, -0.1, 0.38).rotateX(Math.PI / 2.6));
-        } else if (isGoblin) {
-            // Pointy green goblin ears!
-            body.add(makeMesh(getCone(0.09, 0.32, 5), getMat(0x22c55e), -0.34, headY, 0).rotateZ(1.1));
-            body.add(makeMesh(getCone(0.09, 0.32, 5), getMat(0x22c55e), 0.34, headY, 0).rotateZ(-1.1));
-            if (id === 'speargoblins') {
-                rArm.add(makeMesh(getCyl(0.04, 0.04, 1.0, 6), woodMat, 0, -0.1, 0.35).rotateX(Math.PI / 2.8));
-            }
+        addPart(body, getBox(0.54, 0.62, 0.36), torsoMat, 0, 0.78, 0);
+        // Belt & gold buckle
+        addPart(body, getBox(0.58, 0.12, 0.4), leatherMat, 0, 0.54, 0);
+        addPart(body, getBox(0.16, 0.14, 0.42), goldMat, 0, 0.54, 0);
+        // Team tabard / chest sash
+        addPart(body, getBox(0.36, 0.56, 0.38), teamCloth, 0, 0.78, 0);
+        // Armored pauldrons for armored / giant units
+        if (isPekka || isGiant || id === 'knight' || id === 'valkyrie' || id === 'guards' || id === 'executioner') {
+            addPart(body, getSphere(0.2, 8, 8), isPekka ? darkArmor : steelMat, -0.36, 1.02, 0);
+            addPart(body, getSphere(0.2, 8, 8), isPekka ? darkArmor : steelMat, 0.36, 1.02, 0);
+        }
+        // Flowing royal cape for heavy heroes
+        if (id === 'megaknight' || id === 'royalgiant' || id === 'bandit' || id === 'archer' || id === 'princess') {
+            addPart(body, getBox(0.48, 0.68, 0.08), teamCloth, 0, 0.72, -0.24, 0.16, 0, 0);
         }
     }
 
-    // Golden Charge Aura (Dark Prince & Ram Rider)
-    const chargeAura = new THREE.Mesh(
-        new THREE.RingGeometry(ringR * 0.95, ringR * 1.32, 20),
-        getMat(0xfacc15, { emissive: 0xf59e0b, emissiveIntensity: 1.2, transparent: true, opacity: 0.85 })
-    );
-    chargeAura.rotation.x = -Math.PI / 2;
-    chargeAura.position.y = 0.07;
-    chargeAura.visible = false;
-    root.add(chargeAura);
+    // Crystalline back spikes for Golem
+    if (isGolem) {
+        const crystCol = id === 'icegolem' ? 0x7dd3fc : 0xc084fc;
+        const crystMat = getMat(crystCol, { emissive: crystCol, emissiveIntensity: 0.75, roughness: 0.2 });
+        addPart(body, getCone(0.14, 0.46, 5), crystMat, -0.18, 1.18, -0.16, -0.35, 0, 0.2);
+        addPart(body, getCone(0.16, 0.56, 5), crystMat, 0.06, 1.24, -0.2, -0.4, 0, -0.1);
+        addPart(body, getCone(0.12, 0.38, 5), crystMat, 0.24, 1.12, -0.12, -0.3, 0, -0.3);
+    }
 
-    // Translucent 3D Ice Block when Frozen
-    const iceBlock = makeMesh(
-        getBox(ringR * 2.1, Math.max(1.2, scale * 1.45), ringR * 2.1),
-        getMat(0x7dd3fc, { roughness: 0.12, transparent: true, opacity: 0.46, emissive: 0x38bdf8, emissiveIntensity: 0.4 }),
-        0, Math.max(0.6, scale * 0.72), 0, false
-    );
-    iceBlock.visible = false;
-    root.add(iceBlock);
+    // Head + Facial Features + Iconic Helmets / Hats / Hoods
+    addPart(body, getSphere(0.27, 10, 8), headMat, 0, 1.32, 0);
+    if (!isPekka) {
+        const eyeCol = isSkeleton ? 0x0f172a : (id === 'electrowizard' || id === 'icewizard' ? 0x7dd3fc : 0x111827);
+        addPart(body, getSphere(0.045, 6, 6), getMat(eyeCol, { emissive: eyeCol === 0x7dd3fc ? 0x38bdf8 : 0, emissiveIntensity: 1.4 }), -0.09, 1.36, 0.24, 0, 0, 0, false);
+        addPart(body, getSphere(0.045, 6, 6), getMat(eyeCol, { emissive: eyeCol === 0x7dd3fc ? 0x38bdf8 : 0, emissiveIntensity: 1.4 }), 0.09, 1.36, 0.24, 0, 0, 0, false);
+    }
 
-    root.userData.body = body;
-    root.userData.baseRing = baseRing;
-    root.userData.chargeAura = chargeAura;
-    root.userData.iceBlock = iceBlock;
+    if (isGoblin) {
+        // Pointy goblin ears & big nose
+        addPart(body, getCone(0.09, 0.3, 5), goblinSkin, -0.32, 1.34, 0, 0, 0, 1.1);
+        addPart(body, getCone(0.09, 0.3, 5), goblinSkin, 0.32, 1.34, 0, 0, 0, -1.1);
+        addPart(body, getCone(0.07, 0.16, 5), goblinSkin, 0, 1.3, 0.3, Math.PI / 2, 0, 0);
+        if (id === 'dartgoblin') {
+            // Wooden tribal mask + bright feather plume!
+            addPart(body, getBox(0.36, 0.38, 0.12), woodMat, 0, 1.34, 0.24);
+            addPart(body, getCone(0.1, 0.34, 5), getMat(0xef4444), 0, 1.68, 0.1);
+        }
+    } else if (isPekka) {
+        // Horned steel helmet + glowing visor eyes!
+        const visorCol = id === 'megaknight' ? 0xf97316 : (id === 'pekka' ? 0xe879f9 : 0x38bdf8);
+        addPart(body, getBox(0.38, 0.12, 0.12), getMat(visorCol, { emissive: visorCol, emissiveIntensity: 1.8 }), 0, 1.34, 0.25, 0, 0, 0, false);
+        addPart(body, getCone(0.11, 0.44, 6), visorCol === 0xe879f9 ? getMat(0xd946ef, { emissive: 0xa21caf, emissiveIntensity: 0.6 }) : steelMat, -0.26, 1.58, 0, 0, 0, 0.42);
+        addPart(body, getCone(0.11, 0.44, 6), visorCol === 0xe879f9 ? getMat(0xd946ef, { emissive: 0xa21caf, emissiveIntensity: 0.6 }) : steelMat, 0.26, 1.58, 0, 0, 0, -0.42);
+    } else if (id === 'knight' || id === 'guards' || id === 'miner') {
+        addPart(body, getCyl(0.28, 0.3, 0.24, 10), id === 'miner' ? getMat(0x78350f, { tex: 'metal' }) : steelMat, 0, 1.46, 0);
+        if (id === 'miner') {
+            addPart(body, getSphere(0.09, 6, 6), getMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 1.8 }), 0, 1.52, 0.28, 0, 0, 0, false);
+        }
+        if (id === 'knight') {
+            addPart(body, getBox(0.32, 0.08, 0.1), getMat(0xb45309), 0, 1.24, 0.25); // Mustache!
+        }
+    } else if (id === 'barbarians' || id === 'elitebarbarians') {
+        addPart(body, getBox(0.42, 0.12, 0.12), goldMat, 0, 1.24, 0.25); // Blonde mustache!
+        if (id === 'elitebarbarians') {
+            addPart(body, getCyl(0.28, 0.3, 0.22, 8), darkArmor, 0, 1.46, 0);
+            addPart(body, getCone(0.08, 0.28, 5), boneMat, -0.28, 1.56, 0, 0, 0, 0.5);
+            addPart(body, getCone(0.08, 0.28, 5), boneMat, 0.28, 1.56, 0, 0, 0, -0.5);
+        } else {
+            addPart(body, getSphere(0.28, 8, 8), goldMat, 0, 1.44, -0.04);
+        }
+    } else if (id === 'royalgiant') {
+        addPart(body, getCyl(0.28, 0.24, 0.22, 8), goldMat, 0, 1.56, 0); // Golden crown!
+        addPart(body, getBox(0.36, 0.18, 0.16), getMat(0x92400e), 0, 1.18, 0.24); // Beard
+    } else if (id === 'musketeer' || id === 'threemusketeers') {
+        addPart(body, getCyl(0.3, 0.32, 0.26, 10), darkArmor, 0, 1.48, 0);
+        addPart(body, getSphere(0.14, 6, 6), getMat(0xa855f7), 0, 1.42, -0.24);
+    } else if (id === 'valkyrie') {
+        addPart(body, getSphere(0.3, 10, 8), getMat(0xea580c, { tex: 'fur' }), 0, 1.4, -0.06);
+    } else if (id === 'lumberjack') {
+        addPart(body, getCyl(0.28, 0.3, 0.26, 8), getMat(0x7c2d12, { tex: 'fur' }), 0, 1.5, 0);
+        addPart(body, getBox(0.34, 0.22, 0.18), getMat(0x92400e), 0, 1.16, 0.22);
+        // Purple Rage Bottle on his belt!
+        addPart(body, getCyl(0.1, 0.1, 0.28, 8), getMat(0xe879f9, { emissive: 0xd946ef, emissiveIntensity: 1.2 }), -0.34, 0.64, 0.12);
+    } else if (isCaster || id === 'bandit') {
+        const hoodCol = id === 'nightwitch' ? 0x3b0764 : (id === 'icewizard' ? 0x0284c7 : (id === 'electrowizard' ? 0x1d4ed8 : tc.main));
+        addPart(body, getCone(0.36, 0.48, 8), getMat(hoodCol, { tex: 'cloth' }), 0, 1.56, -0.02);
+        if (id === 'electrowizard') {
+            addPart(body, getCone(0.08, 0.3, 5), getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.5 }), -0.24, 1.62, 0, 0, 0, 0.5);
+            addPart(body, getCone(0.08, 0.3, 5), getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.5 }), 0.24, 1.62, 0, 0, 0, -0.5);
+        }
+    }
+
+    // Articulated Left & Right Arms + Bespoke Weapons / Shields!
+    const lArm = new THREE.Group();
+    lArm.position.set(-0.36, 0.96, 0);
+    addPart(lArm, getCyl(0.09, 0.08, 0.44, 7), isSkeleton ? boneMat : (isPekka ? darkArmor : skinMat), 0, -0.18, 0);
+
+    const rArm = new THREE.Group();
+    rArm.position.set(0.36, 0.96, 0);
+    addPart(rArm, getCyl(0.09, 0.08, 0.44, 7), isSkeleton ? boneMat : (isPekka ? darkArmor : skinMat), 0, -0.18, 0);
+
+    if (id === 'royalgiant') {
+        // Massive shoulder-mounted naval cannon!
+        addPart(rArm, getCyl(0.24, 0.3, 1.38, 12), darkArmor, 0.1, 0.1, 0.56, Math.PI / 2, 0, 0);
+        addPart(rArm, getTorus(0.26, 0.05, 8, 14), goldMat, 0.1, 0.1, 1.2);
+    } else if (id === 'musketeer' || id === 'threemusketeers' || id === 'hunter') {
+        addPart(rArm, getCyl(0.06, 0.07, 1.12, 8), darkArmor, 0, -0.1, 0.54, Math.PI / 2, 0, 0);
+        addPart(rArm, getBox(0.1, 0.14, 0.42), woodMat, 0, -0.14, 0.12);
+    } else if (id === 'archer' || id === 'princess' || id === 'magicarcher') {
+        addPart(lArm, getTorus(0.32, 0.04, 6, 12), id === 'magicarcher' ? getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.2 }) : woodMat, 0, -0.05, 0.28, 0, Math.PI / 2, 0);
+        addPart(body, getCyl(0.08, 0.07, 0.46, 7), leatherMat, -0.16, 0.92, -0.26, 0.25, 0, 0.2);
+    } else if (id === 'dartgoblin') {
+        addPart(rArm, getCyl(0.045, 0.045, 1.05, 7), getMat(0x65a30d, { tex: 'wood' }), -0.24, 0.2, 0.58, Math.PI / 2, 0, 0);
+    } else if (id === 'witch' || id === 'nightwitch' || id === 'wizard' || id === 'icewizard' || id === 'electrowizard') {
+        const orbCol = id === 'wizard' ? 0xf97316 : (id === 'icewizard' ? 0x7dd3fc : (id === 'electrowizard' ? 0x38bdf8 : 0xd946ef));
+        addPart(rArm, getCyl(0.045, 0.045, 1.26, 7), woodMat, 0, 0.14, 0.22);
+        addPart(rArm, getSphere(0.16, 8, 8), getMat(orbCol, { emissive: orbCol, emissiveIntensity: 1.6 }), 0, 0.82, 0.22);
+    } else if (id === 'valkyrie' || id === 'lumberjack' || id === 'executioner') {
+        addPart(rArm, getCyl(0.05, 0.05, 1.15, 7), woodMat, 0, 0.12, 0.28, 0.5, 0, 0);
+        addPart(rArm, getBox(0.12, 0.44, 0.48), steelMat, 0, 0.56, 0.54, 0.5, 0, 0);
+    } else if (id === 'megaknight') {
+        // Twin massive spiked iron gauntlets!
+        addPart(lArm, getSphere(0.28, 10, 8), darkArmor, 0, -0.4, 0.12);
+        addPart(rArm, getSphere(0.28, 10, 8), darkArmor, 0, -0.4, 0.12);
+        addPart(lArm, getCone(0.08, 0.22, 5), steelMat, 0, -0.4, 0.42, Math.PI / 2, 0, 0);
+        addPart(rArm, getCone(0.08, 0.22, 5), steelMat, 0, -0.4, 0.42, Math.PI / 2, 0, 0);
+    } else if (id === 'bowler') {
+        addPart(rArm, getSphere(0.36, 10, 8), getMat(0x64748b, { tex: 'stone', flatShading: true }), 0, -0.25, 0.35);
+    } else if (id === 'bomber' || id === 'wallbreakers') {
+        addPart(rArm, getSphere(0.22, 8, 8), darkArmor, 0, -0.1, 0.34);
+        addPart(rArm, getSphere(0.08, 6, 6), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.8 }), 0, 0.16, 0.34, 0, 0, 0, false);
+    } else if (id === 'speargoblins' || id === 'guards') {
+        addPart(rArm, getCyl(0.04, 0.04, 1.45, 6), woodMat, 0, 0.0, 0.54, Math.PI / 2, 0, 0);
+        addPart(rArm, getCone(0.09, 0.28, 6), steelMat, 0, 0.0, 1.28, Math.PI / 2, 0, 0);
+        if (id === 'guards') {
+            addPart(lArm, getCyl(0.28, 0.24, 0.08, 8), darkArmor, -0.08, -0.15, 0.24, Math.PI / 2, 0, 0);
+            addPart(lArm, getCyl(0.18, 0.16, 0.1, 8), goldMat, -0.08, -0.15, 0.25, Math.PI / 2, 0, 0);
+        }
+    } else if (id === 'miner') {
+        addPart(rArm, getCyl(0.045, 0.045, 1.05, 6), woodMat, 0, 0.05, 0.24, 0.6, 0, 0);
+        addPart(rArm, getBox(0.28, 0.34, 0.08), steelMat, 0, 0.54, 0.54, 0.6, 0, 0);
+    } else if (!isGiant && !isGolem) {
+        // Detailed Sword with gold crossguard & steel blade!
+        addPart(rArm, getBox(0.08, 0.92, 0.14), steelMat, 0, 0.22, 0.32, 0.52, 0, 0);
+        addPart(rArm, getBox(0.26, 0.08, 0.16), goldMat, 0, -0.14, 0.12, 0.52, 0, 0);
+    }
+
+    body.add(lArm, rArm);
+    root.userData.leftArm = lArm;
+    root.userData.rightArm = rArm;
+    body.scale.setScalar(scale * 0.9);
     return root;
 }
 
-// ==================== 4. REAL 3D PROJECTILES ====================
+// =========================================================================
+// 4. REAL 3D PROJECTILES & SPELL MISSILES (Arrows Volley, Fireball, Rocket, Barrel, etc.)
+// =========================================================================
 export function buildProjectile3D(p) {
     const THREE = getTHREE();
     const g = new THREE.Group();
 
-    if (p.kind === 'barrel') {
-        const cyl = makeMesh(getCyl(0.32, 0.32, 0.72, 10), getMat(0x92400e, { roughness: 0.8 }), 0, 0, 0);
-        cyl.rotation.z = Math.PI / 2;
-        g.add(cyl);
-        g.add(makeMesh(getCyl(0.34, 0.34, 0.1, 10), getMat(0x334155, { metalness: 0.8 }), 0, 0, 0).rotateZ(Math.PI / 2));
+    if (p.isArrows) {
+        // Iconic 7-Arrow 3D Volley Formation!
+        const shaftMat = getMat(0x92400e, { tex: 'wood' });
+        const tipMat = getMat(0xe2e8f0, { metalness: 0.9, roughness: 0.2 });
+        const fletchMat = getMat(p.team === 'player' ? 0x60a5fa : 0xf87171, { emissive: p.team === 'player' ? 0x2563eb : 0xdc2626, emissiveIntensity: 0.9 });
+        const offsets = [
+            [0, 0, 0], [-0.55, 0.18, -0.35], [0.55, 0.18, -0.35],
+            [-0.95, -0.12, -0.75], [0.95, -0.12, -0.75],
+            [-0.35, 0.32, -0.8], [0.35, 0.32, -0.8]
+        ];
+        for (const [ox, oy, oz] of offsets) {
+            addPart(g, getCyl(0.045, 0.045, 1.25, 6), shaftMat, ox, oy, oz, Math.PI / 2, 0, 0, false);
+            addPart(g, getCone(0.11, 0.3, 5), tipMat, ox, oy, oz + 0.72, Math.PI / 2, 0, 0, false);
+            addPart(g, getBox(0.22, 0.06, 0.28), fletchMat, ox, oy, oz - 0.56, 0, 0, 0, false);
+        }
+        return g;
+    }
+
+    if (p.isRocket) {
+        // Huge Iconic Clash Royale Warhead Rocket + Exhaust Flame!
+        const brass = getMat(0x475569, { metalness: 0.85, roughness: 0.25, tex: 'metal' });
+        const redTip = getMat(0xef4444, { emissive: 0x991b1b, emissiveIntensity: 0.55, roughness: 0.3 });
+        addPart(g, getCyl(0.36, 0.4, 1.55, 10), brass, 0, 0, 0, Math.PI / 2, 0, 0);
+        addPart(g, getCone(0.4, 0.78, 10), redTip, 0, 0, 1.12, Math.PI / 2, 0, 0);
+        addPart(g, getTorus(0.38, 0.06, 6, 14), getMat(0xf59e0b, { metalness: 0.85 }), 0, 0, 0.45);
+        // 4 Stabilizer fins
+        addPart(g, getBox(1.15, 0.08, 0.42), redTip, 0, 0, -0.62, 0, 0, 0, false);
+        addPart(g, getBox(0.08, 1.15, 0.42), redTip, 0, 0, -0.62, 0, 0, 0, false);
+        // Blazing rocket exhaust cone
+        addPart(g, getCone(0.34, 1.1, 8), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 2.2, transparent: true, opacity: 0.9 }), 0, 0, -1.25, -Math.PI / 2, 0, 0, false);
         return g;
     }
 
     if (p.kind === 'fireball') {
-        if (p.isRocket) {
-            // Real 3D Warhead Rocket with nosecone, fins & glowing exhaust!
-            const body = makeMesh(getCyl(0.24, 0.26, 1.0, 10), getMat(0xe2e8f0, { metalness: 0.5, roughness: 0.35 }), 0, 0, 0);
-            body.rotation.x = Math.PI / 2;
-            g.add(body);
-            const nose = makeMesh(getCone(0.24, 0.45, 10), getMat(0xdc2626, { roughness: 0.4 }), 0, 0, 0.72);
-            nose.rotation.x = Math.PI / 2;
-            g.add(nose);
-            g.add(makeMesh(getSphere(0.28, 8, 8), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 1.6 }), 0, 0, -0.62, false));
-            return g;
-        }
-        if (p.isArrows) {
-            // Cluster of 5 flying 3D arrows!
-            const woodMat = getMat(0xb45309);
-            const tipMat = getMat(0xe2e8f0, { metalness: 0.8 });
-            for (const [ox, oz] of [[0, 0], [-0.45, -0.25], [0.45, -0.25], [-0.25, 0.32], [0.25, 0.32]]) {
-                const shaft = makeMesh(getCyl(0.035, 0.035, 0.85, 5), woodMat, ox, 0, oz, false);
-                shaft.rotation.x = Math.PI / 2;
-                g.add(shaft);
-                const tip = makeMesh(getCone(0.07, 0.18, 5), tipMat, ox, 0, oz + 0.48, false);
-                tip.rotation.x = Math.PI / 2;
-                g.add(tip);
-            }
-            return g;
-        }
-        // Blazing 3D Fireball!
-        g.add(makeMesh(getSphere(0.45, 12, 10), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 1.5 }), 0, 0, 0, false));
-        g.add(makeMesh(getSphere(0.58, 10, 8), getMat(0xef4444, { emissive: 0xea580c, emissiveIntensity: 1.0, transparent: true, opacity: 0.45 }), 0, 0, 0, false));
+        // Blazing Molten Fireball + Outer Flame Aura!
+        addPart(g, getSphere(0.56, 12, 10), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 2.0 }), 0, 0, 0);
+        addPart(g, getSphere(0.76, 12, 10), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.5, transparent: true, opacity: 0.52, depthWrite: false }), 0, 0, 0, 0, 0, 0, false);
+        addPart(g, getCone(0.46, 1.25, 8), getMat(0xef4444, { emissive: 0xf97316, emissiveIntensity: 1.6, transparent: true, opacity: 0.65, depthWrite: false }), 0, 0, -0.78, -Math.PI / 2, 0, 0, false);
+        return g;
+    }
+
+    if (p.kind === 'barrel') {
+        // Textured Oak Goblin Barrel with Iron Hoops!
+        addPart(g, getCyl(0.42, 0.42, 1.02, 12), getMat(0x854d0e, { roughness: 0.85, tex: 'wood', bumpScale: 0.07 }), 0, 0, 0, Math.PI / 2, 0, 0);
+        addPart(g, getTorus(0.43, 0.055, 6, 14), getMat(0x334155, { metalness: 0.85 }), 0, 0, -0.28);
+        addPart(g, getTorus(0.43, 0.055, 6, 14), getMat(0x334155, { metalness: 0.85 }), 0, 0, 0.28);
+        addPart(g, getSphere(0.22, 8, 8), getMat(0x4ade80, { emissive: 0x16a34a, emissiveIntensity: 0.4 }), 0, 0.24, 0);
         return g;
     }
 
     if (p.kind === 'boomerang') {
-        g.add(makeMesh(getCyl(0.46, 0.46, 0.08, 12), getMat(0xf8fafc, { metalness: 0.85, roughness: 0.2 }), 0, 0, 0));
+        addPart(g, getBox(0.92, 0.08, 0.36), getMat(0xe2e8f0, { metalness: 0.9, roughness: 0.18, tex: 'metal' }), 0, 0, 0);
+        addPart(g, getBox(0.22, 0.12, 0.46), getMat(0x78350f, { tex: 'wood' }), 0, 0, 0);
         return g;
     }
 
-    if (p.kind === 'pierce_arrow') {
-        const bolt = makeMesh(getCyl(0.055, 0.055, 1.25, 6), getMat(0x67e8f9, { emissive: 0x06b6d4, emissiveIntensity: 1.5 }), 0, 0, 0, false);
-        bolt.rotation.x = Math.PI / 2;
-        g.add(bolt);
+    if (p.style === 'bola') {
+        const bMat = getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.5 });
+        addPart(g, getSphere(0.16, 8, 8), bMat, -0.32, 0, 0, 0, 0, 0, false);
+        addPart(g, getSphere(0.16, 8, 8), bMat, 0.32, 0, 0, 0, 0, 0, false);
+        addPart(g, getCyl(0.035, 0.035, 0.64, 6), bMat, 0, 0, 0, 0, 0, Math.PI / 2, false);
         return g;
     }
 
-    if (p.kind === 'hunter_pellet' || p.kind === 'fc_spark') {
-        const col = p.kind === 'fc_spark' ? 0xfb7185 : 0xfbbf24;
-        g.add(makeMesh(getSphere(0.12, 6, 6), getMat(col, { emissive: col, emissiveIntensity: 1.3 }), 0, 0, 0, false));
+    if (p.style === 'mortar_shell' || p.style === 'bomb') {
+        addPart(g, getSphere(0.36, 10, 8), getMat(0x1e293b, { metalness: 0.85, roughness: 0.3, tex: 'metal' }), 0, 0, 0);
+        addPart(g, getSphere(0.11, 6, 6), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 2.0 }), 0, 0.38, 0, 0, 0, 0, false);
         return g;
     }
 
-    // Standard ranged shots by style
-    const st = p.style || 'orb';
-    if (st === 'mortar_shell' || st === 'bomb' || st === 'cannonball') {
-        g.add(makeMesh(getSphere(st === 'cannonball' ? 0.22 : 0.3, 10, 8), getMat(0x1e293b, { metalness: 0.75, roughness: 0.35 }), 0, 0, 0));
-        if (st !== 'cannonball') {
-            g.add(makeMesh(getSphere(0.09, 6, 6), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 1.5 }), 0, 0.32, 0, false));
-        }
-    } else if (st === 'sparky') {
-        g.add(makeMesh(getSphere(0.42, 10, 10), getMat(0xe0f2fe, { emissive: 0x38bdf8, emissiveIntensity: 1.8 }), 0, 0, 0, false));
-    } else if (st === 'lightning') {
-        g.add(makeMesh(getSphere(0.18, 8, 8), getMat(0xbae6fd, { emissive: 0x38bdf8, emissiveIntensity: 1.7 }), 0, 0, 0, false));
-    } else if (st === 'fireorb' || st === 'princess' || st === 'firecracker') {
-        const c = st === 'fireorb' ? 0xf97316 : 0xfb7185;
-        g.add(makeMesh(getSphere(0.22, 8, 8), getMat(0xfef08a, { emissive: c, emissiveIntensity: 1.5 }), 0, 0, 0, false));
-    } else if (st === 'iceshard') {
-        g.add(makeMesh(getCone(0.14, 0.45, 5), getMat(0xbae6fd, { emissive: 0x38bdf8, emissiveIntensity: 1.1 }), 0, 0, 0, false).rotateX(Math.PI / 2));
-    } else if (st === 'magicorb') {
-        g.add(makeMesh(getSphere(0.2, 8, 8), getMat(0xe879f9, { emissive: 0xa855f7, emissiveIntensity: 1.4 }), 0, 0, 0, false));
-    } else if (st === 'bola') {
-        g.add(makeMesh(getSphere(0.13, 6, 6), getMat(0xfacc15, { emissive: 0xf59e0b, emissiveIntensity: 0.9 }), -0.22, 0, 0, false));
-        g.add(makeMesh(getSphere(0.13, 6, 6), getMat(0xfacc15, { emissive: 0xf59e0b, emissiveIntensity: 0.9 }), 0.22, 0, 0, false));
-        g.add(makeMesh(getBox(0.44, 0.04, 0.04), getMat(0xfde047), 0, 0, 0, false));
-    } else if (st === 'dart') {
-        g.add(makeMesh(getCyl(0.04, 0.04, 0.55, 6), getMat(0x4ade80, { emissive: 0x22c55e, emissiveIntensity: 1.2 }), 0, 0, 0, false).rotateX(Math.PI / 2));
-    } else if (st === 'arrow' || st === 'spear' || st === 'xbow_bolt') {
-        const col = st === 'xbow_bolt' ? 0xfde047 : 0xd97706;
-        g.add(makeMesh(getCyl(0.035, 0.035, 0.65, 5), getMat(col, { emissive: st === 'xbow_bolt' ? 0xfacc15 : 0x000000, emissiveIntensity: 0.8 }), 0, 0, 0, false).rotateX(Math.PI / 2));
-    } else {
-        g.add(makeMesh(getSphere(0.15, 8, 8), getMat(p.color || 0xfde047, { emissive: p.color || 0xfacc15, emissiveIntensity: 1.0 }), 0, 0, 0, false));
+    if (p.style === 'arrow' || p.style === 'spear' || p.style === 'dart') {
+        const col = p.style === 'dart' ? 0x4ade80 : 0x92400e;
+        addPart(g, getCyl(0.04, 0.04, 0.95, 6), getMat(col, { tex: 'wood' }), 0, 0, 0, Math.PI / 2, 0, 0, false);
+        addPart(g, getCone(0.09, 0.24, 5), getMat(0xe2e8f0, { metalness: 0.9 }), 0, 0, 0.56, Math.PI / 2, 0, 0, false);
+        return g;
     }
+
+    // Glowing elemental orbs (Wizard, Ice Wizard, Electro, Witch, Sparky, Magic Archer, Cannonball)
+    const col = parseHexColor(p.color, 0xfbbf24);
+    const rad = p.style === 'sparky' ? 0.44 : (p.style === 'cannonball' ? 0.26 : 0.24);
+    const isDarkBall = p.style === 'cannonball';
+    addPart(g, getSphere(rad, 10, 8), getMat(col, {
+        emissive: isDarkBall ? 0x000000 : col,
+        emissiveIntensity: isDarkBall ? 0 : 1.5,
+        metalness: isDarkBall ? 0.85 : 0.1,
+        roughness: isDarkBall ? 0.3 : 0.2
+    }), 0, 0, 0, 0, 0, 0, false);
     return g;
 }

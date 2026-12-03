@@ -63,7 +63,7 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-03 — `v1.0.8`)
+## 4. Current Status (Last Updated: 2026-12-03 — `v1.0.9`)
 - **Completed**:
   - Confirmed live GitHub Pages build working cleanly.
   - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 14 files under `js/`).
@@ -75,11 +75,11 @@
   - Upgraded to **Real-Game-Style Orchestral Main Menu Theme & Web Audio Foley DSP Match SFX** (`v1.0.5`, `js/audio.js`, `js/battle.js`): G-major/E-minor orchestral main menu theme, native Web Audio foley DSP engine with stereo lane panning, pitch jitter, Elixir drop bloop, King Tower wake-up, crowd cheers, and combat/impact foley.
   - Fixed **Tower HP Balancing** (`v1.0.6`, `js/battle.js`): fixed fair tournament-standard tower stats (**3025 HP** Princess Towers, **4824 HP** King Towers, **109** damage) regardless of card upgrades.
   - Added **11 Iconic New Clash Royale Cards (49 → 60 total)** (`v1.0.7`): Frost, Tornado, Blitz, Dunkler Prinz, Elektrodrache, Widderreiterin, Nachthexe, Blasrohrkobold, Königsriese, Feuergeist, and Bombenturm.
-  - Built **Real 3D WebGL Match Graphics powered by Three.js** (`v1.0.8`, `js/models-3d.js`, `js/renderer-3d.js`, `js/renderer.js`, `js/game-core.js`, `index.html`):
-    - True 3D perspective royal arena with golden-hour directional sunlight + real-time soft shadows (`PCFShadowMap`), checkered turf & cobblestone lanes, animated sunken 3D river, 3D wooden arch bridges, extruded castle walls, and flickering glowing corner torches.
-    - Real 3D Princess & King Towers with battlements, royal banners, aiming Princess Archers, King + pop-out Cannon, destroyed stone rubble ruins, and 3D translucent ice blocks when frozen.
-    - Articulated 3D troop & building models for all 60 cards + tokens (walking legs, swinging weapons, flapping 3D dragon/minion/bat wings, 3D mounts for Hog Rider/Prince/Dark Prince/Ram Rider, Hot-Air Balloon, retractable Hidden Tesla, glowing Inferno Tower, Sparky, etc.) + real 3D parabolic projectiles (Fireball, Rocket, Goblin Barrel, Mortar/Bomb, Arrows, Boomerang, Bolas, Logs, Boulders) + 3D Inferno beams, Tornado funnel, Lightning bolts & explosions.
-    - Exact 3D raycasting (`screenToGrid`) + projected 2D HUD overlay (`render3DHudOverlay`) + live `3D`/`2D` toggle button in the battle HUD and automatic 2D fallback.
+  - Built **Real 3D WebGL Match Graphics powered by Three.js** (`v1.0.8`, `js/models-3d.js`, `js/renderer-3d.js`, `js/renderer.js`, `js/game-core.js`, `index.html`): true 3D perspective royal arena, real-time soft shadows, articulated 3D towers/buildings/troops/projectiles, raycasting, projected HUD overlay, and live `3D`/`2D` toggle.
+  - Polished **3D Lighting, Procedural PBR Textures, Detailed Models & Volumetric 3D Spells** (`v1.0.9`, `js/models-3d.js`, `js/renderer-3d.js`):
+    - Darker, richer 2D-matched lighting with `ACESFilmicToneMapping` (`exposure: 0.84`), balanced twilight hemisphere + warm sun + cool rim light, deeper emerald grass & cobblestone paths, and rich navy backdrop.
+    - Procedural Canvas PBR textures + bump maps (`stone`, `wood`, `metal`, `cloth`, `scales`, `fur`, `bone`, `ice`, `lava`) across towers, walls, bridges, buildings, and all 60 cards, plus much richer multi-part 3D miniature anatomy (tower buttresses, oak gates, velvet King throne, banded cannons, pauldrons, capes, quivers, spiked gauntlets, dragon scales/horns, stitched Balloon, 7-arrow volley, finned Rocket).
+    - Full 3D visibility for every spell: Poison bubbles, Freeze ice spikes, Rage sparks, Graveyard 3D gravestones, Tornado multi-ring funnel, jagged multi-segment Lightning skybolts, expanding shockwave `ring` & `explosion` domes, melee `slash` arcs, and glowing 3D trails behind Fireball, Rocket, Arrows, and Goblin Barrel.
 
 ---
 
