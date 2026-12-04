@@ -167,9 +167,9 @@ export function attachRendererMethods(ClashGame) {
             const rx = rz.gx * ts;
             const ry = rz.gy * ts;
             const rr = rz.radius * ts;
-            ctx.fillStyle = 'rgba(217, 70, 239, 0.22)';
-            ctx.strokeStyle = 'rgba(232, 121, 249, 0.75)';
-            ctx.lineWidth = 2;
+            ctx.fillStyle = 'rgba(192, 38, 211, 0.34)';
+            ctx.strokeStyle = 'rgba(244, 114, 182, 0.9)';
+            ctx.lineWidth = 2.5;
             ctx.beginPath();
             ctx.arc(rx, ry, rr, 0, Math.PI * 2);
             ctx.fill();

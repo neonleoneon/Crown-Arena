@@ -522,8 +522,13 @@ export class Arena3DRenderer {
                     mesh.rotation.set(pitch, ang, 0);
                 }
 
-                // Collect glowing 3D smoke/flame trail behind spell missiles so they are unmistakable!
-                if (p.kind === 'fireball' || p.isRocket || p.isArrows || p.kind === 'barrel') {
+                // Collect glowing 3D trail behind spell missiles & iconic troop shots!
+                const hasTrail = p.kind === 'fireball' || p.isRocket || p.isArrows || p.kind === 'barrel'
+                    || p.kind === 'pierce_arrow'
+                    || p.style === 'sparky' || p.style === 'fireorb' || p.style === 'iceshard'
+                    || p.style === 'magicorb' || p.style === 'princess' || p.style === 'firecracker'
+                    || p.style === 'mortar_shell' || p.style === 'bomb';
+                if (hasTrail && p.sx !== undefined && p.sy !== undefined) {
                     projTrails.push({ p, tx, ty, peak, prog });
                 }
             }
@@ -649,20 +654,28 @@ export class Arena3DRenderer {
             return m;
         };
 
-        // 7a. Glowing 3D Trails behind Flying Spell Projectiles (Fireball, Rocket, Arrows, Barrel)
+        // 7a. Glowing 3D Trails behind Flying Spell Missiles & Iconic Troop Shots!
         for (const tr of projTrails) {
             const { p, tx, ty, peak, prog } = tr;
-            const col = p.isRocket ? 0xf97316 : (p.isArrows ? 0xe0f2fe : (p.kind === 'barrel' ? 0x4ade80 : 0xfb923c));
-            const steps = p.isArrows ? 3 : 4;
+            const isSpellMissile = p.kind === 'fireball' || p.isRocket || p.isArrows || p.kind === 'barrel';
+            const col = p.isRocket ? 0xf97316
+                : (p.isArrows ? 0xe0f2fe
+                    : (p.kind === 'barrel' ? 0x4ade80
+                        : (p.style === 'iceshard' ? 0x7dd3fc
+                            : (p.style === 'sparky' || p.kind === 'pierce_arrow' ? 0x38bdf8
+                                : (p.style === 'magicorb' ? 0xe879f9
+                                    : (p.style === 'firecracker' ? 0xfb7185 : 0xfb923c))))));
+            const steps = isSpellMissile ? (p.isArrows ? 3 : 4) : 3;
+            const baseR = p.isRocket ? 0.34 : (p.kind === 'fireball' || p.style === 'sparky' ? 0.28 : 0.16);
             for (let k = 1; k <= steps; k++) {
-                const tp = Math.max(0, prog - k * 0.055);
+                const tp = Math.max(0, prog - k * (isSpellMissile ? 0.055 : 0.045));
                 const px = p.sx + (tx - p.sx) * tp;
                 const py = p.sy + (ty - p.sy) * tp;
                 const pzY = 0.8 + Math.sin(tp * Math.PI) * peak;
-                const r = Math.max(0.1, (p.isRocket ? 0.34 : 0.28) * (1 - k * 0.18));
+                const r = Math.max(0.07, baseR * (1 - k * 0.2));
                 addFx(
                     new THREE.SphereGeometry(r, 7, 6),
-                    getMat(col, { emissive: col, emissiveIntensity: 1.5, transparent: true, opacity: 0.65 - k * 0.12, depthWrite: false }),
+                    getMat(col, { emissive: col, emissiveIntensity: 1.6, transparent: true, opacity: 0.65 - k * 0.13, depthWrite: false }),
                     px, pzY, py
                 );
             }
@@ -703,16 +716,33 @@ export class Arena3DRenderer {
         };
 
         for (const rz of game.rageZones) {
-            const pulse = 1 + Math.sin(nowSec * 9) * 0.04;
-            addSpellZone(rz.gx, rz.gy, rz.radius * pulse, 0xd946ef, 0xf0abfc, 0.42);
-            // Rising glowing magenta speed sparks!
-            for (let k = 0; k < 5; k++) {
-                const ang = nowSec * 2.5 + k * 1.25;
-                const dist = rz.radius * 0.62;
-                const h = ((nowSec * 2.4 + k * 0.45) % 1.8) + 0.25;
+            const pulse = 1 + Math.sin(nowSec * 9) * 0.035;
+            const rNow = rz.radius * pulse;
+            // Vivid Clash Royale Purple-Pink Elixir Rage Pool!
+            addSpellZone(rz.gx, rz.gy, rNow, 0xa21caf, 0xf472b6, 0.54);
+            // Secondary hot-pink glowing inner swirl ring
+            addFx(
+                new THREE.RingGeometry(Math.max(0.1, rNow * 0.58), rNow * 0.72, 32),
+                getMat(0xf0abfc, { emissive: 0xec4899, emissiveIntensity: 1.7, transparent: true, opacity: 0.72, doubleSide: true, depthWrite: false }),
+                rz.gx, 0.14, rz.gy, -Math.PI / 2, 0, nowSec * 1.5
+            );
+            // Shattered Rage glass bottle & glowing pink-purple puddle in the center!
+            addFx(
+                new THREE.CylinderGeometry(0.14, 0.16, 0.34, 8),
+                getMat(0xf5d0fe, { emissive: 0xd946ef, emissiveIntensity: 1.5, transparent: true, opacity: 0.85 }),
+                rz.gx, 0.18, rz.gy, Math.PI / 2.2, 0.6, 0.4
+            );
+            // Rising glowing hot-pink & neon-purple elixir droplets/bubbles!
+            for (let k = 0; k < 8; k++) {
+                const ang = nowSec * 2.2 + (k / 8) * Math.PI * 2;
+                const dist = rz.radius * (0.28 + ((k * 29) % 58) / 100);
+                const life = (nowSec * 1.8 + k * 0.25) % 1;
+                const h = 0.2 + life * 1.7;
+                const dropCol = k % 2 === 0 ? 0xf472b6 : 0xc026d3;
+                const emCol = k % 2 === 0 ? 0xec4899 : 0xe879f9;
                 addFx(
-                    new THREE.ConeGeometry(0.14, 0.36, 5),
-                    getMat(0xf5d0fe, { emissive: 0xe879f9, emissiveIntensity: 1.8, transparent: true, opacity: 0.85, depthWrite: false }),
+                    new THREE.SphereGeometry(0.12 + Math.sin(life * Math.PI) * 0.08, 7, 6),
+                    getMat(dropCol, { emissive: emCol, emissiveIntensity: 1.9, transparent: true, opacity: 0.88 * (1 - life * 0.4), depthWrite: false }),
                     rz.gx + Math.cos(ang) * dist, h, rz.gy + Math.sin(ang) * dist
                 );
             }

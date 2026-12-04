@@ -63,7 +63,7 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-03 — `v1.0.12`)
+## 4. Current Status (Last Updated: 2026-12-03 — `v1.0.13`)
 - **Completed**:
   - Confirmed live GitHub Pages build working cleanly.
   - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 14 files under `js/`).
@@ -74,12 +74,10 @@
   - Overhauled **Loading Jingle, Per-Card Sounds/Voice Lines & Audio Unlock** (`v1.0.4`, `js/audio.js`, `js/card-audio.js`, `js/game-core.js`, `js/battle.js`, `index.html`): synchronous iOS/desktop unlock, ~5.45s loading screen, ~2.1s C-major loading jingle, bespoke spawn SFX + formant vocalizations + German voice lines for all cards, Card Detail `🔊 Sound` preview, and Profile `🗣️ Stimmen: AN/AUS` toggle.
   - Upgraded to **Real-Game-Style Orchestral Main Menu Theme & Web Audio Foley DSP Match SFX** (`v1.0.5`, `js/audio.js`, `js/battle.js`): G-major/E-minor orchestral main menu theme, native Web Audio foley DSP engine with stereo lane panning, pitch jitter, Elixir drop bloop, King Tower wake-up, crowd cheers, and combat/impact foley.
   - Fixed **Tower HP Balancing** (`v1.0.6`, `js/battle.js`): fixed fair tournament-standard tower stats (**3025 HP** Princess Towers, **4824 HP** King Towers, **109** damage) regardless of card upgrades.
-  - Added **11 Iconic New Clash Royale Cards (49 → 60 total)** (`v1.0.7`), built **Real 3D WebGL Match Graphics** (`v1.0.8`), polished **3D Lighting, PBR Textures & Volumetric Spells** (`v1.0.9`), audited **Clash Royale Parity + 75° Top-Down 3D Camera** (`v1.0.10`), and rebuilt **Accurate Iconic 3D Models + Fast Under-Bridge Miner Tunneling** (`v1.0.11`).
-  - Added **4 Iconic 1-Elixir Cycle Cards (60 → 64 total cards)** (`v1.0.12`, `js/cards.js`, `js/battle.js`, `js/models-3d.js`, `js/card-audio.js`):
-    - **Skelette (`skeletons`, 1 Elixir)**: 3 fast grinning-skull 3D Skeletons (81 HP, 81 DMG).
-    - **Eisgeist (`icespirit`, 1 Elixir)**: Kamikaze frost leap (230 HP, 110 splash DMG + **1.2s Freeze** & charge/target reset on troops & towers).
-    - **Elektrogeist (`electrospirit`, 1 Elixir)**: Kamikaze **9-target Chain Lightning** leap (230 HP, 110 DMG + **0.5s Stun** & charge/target reset).
-    - **Heilgeist (`healspirit`, 1 Elixir)**: Kamikaze golden burst (231 HP, 110 DMG + **+400 HP** golden 3D Healing Ring restoring all friendly troops within 3.5 tiles).
+  - Added **11 Iconic New Clash Royale Cards (49 → 60 total)** (`v1.0.7`), built **Real 3D WebGL Match Graphics** (`v1.0.8`), polished **3D Lighting, PBR Textures & Volumetric Spells** (`v1.0.9`), audited **Clash Royale Parity + 75° Top-Down 3D Camera** (`v1.0.10`), rebuilt **Accurate Iconic 3D Models + Fast Under-Bridge Miner Tunneling** (`v1.0.11`), and added **4 Iconic 1-Elixir Cycle Cards (60 → 64 total: Skelette, Eisgeist, Elektrogeist, Heilgeist)** (`v1.0.12`).
+  - Upgraded **All 3D Shot Models & Vivid Purple-Pink Lumberjack Rage Pool** (`v1.0.13`, `js/models-3d.js`, `js/renderer-3d.js`, `js/renderer.js`):
+    - Bespoke 3D models & color-matched glowing trails for every shot style: Princess 3-arrow flaming volley, Magic Archer glowing cyan energy arrow, Firecracker red/gold mini-rocket & crimson shrapnel sparks, Wizard/Baby Dragon blazing fireorb, Ice Wizard crystalline icicle spear, Electro Wizard/Tesla electric plasma bolt, Witch rune-ring magicorb, Sparky supercharged dual-ring plasma blast, Musketeer brass rifle slug + muzzle streak, Hunter buckshot, X-Bow golden bolt, feathered arrows/spears/darts, iron fuse bombs, and cast-iron cannonballs.
+    - Upgraded Lumberjack's Rage area to Clash Royale's vibrant **purple-pink** elixir pool with hot-pink inner swirl ring, neon pink-purple border, shattered Rage glass bottle in the center, and rising glowing pink/purple elixir bubbles (in both 3D and 2D).
 
 ---
 

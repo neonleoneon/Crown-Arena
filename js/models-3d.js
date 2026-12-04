@@ -1314,17 +1314,19 @@ export function buildTroop3D(unit) {
 }
 
 // =========================================================================
-// 4. REAL 3D PROJECTILES & SPELL MISSILES (Arrows Volley, Fireball, Rocket, Barrel, etc.)
+// 4. REAL 3D PROJECTILES & SHOTS (Every Spell, Troop, Tower & Building Shot!)
 // =========================================================================
 export function buildProjectile3D(p) {
     const THREE = getTHREE();
     const g = new THREE.Group();
+    const teamAccent = p.team === 'player' ? 0x60a5fa : 0xf87171;
+    const teamEmissive = p.team === 'player' ? 0x2563eb : 0xdc2626;
 
     if (p.isArrows) {
         // Iconic 7-Arrow 3D Volley Formation!
         const shaftMat = getMat(0x92400e, { tex: 'wood' });
         const tipMat = getMat(0xe2e8f0, { metalness: 0.9, roughness: 0.2 });
-        const fletchMat = getMat(p.team === 'player' ? 0x60a5fa : 0xf87171, { emissive: p.team === 'player' ? 0x2563eb : 0xdc2626, emissiveIntensity: 0.9 });
+        const fletchMat = getMat(teamAccent, { emissive: teamEmissive, emissiveIntensity: 0.9 });
         const offsets = [
             [0, 0, 0], [-0.55, 0.18, -0.35], [0.55, 0.18, -0.35],
             [-0.95, -0.12, -0.75], [0.95, -0.12, -0.75],
@@ -1345,10 +1347,8 @@ export function buildProjectile3D(p) {
         addPart(g, getCyl(0.36, 0.4, 1.55, 10), brass, 0, 0, 0, Math.PI / 2, 0, 0);
         addPart(g, getCone(0.4, 0.78, 10), redTip, 0, 0, 1.12, Math.PI / 2, 0, 0);
         addPart(g, getTorus(0.38, 0.06, 6, 14), getMat(0xf59e0b, { metalness: 0.85 }), 0, 0, 0.45);
-        // 4 Stabilizer fins
         addPart(g, getBox(1.15, 0.08, 0.42), redTip, 0, 0, -0.62, 0, 0, 0, false);
         addPart(g, getBox(0.08, 1.15, 0.42), redTip, 0, 0, -0.62, 0, 0, 0, false);
-        // Blazing rocket exhaust cone
         addPart(g, getCone(0.34, 1.1, 8), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 2.2, transparent: true, opacity: 0.9 }), 0, 0, -1.25, -Math.PI / 2, 0, 0, false);
         return g;
     }
@@ -1371,41 +1371,158 @@ export function buildProjectile3D(p) {
     }
 
     if (p.kind === 'boomerang') {
-        addPart(g, getBox(0.92, 0.08, 0.36), getMat(0xe2e8f0, { metalness: 0.9, roughness: 0.18, tex: 'metal' }), 0, 0, 0);
-        addPart(g, getBox(0.22, 0.12, 0.46), getMat(0x78350f, { tex: 'wood' }), 0, 0, 0);
+        // Gleaming Twin-Bladed Executioner Throwing Axe!
+        const bladeMat = getMat(0xe2e8f0, { metalness: 0.92, roughness: 0.16, tex: 'metal' });
+        addPart(g, getBox(1.08, 0.08, 0.36), bladeMat, 0, 0, 0);
+        addPart(g, getCone(0.22, 0.36, 4), bladeMat, -0.58, 0, 0, 0, 0, Math.PI / 2, false);
+        addPart(g, getCone(0.22, 0.36, 4), bladeMat, 0.58, 0, 0, 0, 0, -Math.PI / 2, false);
+        addPart(g, getCyl(0.08, 0.08, 0.55, 8), getMat(0x78350f, { tex: 'wood' }), 0, 0, 0, Math.PI / 2, 0, 0);
+        return g;
+    }
+
+    if (p.kind === 'pierce_arrow') {
+        // Magic Archer Glowing Cyan Energy Arrow!
+        const cyanGlow = getMat(0x67e8f9, { emissive: 0x06b6d4, emissiveIntensity: 2.1 });
+        addPart(g, getCyl(0.055, 0.045, 1.55, 6), cyanGlow, 0, 0, 0, Math.PI / 2, 0, 0, false);
+        addPart(g, getCone(0.16, 0.42, 5), getMat(0xffffff, { emissive: 0x22d3ee, emissiveIntensity: 2.3 }), 0, 0, 0.9, Math.PI / 2, 0, 0, false);
+        addPart(g, getTorus(0.18, 0.035, 6, 12), cyanGlow, 0, 0, -0.4, 0, 0, 0, false);
+        return g;
+    }
+
+    if (p.kind === 'fc_spark') {
+        // Firecracker Glowing Crimson/Pink Shrapnel Spark!
+        const spMat = getMat(0xfda4af, { emissive: 0xf43f5e, emissiveIntensity: 2.2 });
+        addPart(g, getSphere(0.18, 8, 6), spMat, 0, 0, 0, 0, 0, 0, false);
+        addPart(g, getCone(0.12, 0.55, 6), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 2.0, transparent: true, opacity: 0.85, depthWrite: false }), 0, 0, -0.32, -Math.PI / 2, 0, 0, false);
+        return g;
+    }
+
+    if (p.kind === 'hunter_pellet') {
+        // Hunter Glowing Blunderbuss Lead Buckshot + Fiery Tracer!
+        addPart(g, getSphere(0.13, 7, 6), getMat(0xfef08a, { emissive: 0xf59e0b, emissiveIntensity: 1.9 }), 0, 0, 0, 0, 0, 0, false);
+        addPart(g, getCone(0.09, 0.44, 6), getMat(0xfb923c, { emissive: 0xea580c, emissiveIntensity: 1.6, transparent: true, opacity: 0.78, depthWrite: false }), 0, 0, -0.26, -Math.PI / 2, 0, 0, false);
+        return g;
+    }
+
+    if (p.style === 'princess') {
+        // Princess Iconic 3-Arrow Flaming Volley!
+        const shaftMat = getMat(0x78350f, { tex: 'wood' });
+        const fireMat = getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 2.2 });
+        for (const [ox, oz] of [[0, 0], [-0.32, -0.22], [0.32, -0.22]]) {
+            addPart(g, getCyl(0.04, 0.04, 1.05, 6), shaftMat, ox, 0, oz, Math.PI / 2, 0, 0, false);
+            addPart(g, getSphere(0.13, 7, 6), fireMat, ox, 0, oz + 0.56, 0, 0, 0, false);
+            addPart(g, getCone(0.12, 0.34, 6), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.8, transparent: true, opacity: 0.8, depthWrite: false }), ox, 0, oz + 0.36, -Math.PI / 2, 0, 0, false);
+        }
+        return g;
+    }
+
+    if (p.style === 'firecracker') {
+        // Firecracker Iconic Red & Gold Mini-Firework Rocket!
+        const redBody = getMat(0xe11d48, { emissive: 0xbe123c, emissiveIntensity: 0.6, roughness: 0.3 });
+        addPart(g, getCyl(0.14, 0.14, 0.72, 8), redBody, 0, 0, 0, Math.PI / 2, 0, 0, false);
+        addPart(g, getCone(0.17, 0.34, 8), getMat(0xfacc15, { emissive: 0xeab308, emissiveIntensity: 0.9 }), 0, 0, 0.52, Math.PI / 2, 0, 0, false);
+        addPart(g, getCone(0.15, 0.65, 7), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 2.2, transparent: true, opacity: 0.9, depthWrite: false }), 0, 0, -0.62, -Math.PI / 2, 0, 0, false);
+        return g;
+    }
+
+    if (p.style === 'fireorb') {
+        // Wizard / Baby Dragon Blazing Fire Orb + Trailing Flame Cone!
+        addPart(g, getSphere(0.28, 10, 8), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 2.1 }), 0, 0, 0, 0, 0, 0, false);
+        addPart(g, getSphere(0.4, 10, 8), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.5, transparent: true, opacity: 0.5, depthWrite: false }), 0, 0, 0, 0, 0, 0, false);
+        addPart(g, getCone(0.26, 0.78, 7), getMat(0xef4444, { emissive: 0xf97316, emissiveIntensity: 1.7, transparent: true, opacity: 0.72, depthWrite: false }), 0, 0, -0.48, -Math.PI / 2, 0, 0, false);
+        return g;
+    }
+
+    if (p.style === 'iceshard') {
+        // Ice Wizard Faceted Crystalline 3D Icicle Spear!
+        const iceGlow = getMat(0xbae6fd, { emissive: 0x38bdf8, emissiveIntensity: 1.7, roughness: 0.12, tex: 'ice' });
+        addPart(g, getCone(0.18, 0.78, 5), iceGlow, 0, 0, 0.36, Math.PI / 2, 0, 0, false);
+        addPart(g, getCone(0.18, 0.56, 5), iceGlow, 0, 0, -0.3, -Math.PI / 2, 0, 0, false);
+        return g;
+    }
+
+    if (p.style === 'lightning') {
+        // Electro Wizard / Tesla Crackling Electric Plasma Bolt!
+        const eCore = getMat(0xffffff, { emissive: 0x7dd3fc, emissiveIntensity: 2.4 });
+        const eRing = getMat(0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 2.0, transparent: true, opacity: 0.85, depthWrite: false });
+        addPart(g, getCyl(0.08, 0.08, 1.15, 6), eCore, 0, 0, 0, Math.PI / 2, 0, 0, false);
+        addPart(g, getTorus(0.2, 0.04, 6, 12), eRing, 0, 0, 0.22, 0, 0, 0, false);
+        addPart(g, getTorus(0.16, 0.035, 6, 12), eRing, 0, 0, -0.25, 0, 0, 0, false);
+        return g;
+    }
+
+    if (p.style === 'magicorb') {
+        // Witch Swirling Purple/Magenta Arcane Orb + Orbiting Rune Ring!
+        addPart(g, getSphere(0.26, 10, 8), getMat(0xf0abfc, { emissive: 0xd946ef, emissiveIntensity: 2.0 }), 0, 0, 0, 0, 0, 0, false);
+        addPart(g, getTorus(0.36, 0.045, 6, 14), getMat(0xc084fc, { emissive: 0xa855f7, emissiveIntensity: 1.8, transparent: true, opacity: 0.85, depthWrite: false }), 0, 0, 0, Math.PI / 3, 0, 0, false);
+        return g;
+    }
+
+    if (p.style === 'sparky') {
+        // Massive Supercharged Sparky Electric Plasma Sphere + Twin Crossed Energy Rings!
+        const spCore = getMat(0xffffff, { emissive: 0x38bdf8, emissiveIntensity: 2.4 });
+        const spAura = getMat(0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 1.9, transparent: true, opacity: 0.58, depthWrite: false });
+        addPart(g, getSphere(0.46, 12, 10), spCore, 0, 0, 0, 0, 0, 0, false);
+        addPart(g, getSphere(0.66, 12, 10), spAura, 0, 0, 0, 0, 0, 0, false);
+        addPart(g, getTorus(0.72, 0.06, 6, 16), spCore, 0, 0, 0, Math.PI / 3, 0, 0, false);
+        addPart(g, getTorus(0.72, 0.06, 6, 16), spCore, 0, 0, 0, -Math.PI / 3, Math.PI / 2, 0, false);
+        return g;
+    }
+
+    if (p.style === 'bullet') {
+        // Musketeer Gleaming Brass Rifle Slug + Golden Muzzle Streak!
+        addPart(g, getCyl(0.08, 0.09, 0.42, 8), getMat(0xfde047, { metalness: 0.9, roughness: 0.18, emissive: 0xeab308, emissiveIntensity: 0.9 }), 0, 0, 0.1, Math.PI / 2, 0, 0, false);
+        addPart(g, getCone(0.11, 0.68, 7), getMat(0xfef08a, { emissive: 0xf59e0b, emissiveIntensity: 1.8, transparent: true, opacity: 0.78, depthWrite: false }), 0, 0, -0.38, -Math.PI / 2, 0, 0, false);
+        return g;
+    }
+
+    if (p.style === 'xbow_bolt') {
+        // Sleek Steel & Gold X-Bow Bolt!
+        addPart(g, getCyl(0.045, 0.045, 0.95, 6), getMat(0xf59e0b, { metalness: 0.85, emissive: 0xd97706, emissiveIntensity: 0.7 }), 0, 0, 0, Math.PI / 2, 0, 0, false);
+        addPart(g, getCone(0.095, 0.26, 5), getMat(0xf8fafc, { metalness: 0.95 }), 0, 0, 0.56, Math.PI / 2, 0, 0, false);
         return g;
     }
 
     if (p.style === 'bola') {
-        const bMat = getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.5 });
-        addPart(g, getSphere(0.16, 8, 8), bMat, -0.32, 0, 0, 0, 0, 0, false);
-        addPart(g, getSphere(0.16, 8, 8), bMat, 0.32, 0, 0, 0, 0, 0, false);
-        addPart(g, getCyl(0.035, 0.035, 0.64, 6), bMat, 0, 0, 0, 0, 0, Math.PI / 2, false);
+        const bMat = getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.7 });
+        addPart(g, getSphere(0.17, 8, 8), bMat, -0.34, 0, 0, 0, 0, 0, false);
+        addPart(g, getSphere(0.17, 8, 8), bMat, 0.34, 0, 0, 0, 0, 0, false);
+        addPart(g, getCyl(0.04, 0.04, 0.68, 6), bMat, 0, 0, 0, 0, 0, Math.PI / 2, false);
         return g;
     }
 
     if (p.style === 'mortar_shell' || p.style === 'bomb') {
-        addPart(g, getSphere(0.36, 10, 8), getMat(0x1e293b, { metalness: 0.85, roughness: 0.3, tex: 'metal' }), 0, 0, 0);
-        addPart(g, getSphere(0.11, 6, 6), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 2.0 }), 0, 0.38, 0, 0, 0, 0, false);
+        // Heavy Iron Bomb/Mortar Shell with Brass Collar & Blazing Fuse Spark!
+        addPart(g, getSphere(0.38, 12, 10), getMat(0x1e293b, { metalness: 0.85, roughness: 0.28, tex: 'metal' }), 0, 0, 0);
+        addPart(g, getCyl(0.12, 0.14, 0.16, 8), getMat(0xf59e0b, { metalness: 0.85 }), 0, 0.38, 0);
+        addPart(g, getSphere(0.14, 7, 7), getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 2.3 }), 0, 0.52, 0, 0, 0, 0, false);
         return g;
     }
 
     if (p.style === 'arrow' || p.style === 'spear' || p.style === 'dart') {
-        const col = p.style === 'dart' ? 0x4ade80 : 0x92400e;
-        addPart(g, getCyl(0.04, 0.04, 0.95, 6), getMat(col, { tex: 'wood' }), 0, 0, 0, Math.PI / 2, 0, 0, false);
-        addPart(g, getCone(0.09, 0.24, 5), getMat(0xe2e8f0, { metalness: 0.9 }), 0, 0, 0.56, Math.PI / 2, 0, 0, false);
+        // Detailed 3D Arrow / Spear / Dart with Wooden Shaft, Steel Tip & Feathered Fletching!
+        const shaftCol = p.style === 'dart' ? 0x65a30d : 0x92400e;
+        const fletchCol = p.style === 'dart' ? 0xfacc15 : teamAccent;
+        const len = p.style === 'spear' ? 1.32 : (p.style === 'dart' ? 0.88 : 1.05);
+        addPart(g, getCyl(0.045, 0.045, len, 6), getMat(shaftCol, { tex: 'wood' }), 0, 0, 0, Math.PI / 2, 0, 0, false);
+        addPart(g, getCone(0.1, 0.28, 5), getMat(0xe2e8f0, { metalness: 0.92, roughness: 0.18 }), 0, 0, len * 0.56, Math.PI / 2, 0, 0, false);
+        addPart(g, getBox(0.22, 0.06, 0.26), getMat(fletchCol, { emissive: fletchCol, emissiveIntensity: 0.6 }), 0, 0, -len * 0.45, 0, 0, 0, false);
         return g;
     }
 
-    // Glowing elemental orbs (Wizard, Ice Wizard, Electro, Witch, Sparky, Magic Archer, Cannonball)
+    if (p.style === 'cannonball' || p.style === 'orb') {
+        // Cast-Iron 3D Cannonball (King Tower, Cannon, Royal Giant) + Glowing Ember Trail Cone!
+        addPart(g, getSphere(0.29, 10, 8), getMat(0x1e293b, { metalness: 0.88, roughness: 0.25, tex: 'metal' }), 0, 0, 0);
+        addPart(g, getCone(0.18, 0.55, 7), getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.4, transparent: true, opacity: 0.55, depthWrite: false }), 0, 0, -0.4, -Math.PI / 2, 0, 0, false);
+        return g;
+    }
+
+    // Fallback Glowing Elemental Orb
     const col = parseHexColor(p.color, 0xfbbf24);
-    const rad = p.style === 'sparky' ? 0.44 : (p.style === 'cannonball' ? 0.26 : 0.24);
-    const isDarkBall = p.style === 'cannonball';
-    addPart(g, getSphere(rad, 10, 8), getMat(col, {
-        emissive: isDarkBall ? 0x000000 : col,
-        emissiveIntensity: isDarkBall ? 0 : 1.5,
-        metalness: isDarkBall ? 0.85 : 0.1,
-        roughness: isDarkBall ? 0.3 : 0.2
+    addPart(g, getSphere(0.26, 10, 8), getMat(col, {
+        emissive: col,
+        emissiveIntensity: 1.7,
+        roughness: 0.2
     }), 0, 0, 0, 0, 0, 0, false);
     return g;
 }
