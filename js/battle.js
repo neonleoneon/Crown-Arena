@@ -1205,6 +1205,53 @@ export function attachBattleMethods(ClashGame) {
                 }
             }
 
+            // Royal Ghost spectral stealth (invisible while hovering between attacks!)
+            if (u.def.stealthWhenIdle) {
+                if (u.stealthDelay > 0) {
+                    u.stealthDelay -= dt;
+                    u.isHidden = false;
+                } else {
+                    u.isHidden = true;
+                }
+            }
+
+            // Goblin Giant's 2 backpack Spear Goblins independently throw spears at nearby enemies!
+            if (u.def.id === 'goblingiant') {
+                u.spearCooldown = (u.spearCooldown || 0) - dt;
+                if (u.spearCooldown <= 0) {
+                    let spearTarget = null;
+                    let bestSpearD = 5.5;
+                    for (const enemy of this.units) {
+                        if (enemy.team !== u.team && enemy.hp > 0 && !enemy.isHidden) {
+                            const d = Math.hypot(enemy.gx - u.gx, enemy.gy - u.gy);
+                            if (d <= bestSpearD) { bestSpearD = d; spearTarget = enemy; }
+                        }
+                    }
+                    if (spearTarget) {
+                        u.spearCooldown = 1.7;
+                        const sDmg = Math.round((u.def.spearDmg || 81) * this.getStatMultiplier(u.level || 1));
+                        for (const ox of [-0.25, 0.25]) {
+                            this.projectiles.push({
+                                kind: 'shot',
+                                style: 'spear',
+                                team: u.team,
+                                x: u.gx + ox,
+                                y: u.gy,
+                                sx: u.gx + ox,
+                                sy: u.gy,
+                                targetUnit: spearTarget,
+                                tx: spearTarget.gx,
+                                ty: spearTarget.gy,
+                                speed: 16,
+                                dmg: sDmg,
+                                splash: 0,
+                                color: '#86efac'
+                            });
+                        }
+                    }
+                }
+            }
+
             // Witch (Skeletons) & Night Witch (Bats) periodic spawning
             if (u.def.spawnInterval) {
                 u.spawnTimer -= dt;
@@ -2306,7 +2353,8 @@ export function attachBattleMethods(ClashGame) {
                 musketeer: 'bullet',
                 dartgoblin: 'dart',
                 royalgiant: 'cannonball',
-                bombtower: 'bomb'
+                bombtower: 'bomb',
+                bomber: 'bomb'
             };
             const projStyle = styleMap[u.def.id] || 'orb';
             sfx.playRangedShot(u.def.id === 'cannon' || u.def.id === 'royalgiant' ? 'cannon' : (projStyle === 'orb' || projStyle === 'dart' || projStyle === 'bomb' ? sfx.getAttackSoundStyle(u.def.id) : projStyle), u.gx);
@@ -2367,6 +2415,10 @@ export function attachBattleMethods(ClashGame) {
                 });
             }
         } else if (u.def.meleeSplashRadius) {
+            if (u.def.stealthWhenIdle) {
+                u.isHidden = false;
+                u.stealthDelay = 1.8;
+            }
             const isChargeHit = Boolean(u.def.canCharge && u.isCharged);
             const splashDmg = isChargeHit ? Math.round(u.def.dmg * 2) : u.def.dmg;
             if (isChargeHit) {
@@ -2381,7 +2433,7 @@ export function attachBattleMethods(ClashGame) {
                 radius: 0.3,
                 maxRadius: u.def.meleeSplashRadius * (isChargeHit ? 1.25 : 1.0),
                 alpha: 0.95,
-                color: isChargeHit ? '#facc15' : '#fb923c'
+                color: u.def.id === 'royalghost' ? '#2dd4bf' : (isChargeHit ? '#facc15' : '#fb923c')
             });
             for (const enemy of this.units) {
                 if (enemy.team !== u.team && !enemy.def.flying && Math.hypot(enemy.gx - u.gx, enemy.gy - u.gy) <= u.def.meleeSplashRadius + enemy.def.radius) {
@@ -2477,14 +2529,18 @@ export function attachBattleMethods(ClashGame) {
             target.hp = 0;
             sfx.playUnitDeath(target.def ? target.def.id : '', target.gx);
 
-            // Death Spawn Units (Golem -> 2 Golemites, Lavahound -> 6 Lavapups, Goblin Cage -> Goblin Brawler, Night Witch -> 2 Bats)
+            // Death Spawn Units (Golem -> 2 Golemites, Goblin Giant -> 2 Spear Goblins, Lavahound -> 6 Lavapups, Goblin Cage -> Goblin Brawler, Night Witch -> 2 Bats)
             if (target.def && target.def.deathSpawnId) {
                 sfx.playCardSpawn(target.def.deathSpawnId, { team: target.team });
                 const spawnDef = target.def.deathSpawnId === 'lavapup'
                     ? LAVAPUP_UNIT_DEF
                     : (target.def.deathSpawnId === 'bat'
                         ? BAT_UNIT_DEF
-                        : (target.def.deathSpawnId === 'golemite' ? GOLEMITE_UNIT_DEF : GOBLIN_BRAWLER_DEF));
+                        : (target.def.deathSpawnId === 'golemite'
+                            ? GOLEMITE_UNIT_DEF
+                            : (target.def.deathSpawnId === 'speargoblins'
+                                ? (CARD_DEFS.find(c => c.id === 'speargoblins') || GOBLIN_UNIT_DEF)
+                                : GOBLIN_BRAWLER_DEF)));
                 const count = target.def.deathSpawnCount || 1;
                 for (let k = 0; k < count; k++) {
                     const ang = (k / count) * Math.PI * 2;
@@ -2495,9 +2551,10 @@ export function attachBattleMethods(ClashGame) {
                 }
             }
 
-            // Death Bomb / Death Damage (Golem, Golemite, Balloon, Bomb Tower!)
+            // Death Bomb / Death Damage (Golem, Golemite, Ice Golem Frost Nova, Balloon, Bomb Tower!)
             if (target.def && (target.deathBombDmg || target.def.deathBombDmg)) {
-                sfx.playSpellImpact('mortar_hit', target.gx);
+                const isIceNova = Boolean(target.def.deathSlowDuration);
+                sfx.playSpellImpact(isIceNova ? 'frost_nova' : 'mortar_hit', target.gx);
                 const bombRad = target.def.deathBombRadius || 2.2;
                 const bombDmg = target.deathBombDmg || target.def.deathBombDmg;
                 const hitsAir = Boolean(target.def.deathBombHitsAir);
@@ -2510,7 +2567,7 @@ export function attachBattleMethods(ClashGame) {
                     radius: 0.3,
                     maxRadius: bombRad,
                     alpha: 0.95,
-                    color: isGolemBurst ? '#94a3b8' : '#f97316'
+                    color: isIceNova ? '#7dd3fc' : (isGolemBurst ? '#94a3b8' : '#f97316')
                 });
                 this.effects.push({
                     type: 'ring',
@@ -2519,11 +2576,14 @@ export function attachBattleMethods(ClashGame) {
                     radius: 0.25,
                     maxRadius: bombRad,
                     alpha: 0.9,
-                    color: isGolemBurst ? '#cbd5e1' : '#fbbf24'
+                    color: isIceNova ? '#e0f2fe' : (isGolemBurst ? '#cbd5e1' : '#fbbf24')
                 });
                 for (const other of this.units) {
                     if (other.team !== target.team && other.hp > 0 && (hitsAir || !other.def.flying) && Math.hypot(other.gx - target.gx, other.gy - target.gy) <= bombRad + other.def.radius) {
                         this.damageEntity(other, bombDmg);
+                        if (isIceNova && other.hp > 0) {
+                            other.slowTimer = Math.max(other.slowTimer || 0, target.def.deathSlowDuration);
+                        }
                         if (isGolemBurst && other.hp > 0 && other.def.type !== 'building' && (other.def.mass || 2) < 7) {
                             const ang = Math.atan2(other.gy - target.gy, other.gx - target.gx);
                             other.gx = Math.max(0.8, Math.min(GRID_W - 0.8, other.gx + Math.cos(ang) * 0.75));

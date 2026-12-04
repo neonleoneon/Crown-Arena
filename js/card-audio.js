@@ -834,6 +834,66 @@ export const CARD_AUDIO_PROFILES = {
             cue(60, () => sfx.playChime('B5', '16n', -11));
             cue(120, () => sfx.playChime('D6', '8n', -10));
         }
+    },
+    barbarians: {
+        attackStyle: 'sword',
+        voiceLine: 'Haaah! Angriff!',
+        voicePitch: 0.88,
+        voiceRate: 1.15,
+        playSpawn(sfx) {
+            sfx.playMetal('D4', '16n', -12);
+            cue(60, () => sfx.playFormantGrunt({ f0: 135, f1: 520, f2: 1100, dur: 0.2, pitchEnd: 110 }));
+        }
+    },
+    bomber: {
+        attackStyle: 'bomb',
+        voiceLine: 'Bumm!',
+        voicePitch: 1.35,
+        voiceRate: 1.2,
+        playSpawn(sfx) {
+            sfx.playMetal('G5', '32n', -14);
+            cue(70, () => sfx.playTimpani('G2', '16n', -10));
+        }
+    },
+    icegolem: {
+        attackStyle: 'ice',
+        voiceLine: 'Eis... kalt!',
+        voicePitch: 0.72,
+        voiceRate: 0.9,
+        playSpawn(sfx) {
+            sfx.playTimpani('C2', '8n', -8);
+            cue(65, () => sfx.playChime('E6', '16n', -12));
+        }
+    },
+    wallbreakers: {
+        attackStyle: 'bomb',
+        voiceLine: 'Mach Platz!',
+        voicePitch: 1.42,
+        voiceRate: 1.28,
+        playSpawn(sfx) {
+            sfx.playMetal('A5', '32n', -14);
+            cue(55, () => sfx.playMetal('C6', '32n', -14));
+        }
+    },
+    royalghost: {
+        attackStyle: 'sword',
+        voiceLine: 'Buuuh...',
+        voicePitch: 0.75,
+        voiceRate: 0.85,
+        playSpawn(sfx) {
+            sfx.playChime('A4', '4n', -12);
+            cue(90, () => sfx.playChime('E5', '4n', -13));
+        }
+    },
+    goblingiant: {
+        attackStyle: 'heavy_slam',
+        voiceLine: 'Kobold-Riese!',
+        voicePitch: 0.82,
+        voiceRate: 1.0,
+        playSpawn(sfx) {
+            sfx.playTimpani('F1', '8n', -7);
+            cue(70, () => sfx.playFormantGrunt({ f0: 120, f1: 480, f2: 1050, dur: 0.24, pitchEnd: 95 }));
+        }
     }
 };
 
