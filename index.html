@@ -8,7 +8,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles/main.css?v=1.0.19">
+    <link rel="stylesheet" href="styles/main.css?v=1.0.20">
 </head>
 <body>
 
@@ -25,7 +25,7 @@
         <!-- Top Subtle Version Header -->
         <div class="relative z-10 flex items-center justify-between text-[10px] font-black tracking-wider uppercase text-sky-200/80">
             <span class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-white/15">👑 CROWN ARENA</span>
-            <span id="loading-version-badge" class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-amber-300/35 text-amber-300">v1.0.19</span>
+            <span id="loading-version-badge" class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-amber-300/35 text-amber-300">v1.0.20</span>
         </div>
 
         <!-- Center Royal Key Art Crest & Title -->
@@ -281,22 +281,25 @@
                         <span class="text-xs">🏆</span>
                         <span id="hud-trophies" class="font-clash text-xs text-amber-300">0</span>
                     </div>
-                    <span id="lobby-version-badge" class="text-[9px] font-bold text-sky-200/75 bg-black/30 px-1.5 py-0.5 rounded-full border border-white/10">v1.0.19</span>
+                    <span id="lobby-version-badge" class="text-[9px] font-bold text-sky-200/75 bg-black/30 px-1.5 py-0.5 rounded-full border border-white/10">v1.0.20</span>
                 </div>
             </div>
 
-            <div class="flex flex-col justify-between gap-1.5 w-[44%]">
-                <div class="flex justify-end gap-1.5">
-                    <button id="lobby-music-btn" onclick="game.toggleLobbyMusic()" title="Hauptmenü-Musik" class="w-8 h-8 rounded-lg bg-slate-700/90 hover:bg-slate-600 border border-slate-400/50 flex items-center justify-center text-sm shadow relative cursor-pointer">
+            <div class="flex flex-col justify-between gap-1.5 w-[47%]">
+                <div class="flex justify-end gap-1">
+                    <button id="lobby-music-btn" onclick="game.toggleLobbyMusic()" title="Hauptmenü-Musik" class="w-7 h-7 rounded-lg bg-slate-700/90 hover:bg-slate-600 border border-slate-400/50 flex items-center justify-center text-xs shadow relative cursor-pointer">
                         🎵
                     </button>
-                    <button onclick="game.openMultiplayerModal()" title="Online 1v1 Lobby" class="w-8 h-8 rounded-lg bg-emerald-600/95 hover:bg-emerald-500 border border-emerald-300/70 flex items-center justify-center text-sm shadow relative cursor-pointer">
+                    <button onclick="game.openMultiplayerModal()" title="Online 1v1 Lobby" class="w-7 h-7 rounded-lg bg-emerald-600/95 hover:bg-emerald-500 border border-emerald-300/70 flex items-center justify-center text-xs shadow relative cursor-pointer">
                         🌐
                     </button>
-                    <button id="lobby-friends-btn" onclick="game.openFriendsModal()" title="Freunde & Einladungen" class="w-8 h-8 rounded-lg bg-sky-600/95 hover:bg-sky-500 border border-sky-300/70 flex items-center justify-center text-sm shadow relative cursor-pointer">
+                    <button id="lobby-friends-btn" onclick="game.openFriendsModal()" title="Freunde & Einladungen" class="w-7 h-7 rounded-lg bg-sky-600/95 hover:bg-sky-500 border border-sky-300/70 flex items-center justify-center text-xs shadow relative cursor-pointer">
                         👥
                     </button>
-                    <button id="lobby-leaderboard-btn" onclick="game.openLeaderboardModal()" title="Bestenlisten (Spieler & Clans)" class="w-8 h-8 rounded-lg bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 border border-yellow-200 flex items-center justify-center text-sm shadow relative cursor-pointer">
+                    <button id="lobby-battlelog-btn" onclick="game.openBattleLogModal()" title="Kampfprotokoll (Battle Log)" class="w-7 h-7 rounded-lg bg-purple-600/95 hover:bg-purple-500 border border-purple-300/70 flex items-center justify-center text-xs shadow relative cursor-pointer">
+                        📜
+                    </button>
+                    <button id="lobby-leaderboard-btn" onclick="game.openLeaderboardModal()" title="Bestenlisten (Spieler & Clans)" class="w-7 h-7 rounded-lg bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 border border-yellow-200 flex items-center justify-center text-xs shadow relative cursor-pointer">
                         🏆
                     </button>
                 </div>
@@ -565,32 +568,27 @@
 
             <!-- TAB 5: EREIGNISSE / TURNIERE -->
             <div id="tab-events" class="tab-view hidden flex-1 flex flex-col px-3 pb-2 overflow-y-auto no-scrollbar">
-                <h2 class="font-clash text-xl text-amber-300 mb-2">EREIGNISSE & ONLINE-DUELL</h2>
-                <div class="bg-gradient-to-br from-emerald-800 to-teal-950 border-2 border-emerald-400 rounded-2xl p-3.5 mb-3 shadow-lg">
-                    <div class="flex justify-between items-start mb-2">
-                        <div>
-                            <div class="font-clash text-lg text-white">Online 1v1 Freundschafts-Lobby</div>
-                            <div class="text-xs text-emerald-200 font-bold">Spiele mit Raum-Code gegen echte Gegner!</div>
-                        </div>
-                        <span class="bg-emerald-500 text-white font-clash text-xs px-2.5 py-1 rounded-full">ONLINE</span>
-                    </div>
-                    <p class="text-xs text-slate-200 mb-3">Erstelle eine Online-Lobby mit deinem eigenen 4-stelligen Code oder gib den Code eines Freundes ein, um sofort gegeneinander anzutreten.</p>
-                    <button onclick="game.openMultiplayerModal()" class="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 font-clash text-sm text-emerald-950 border-b-4 border-emerald-600 cursor-pointer" style="text-shadow:none;">
-                        ONLINE-LOBBY ÖFFNEN 🌐
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="font-clash text-xl text-amber-300">EREIGNISSE & CHALLENGES</h2>
+                    <button onclick="game.openBattleLogModal()" class="px-2.5 py-1 rounded-xl bg-purple-600 hover:bg-purple-500 border border-purple-300/70 font-clash text-[10px] text-white cursor-pointer shadow">
+                        📜 Protokoll
                     </button>
                 </div>
 
-                <div class="bg-gradient-to-br from-indigo-800 to-purple-950 border-2 border-fuchsia-400 rounded-2xl p-3.5 mb-3 shadow-lg">
+                <!-- Dynamic Daily Quests + Daily / Weekly / Special Rotating Events -->
+                <div id="events-dynamic-content"></div>
+
+                <!-- Online 1v1 Lobby Shortcut Card -->
+                <div class="bg-gradient-to-br from-emerald-800 to-teal-950 border-2 border-emerald-400 rounded-2xl p-3.5 mb-3 shadow-lg">
                     <div class="flex justify-between items-start mb-2">
                         <div>
-                            <div class="font-clash text-lg text-white">Klassische Herausforderung</div>
-                            <div class="text-xs text-fuchsia-200 font-bold">60 Karten verfügbar</div>
+                            <div class="font-clash text-base text-white">Online 1v1 Freundschafts-Lobby</div>
+                            <div class="text-[11px] text-emerald-200 font-bold">Spiele mit Raum-Code gegen echte Gegner!</div>
                         </div>
-                        <span class="bg-fuchsia-500 text-white font-clash text-xs px-2.5 py-1 rounded-full">AKTIV</span>
+                        <span class="bg-emerald-500 text-white font-clash text-[10px] px-2.5 py-0.5 rounded-full">ONLINE</span>
                     </div>
-                    <p class="text-xs text-slate-200 mb-3">Spiele mit deinem eigenen 8er-Deck gegen Trainer Max und sammle Kronen für den Pass Royale!</p>
-                    <button onclick="game.switchTab('battle')" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 font-clash text-sm text-amber-950 border-b-4 border-amber-600 cursor-pointer" style="text-shadow:none;">
-                        ZUM KAMPF STARTEN ⚔️
+                    <button onclick="game.openMultiplayerModal()" class="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 font-clash text-sm text-emerald-950 border-b-4 border-emerald-600 cursor-pointer" style="text-shadow:none;">
+                        ONLINE-LOBBY ÖFFNEN 🌐
                     </button>
                 </div>
             </div>
@@ -605,7 +603,7 @@
             <button id="nav-cards" onclick="game.switchTab('cards')" class="nav-tab flex-1 flex-col flex items-center justify-center border-r border-slate-800 cursor-pointer relative">
                 <span class="text-xl">🃏</span>
                 <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5">Karten</span>
-                <span class="absolute top-1.5 right-2 bg-rose-600 text-white font-clash text-[9px] px-1 rounded">60</span>
+                <span class="absolute top-1.5 right-2 bg-rose-600 text-white font-clash text-[9px] px-1 rounded">70</span>
             </button>
             <button id="nav-battle" onclick="game.switchTab('battle')" class="nav-tab active flex-1 flex flex-col items-center justify-center border-r border-slate-800 cursor-pointer">
                 <span class="text-2xl">⚔️</span>
@@ -615,9 +613,10 @@
                 <span class="text-xl">🛡️</span>
                 <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5">Clan</span>
             </button>
-            <button id="nav-events" onclick="game.switchTab('events')" class="nav-tab flex-1 flex flex-col items-center justify-center cursor-pointer">
+            <button id="nav-events" onclick="game.switchTab('events')" class="nav-tab flex-1 flex flex-col items-center justify-center cursor-pointer relative">
                 <span class="text-xl">🏆</span>
                 <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5">Events</span>
+                <span id="events-nav-badge" class="hidden absolute top-1.5 right-2 bg-emerald-500 text-white font-clash text-[9px] px-1.5 rounded-full border border-white shadow">1</span>
             </button>
         </div>
 
@@ -836,10 +835,15 @@
                     </div>
                 </div>
 
+                <!-- Battle Log Shortcut -->
+                <button onclick="game.closeProfileModal(); game.openBattleLogModal();" class="mt-3 w-full py-2.5 rounded-2xl bg-gradient-to-b from-purple-500 to-indigo-700 hover:from-purple-400 hover:to-indigo-600 border-b-4 border-indigo-900 font-clash text-xs text-white cursor-pointer active:translate-y-0.5">
+                    📜 KAMPFPROTOKOLL & STATISTIKEN ÖFFNEN
+                </button>
+
                 <!-- Build Version, Voice Toggle & Mobile Refresh -->
                 <div class="mt-3 flex items-center justify-between gap-2 bg-slate-900/70 border border-white/10 rounded-2xl px-3 py-2">
                     <div class="text-[11px] font-bold text-slate-300">
-                        Build: <span id="profile-version-label" class="font-mono text-sky-300">v1.0.19</span>
+                        Build: <span id="profile-version-label" class="font-mono text-sky-300">v1.0.20</span>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <button id="profile-voice-btn" onclick="game.toggleVoiceLines()" class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 border-b-2 border-amber-800 font-clash text-[10px] text-white cursor-pointer">
@@ -1039,6 +1043,36 @@
             <div id="friend-invite-body" class="w-full max-w-sm rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-emerald-400 p-4 text-center text-white shadow-2xl"></div>
         </div>
 
+        <!-- ==================== BATTLE LOG (KAMPFPROTOKOLL) MODAL ==================== -->
+        <div id="battle-log-modal" class="hidden absolute inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col text-white">
+            <!-- Header -->
+            <div class="bg-gradient-to-r from-purple-700 via-indigo-700 to-slate-800 px-3.5 py-2.5 border-b-2 border-purple-300 flex items-center justify-between shadow-lg shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-purple-950/50 border-2 border-purple-200 flex items-center justify-center text-xl shadow">📜</div>
+                    <div>
+                        <div class="font-clash text-lg text-white leading-none">KAMPFPROTOKOLL</div>
+                        <div class="text-[10px] font-bold text-purple-200 mt-0.5">Letzte 30 Kämpfe • Decks & Revanche</div>
+                    </div>
+                </div>
+                <button onclick="game.closeBattleLogModal()" class="w-9 h-9 rounded-full bg-rose-600 hover:bg-rose-500 border-2 border-white font-clash text-white flex items-center justify-center shadow cursor-pointer">✕</button>
+            </div>
+
+            <!-- Stats Summary & Filters -->
+            <div class="px-3 py-2.5 bg-slate-900 border-b border-white/10 shrink-0 flex flex-col gap-2">
+                <div id="battle-log-stats" class="grid grid-cols-4 gap-1.5"></div>
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    <button id="bl-filter-all" onclick="game.setBattleLogFilter('all')" class="px-2.5 py-1 rounded-full bg-amber-400 text-amber-950 font-clash text-[10px] border border-yellow-200 cursor-pointer shrink-0">Alle</button>
+                    <button id="bl-filter-win" onclick="game.setBattleLogFilter('win')" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 font-bold text-[10px] border border-white/10 cursor-pointer shrink-0">🏆 Siege</button>
+                    <button id="bl-filter-loss" onclick="game.setBattleLogFilter('loss')" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 font-bold text-[10px] border border-white/10 cursor-pointer shrink-0">💀 Niederlagen</button>
+                    <button id="bl-filter-event" onclick="game.setBattleLogFilter('event')" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 font-bold text-[10px] border border-white/10 cursor-pointer shrink-0">🎯 Events</button>
+                    <button id="bl-filter-online_mp" onclick="game.setBattleLogFilter('online_mp')" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 font-bold text-[10px] border border-white/10 cursor-pointer shrink-0">🌐 Online 1v1</button>
+                </div>
+            </div>
+
+            <!-- Scrollable Match History -->
+            <div id="battle-log-list" class="flex-1 overflow-y-auto no-scrollbar p-3 flex flex-col gap-2.5"></div>
+        </div>
+
         <!-- ==================== INSTANT CARD JOKER PICKER MODAL ==================== -->
         <div id="joker-picker-modal" class="hidden absolute inset-0 z-[60] bg-slate-950/95 backdrop-blur-md flex flex-col p-4 text-white">
             <div class="bg-gradient-to-r from-fuchsia-600 to-purple-800 rounded-2xl p-3 border-2 border-fuchsia-300 mb-3 text-center shadow-xl">
@@ -1050,6 +1084,6 @@
     </div>
 </div>
 
-<script type="module" src="js/main.js?v=1.0.19"></script>
+<script type="module" src="js/main.js?v=1.0.20"></script>
 </body>
 </html>

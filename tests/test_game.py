@@ -1150,6 +1150,113 @@ class CrownArenaTests(unittest.TestCase):
             if owns:
                 ctx.close()
 
+    def test_events_and_battle_log(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            res = page.evaluate("""async () => {
+                const g = window.game;
+                g.dismissLoadingScreen(true);
+
+                // 1. Switch to Events tab & verify Daily/Weekly/Special events + Daily Quests render
+                g.switchTab('events');
+                const activeEvents = g.getActiveEvents();
+                const dailyQuests = g.getDailyQuests();
+                const eventsHtml = document.getElementById('events-dynamic-content').innerHTML;
+
+                // 2. Start Daily Event match, earn 3 crowns, win it
+                await g.startEventMatch('daily');
+                const eventMode = g.matchMode;
+                const hasEventConfig = Boolean(g.activeEventConfig && g.activeEventConfig.slot === 'daily');
+                g.playerCrowns = 3;
+                g.aiCrowns = 1;
+                g.endMatch('player');
+
+                // 3. Verify event progress, daily quests, and unclaimed badge
+                const unclaimedBefore = g.getUnclaimedEventsCount();
+                const goldBefore = g.gold;
+                const questClaimed = g.claimDailyQuest('play_1');
+                const msClaimed = g.claimEventMilestone('daily', 1);
+                const goldAfter = g.gold;
+
+                // 4. Play a solo loss so Battle Log has both win (event) and loss (solo)
+                g.startMatch({ mode: 'solo' });
+                g.playerCrowns = 0;
+                g.aiCrowns = 2;
+                g.endMatch('enemy');
+
+                // 5. Open Battle Log modal, inspect stats, filter, and copy opponent deck
+                g.openBattleLogModal();
+                const logCount = g.battleLog.length;
+                const stats = g.getBattleLogStats();
+                const firstEntry = g.battleLog[0];
+                const secondEntry = g.battleLog[1];
+
+                g.setBattleLogFilter('event');
+                const eventFilterHtml = document.getElementById('battle-log-list').innerHTML;
+                g.setBattleLogFilter('all');
+
+                const copied = g.copyBattleLogDeck(secondEntry.id);
+                const deckMatches = JSON.stringify(g.selectedDeckIds) === JSON.stringify(secondEntry.enemyDeckIds);
+                g.closeBattleLogModal();
+                g.updateLobbyUI();
+
+                return {
+                    eventCount: activeEvents.length,
+                    questCount: dailyQuests.length,
+                    hasDailyInHtml: eventsHtml.includes('TÄGLICHES EVENT') && eventsHtml.includes('WÖCHENTLICHE CHALLENGE') && eventsHtml.includes('SAISON-SPEZIAL-EVENT'),
+                    eventMode,
+                    hasEventConfig,
+                    unclaimedBefore,
+                    questClaimed,
+                    msClaimed,
+                    goldGain: goldAfter - goldBefore,
+                    logCount,
+                    stats,
+                    firstResult: firstEntry.result,
+                    secondResult: secondEntry.result,
+                    secondMode: secondEntry.mode,
+                    eventFilterHasEvent: eventFilterHtml.includes(secondEntry.modeLabel),
+                    copied,
+                    deckMatches,
+                };
+            }""")
+
+            self.assertEqual(res["eventCount"], 3)
+            self.assertEqual(res["questCount"], 3)
+            self.assertTrue(res["hasDailyInHtml"])
+            self.assertEqual(res["eventMode"], "event")
+            self.assertTrue(res["hasEventConfig"])
+            self.assertGreaterEqual(res["unclaimedBefore"], 3)
+            self.assertTrue(res["questClaimed"])
+            self.assertTrue(res["msClaimed"])
+            self.assertEqual(res["goldGain"], 400)  # +150 play_1 quest + +250 daily 1-win milestone
+            self.assertEqual(res["logCount"], 2)
+            self.assertEqual(res["stats"]["wins"], 1)
+            self.assertEqual(res["stats"]["losses"], 1)
+            self.assertEqual(res["firstResult"], "loss")
+            self.assertEqual(res["secondResult"], "win")
+            self.assertEqual(res["secondMode"], "event")
+            self.assertTrue(res["eventFilterHasEvent"])
+            self.assertTrue(res["copied"])
+            self.assertTrue(res["deckMatches"])
+
+            # 6. Reload page & verify eventState + battleLog persisted
+            page.reload(wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_function("() => window.game != null", timeout=20000)
+            persisted = page.evaluate("""() => ({
+                logCount: window.game.battleLog.length,
+                dailyWins: window.game.getActiveEvents()[0].wins,
+                playQuestClaimed: window.game.getDailyQuests()[0].claimed,
+            })""")
+            self.assertEqual(persisted["logCount"], 2)
+            self.assertEqual(persisted["dailyWins"], 1)
+            self.assertTrue(persisted["playQuestClaimed"])
+
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -56,8 +56,15 @@ export class ClashGame {
         this.inspectedCardId = null;
         this.pendingEquipCardId = null;
         this.matchEnemyLevel = 1;
-        this.matchMode = 'solo'; // 'solo', 'clan_friendly', 'online_mp'
+        this.matchMode = 'solo'; // 'solo', 'clan_friendly', 'online_mp', 'event'
         this.enemyDisplayName = 'Trainer Max';
+        this.activeEventConfig = null;
+        this.eventState = null;
+        this.battleLog = [];
+        this.battleLogFilter = 'all';
+        this.currentMatchPlayerDeckIds = [];
+        this.currentMatchEnemyDeckIds = [];
+        this.matchStartTimestamp = 0;
         this.mpState = {
             active: false,
             connected: false,
@@ -294,6 +301,8 @@ export class ClashGame {
             this.renderLobbyDeckBuilder();
         } else if (tabName === 'clan' && this.clanName) {
             this.renderClanFeed();
+        } else if (tabName === 'events' && typeof this.renderEventsTab === 'function') {
+            this.renderEventsTab();
         }
     }
 
@@ -570,7 +579,12 @@ export class ClashGame {
                 return;
             }
             document.getElementById('gameover-overlay').classList.add('hidden');
-            this.startMatch({ mode: this.matchMode, enemyName: this.enemyDisplayName, enemyLevel: this.matchEnemyLevel });
+            this.startMatch({
+                mode: this.matchMode,
+                enemyName: this.enemyDisplayName,
+                enemyLevel: this.matchEnemyLevel,
+                eventConfig: this.matchMode === 'event' ? this.activeEventConfig : null
+            });
         });
 
         document.getElementById('return-lobby-btn')?.addEventListener('click', () => {

@@ -77,6 +77,12 @@ export function setupCloudAndMultiplayer() {
             window.game.clanFeed = Array.isArray(data.clanFeed) ? data.clanFeed : [];
             window.game.startClanAutonomousLoop();
         }
+        if (data.eventState && typeof data.eventState === 'object') {
+            window.game.eventState = data.eventState;
+        }
+        if (Array.isArray(data.battleLog)) {
+            window.game.battleLog = data.battleLog.slice(0, 30);
+        }
         return true;
     };
 
@@ -96,7 +102,9 @@ export function setupCloudAndMultiplayer() {
         clanName: window.game.clanName,
         clanDesc: window.game.clanDesc,
         clanMembers: window.game.clanMembers,
-        clanFeed: window.game.clanFeed.slice(-30)
+        clanFeed: window.game.clanFeed.slice(-30),
+        eventState: window.game.eventState || null,
+        battleLog: Array.isArray(window.game.battleLog) ? window.game.battleLog.slice(0, 30) : []
     });
 
     const writeSavedState = (payload) => {

@@ -19,12 +19,17 @@ export function attachBattleMethods(ClashGame) {
     startMatch(options = {}) {
         this.running = true;
         this.matchMode = options.mode || 'solo';
+        this.activeEventConfig = (this.matchMode === 'event' && options.eventConfig) ? options.eventConfig : null;
+        this.matchStartTimestamp = Date.now();
         this.timeLeft = 180;
-        this.overtime = false;
+        this.overtime = Boolean(this.activeEventConfig && this.activeEventConfig.suddenDeath);
         this.doubleElixirAnnounced = false;
         this.lastCountdownSec = null;
-        this.playerElixir = 5;
-        this.aiElixir = 5;
+        const startElixir = (this.activeEventConfig && typeof this.activeEventConfig.startElixir === 'number')
+            ? this.activeEventConfig.startElixir
+            : 5;
+        this.playerElixir = startElixir;
+        this.aiElixir = startElixir;
         this.playerCrowns = 0;
         this.aiCrowns = 0;
         this.selectedCardIndex = null;
@@ -41,21 +46,37 @@ export function attachBattleMethods(ClashGame) {
         this.graveyards = [];
         this.freezeZones = [];
         this.tornadoZones = [];
-        document.getElementById('overtime-badge').classList.add('hidden');
+        const overtimeBadge = document.getElementById('overtime-badge');
+        if (overtimeBadge) {
+            if (this.overtime) overtimeBadge.classList.remove('hidden');
+            else overtimeBadge.classList.add('hidden');
+        }
 
-        const chosenCards = this.selectedDeckIds.map(id => CARD_DEFS.find(c => c.id === id));
+        let chosenCards;
+        let aiCardPool;
+        if (this.activeEventConfig && this.activeEventConfig.mirrorDeck) {
+            const mirrorCards = [...CARD_DEFS].sort(() => Math.random() - 0.5).slice(0, 8);
+            chosenCards = [...mirrorCards];
+            aiCardPool = [...mirrorCards];
+        } else {
+            chosenCards = this.selectedDeckIds.map(id => CARD_DEFS.find(c => c.id === id)).filter(Boolean);
+            const customEnemyDeck = Array.isArray(options.enemyDeckIds) && options.enemyDeckIds.length === 8
+                ? options.enemyDeckIds.map(id => CARD_DEFS.find(c => c.id === id)).filter(Boolean)
+                : null;
+            aiCardPool = (customEnemyDeck && customEnemyDeck.length === 8)
+                ? [...customEnemyDeck]
+                : [...CARD_DEFS].sort(() => Math.random() - 0.5).slice(0, 8);
+        }
+
+        this.currentMatchPlayerDeckIds = chosenCards.map(c => c.id);
+        this.currentMatchEnemyDeckIds = this.matchMode === 'online_mp' ? [] : aiCardPool.map(c => c.id);
+
         const shuffled = [...chosenCards].sort(() => Math.random() - 0.5);
         this.playerHand = shuffled.slice(0, 4);
         this.playerNext = shuffled[4];
         this.playerDeck = shuffled.slice(5);
 
-        const customEnemyDeck = Array.isArray(options.enemyDeckIds) && options.enemyDeckIds.length === 8
-            ? options.enemyDeckIds.map(id => CARD_DEFS.find(c => c.id === id)).filter(Boolean)
-            : null;
-        const aiShuffled = (customEnemyDeck && customEnemyDeck.length === 8
-            ? [...customEnemyDeck]
-            : [...CARD_DEFS].sort(() => Math.random() - 0.5).slice(0, 8)
-        ).sort(() => Math.random() - 0.5);
+        const aiShuffled = [...aiCardPool].sort(() => Math.random() - 0.5);
         this.aiHand = aiShuffled.slice(0, 4);
         this.aiNext = aiShuffled[4];
         this.aiDeck = aiShuffled.slice(5);
@@ -75,6 +96,13 @@ export function attachBattleMethods(ClashGame) {
             document.getElementById('hud-enemy-badge').textContent = 'CLAN';
             document.getElementById('hud-enemy-name').textContent = this.enemyDisplayName;
             document.getElementById('hud-enemy-arena').textContent = `Testkampf • Lvl ${this.matchEnemyLevel}`;
+        } else if (this.matchMode === 'event' && this.activeEventConfig) {
+            this.enemyDisplayName = options.enemyName || 'Event-Herausforderer';
+            const playerAvgLvl = this.selectedDeckIds.reduce((sum, id) => sum + this.getCardProg(id).level, 0) / 8;
+            this.matchEnemyLevel = Math.max(1, Math.round(playerAvgLvl));
+            document.getElementById('hud-enemy-badge').textContent = 'EVENT';
+            document.getElementById('hud-enemy-name').textContent = this.enemyDisplayName;
+            document.getElementById('hud-enemy-arena').textContent = `${this.activeEventConfig.icon} ${this.activeEventConfig.title}`;
         } else {
             this.enemyDisplayName = 'Trainer Max';
             const playerAvgLvl = this.selectedDeckIds.reduce((sum, id) => sum + this.getCardProg(id).level, 0) / 8;
@@ -175,6 +203,12 @@ export function attachBattleMethods(ClashGame) {
     },
 
     deployCard(team, card, gx, gy, explicitLevel = null) {
+        if (team === 'enemy' && this.matchMode === 'online_mp' && card && card.id) {
+            if (!Array.isArray(this.currentMatchEnemyDeckIds)) this.currentMatchEnemyDeckIds = [];
+            if (!this.currentMatchEnemyDeckIds.includes(card.id) && this.currentMatchEnemyDeckIds.length < 8) {
+                this.currentMatchEnemyDeckIds.push(card.id);
+            }
+        }
         let level;
         if (explicitLevel !== null) {
             level = explicitLevel;
@@ -708,10 +742,21 @@ export function attachBattleMethods(ClashGame) {
     },
 
     update(dt) {
-        // 1. Match Clock, Double Elixir & Overtime
+        // 1. Match Clock, Double/Event Elixir & Overtime
         this.timeLeft -= dt;
-        const isDoubleElixir = this.overtime || this.timeLeft <= 60;
-        if (isDoubleElixir && !this.doubleElixirAnnounced && !this.overtime) {
+        const evCfg = this.matchMode === 'event' ? this.activeEventConfig : null;
+        let elixirMult = (this.overtime || this.timeLeft <= 60) ? 2 : 1;
+        if (evCfg) {
+            if (typeof evCfg.elixirMultiplier === 'number' && evCfg.elixirMultiplier > 0) {
+                elixirMult = evCfg.elixirMultiplier;
+            } else if (evCfg.rampUp) {
+                if (this.overtime || this.timeLeft <= 60) elixirMult = 3;
+                else if (this.timeLeft <= 120) elixirMult = 2;
+                else elixirMult = 1;
+            }
+        }
+        const isDoubleElixir = elixirMult >= 2;
+        if (isDoubleElixir && !this.doubleElixirAnnounced && !this.overtime && !(evCfg && evCfg.elixirMultiplier >= 2)) {
             this.doubleElixirAnnounced = true;
             sfx.playDoubleElixir();
         }
@@ -720,7 +765,7 @@ export function attachBattleMethods(ClashGame) {
             this.lastCountdownSec = secsInt;
             sfx.playCountdownTick(secsInt);
         }
-        const elixirRate = isDoubleElixir ? (1 / 1.4) : (1 / 2.8);
+        const elixirRate = elixirMult / 2.8;
 
         this.playerElixir = Math.min(10, this.playerElixir + elixirRate * dt);
         this.aiElixir = Math.min(10, this.aiElixir + elixirRate * dt);
@@ -2750,6 +2795,17 @@ export function attachBattleMethods(ClashGame) {
             this.passCrowns += this.playerCrowns;
         }
 
+        const eventSummary = typeof this.recordMatchForEvents === 'function'
+            ? this.recordMatchForEvents({
+                winner,
+                mode: this.matchMode,
+                playerCrowns: this.playerCrowns,
+                eventConfig: this.activeEventConfig
+            })
+            : null;
+
+        let trophyDelta = 0;
+
         if (winner === 'player') {
             sfx.playVictory();
             titleEl.textContent = 'SIEG! 🏆';
@@ -2759,11 +2815,20 @@ export function attachBattleMethods(ClashGame) {
             } else if (this.matchMode === 'solo') {
                 const trophyGain = 30;
                 const goldGain = 45 + this.playerCrowns * 15;
+                trophyDelta = trophyGain;
                 this.trophies += trophyGain;
                 this.gold += goldGain;
                 this.kingXp += 15;
                 const gotChest = this.awardVictoryChest();
                 subEl.textContent = `+${trophyGain} 🏆 • +${goldGain} 🪙${gotChest ? ' • +1 Glücksbox! 🎲' : ''}`;
+            } else if (this.matchMode === 'event' && this.activeEventConfig) {
+                const goldGain = 50 + this.playerCrowns * 15;
+                this.gold += goldGain;
+                this.kingXp += 15;
+                const progText = eventSummary
+                    ? `Event-Sieg ${eventSummary.wins}/${eventSummary.maxWins}!${eventSummary.newlyReady ? ' 🎁 Belohnung abholbereit!' : ''}`
+                    : `${this.activeEventConfig.title} gewonnen!`;
+                subEl.textContent = `${progText} • +${goldGain} 🪙`;
             } else {
                 subEl.textContent = `Glänzender Sieg gegen ${this.enemyDisplayName}! 👑`;
             }
@@ -2776,8 +2841,11 @@ export function attachBattleMethods(ClashGame) {
             titleEl.className = 'font-clash text-4xl text-rose-500 mb-2';
             if (this.matchMode === 'solo') {
                 const trophyLoss = Math.min(this.trophies, 15);
+                trophyDelta = -trophyLoss;
                 this.trophies = Math.max(0, this.trophies - trophyLoss);
                 subEl.textContent = trophyLoss > 0 ? `-${trophyLoss} 🏆 • Versuch es gleich nochmal!` : 'Kopf hoch – nächste Runde holst du dir die Kronen!';
+            } else if (this.matchMode === 'event' && this.activeEventConfig) {
+                subEl.textContent = `${this.activeEventConfig.title}: Keine Trophäen verloren — versuch es gleich nochmal!`;
             } else {
                 subEl.textContent = `${this.enemyDisplayName} hat diese Runde knapp gewonnen!`;
             }
@@ -2789,6 +2857,36 @@ export function attachBattleMethods(ClashGame) {
             titleEl.textContent = 'UNENTSCHIEDEN ⚔️';
             titleEl.className = 'font-clash text-3xl text-sky-300 mb-2';
             subEl.textContent = 'Ein packendes Duell auf Augenhöhe!';
+        }
+
+        if (typeof this.recordBattleLogEntry === 'function') {
+            const modeLabel = this.matchMode === 'event' && this.activeEventConfig
+                ? `${this.activeEventConfig.icon} ${this.activeEventConfig.title}`
+                : this.matchMode === 'online_mp'
+                    ? '🌐 Online 1v1'
+                    : this.matchMode === 'clan_friendly'
+                        ? '🛡️ Testkampf'
+                        : '🏆 1v1 Arena';
+            const durationSec = this.matchStartTimestamp
+                ? Math.max(1, Math.round((Date.now() - this.matchStartTimestamp) / 1000))
+                : Math.max(1, Math.round(180 - Math.max(0, this.timeLeft)));
+            this.recordBattleLogEntry({
+                result: winner === 'player' ? 'win' : (winner === 'enemy' ? 'loss' : 'draw'),
+                mode: this.matchMode,
+                modeLabel,
+                eventSlot: this.activeEventConfig ? this.activeEventConfig.slot : null,
+                playerName: pName,
+                playerCrowns: this.playerCrowns,
+                playerDeckIds: this.currentMatchPlayerDeckIds && this.currentMatchPlayerDeckIds.length === 8
+                    ? this.currentMatchPlayerDeckIds
+                    : this.selectedDeckIds,
+                enemyName: this.enemyDisplayName || 'Trainer Max',
+                enemyLevel: this.matchEnemyLevel || 1,
+                enemyCrowns: this.aiCrowns,
+                enemyDeckIds: Array.isArray(this.currentMatchEnemyDeckIds) ? this.currentMatchEnemyDeckIds : [],
+                trophyDelta,
+                durationSec
+            });
         }
 
         this.updateLobbyUI();
@@ -2820,8 +2918,21 @@ export function attachBattleMethods(ClashGame) {
 
         const doubleBanner = document.getElementById('double-elixir-banner');
         if (doubleBanner) {
-            if (this.overtime || this.timeLeft <= 60) doubleBanner.classList.remove('hidden');
-            else doubleBanner.classList.add('hidden');
+            const evCfg = this.matchMode === 'event' ? this.activeEventConfig : null;
+            if (evCfg && evCfg.ruleBanner) {
+                if (evCfg.rampUp) {
+                    const mult = (this.overtime || this.timeLeft <= 60) ? 3 : (this.timeLeft <= 120 ? 2 : 1);
+                    doubleBanner.textContent = `${evCfg.icon} RAMPE • ${mult}× ELIXIER!`;
+                } else {
+                    doubleBanner.textContent = evCfg.ruleBanner;
+                }
+                doubleBanner.classList.remove('hidden');
+            } else if (this.overtime || this.timeLeft <= 60) {
+                doubleBanner.textContent = '⚡ 2x ELIXIER!';
+                doubleBanner.classList.remove('hidden');
+            } else {
+                doubleBanner.classList.add('hidden');
+            }
         }
 
         const elixirInt = Math.floor(this.playerElixir);

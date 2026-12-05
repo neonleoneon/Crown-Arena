@@ -365,6 +365,19 @@ export function attachProgressionMethods(ClashGame) {
             }
         }
 
+        if (typeof this.getUnclaimedEventsCount === 'function') {
+            const unclaimedEvents = this.getUnclaimedEventsCount();
+            const evBadge = document.getElementById('events-nav-badge');
+            if (evBadge) {
+                if (unclaimedEvents > 0) {
+                    evBadge.textContent = unclaimedEvents;
+                    evBadge.classList.remove('hidden');
+                } else {
+                    evBadge.classList.add('hidden');
+                }
+            }
+        }
+
         this.renderChestSlots();
     },
 
