@@ -1,6 +1,6 @@
 import { sfx } from './audio.js';
 import { CARD_DEFS, GRID_W, GRID_H } from './cards.js';
-import { generateLivingClanConversation, generateAutonomousClanEvent } from './clan-ai.js';
+import { generateLivingClanConversation, generateAutonomousClanEvent, fetchFreeLiveClanAI } from './clan-ai.js';
 
 export function attachClanMethods(ClashGame) {
     Object.assign(ClashGame.prototype, {
@@ -470,8 +470,8 @@ export function attachClanMethods(ClashGame) {
             try { return localStorage.getItem('crown_arena_gemini_key') || ''; } catch (e) { return ''; }
         })();
         const statusText = current
-            ? 'Aktuell ist ein eigener Gemini-API-Key aktiv (lokal auf deinem Gerät gespeichert).'
-            : 'Die Clan-KI funktioniert bereits komplett ohne Key! Optional kannst du hier deinen eigenen kostenlosen Google Gemini API-Key eintragen, damit die Clan-Mitglieder zusätzlich mit Gemini 2.5 Flash frei antworten.';
+            ? 'Aktuell ist dein eigener Gemini-API-Key aktiv (lokal auf deinem Gerät gespeichert).'
+            : 'Die freie Live-KI ist bereits automatisch aktiv (ohne Key)! Optional kannst du hier zusätzlich deinen eigenen kostenlosen Google Gemini API-Key eintragen.';
         const input = window.prompt(
             `🤖 Clan-KI Einstellungen\n\n${statusText}\n\nGemini API-Key eingeben (leer lassen + OK zum Entfernen):`,
             current
@@ -673,90 +673,103 @@ export function attachClanMethods(ClashGame) {
             });
         };
 
-        const apiKey = (() => {
-            try { return localStorage.getItem('crown_arena_gemini_key') || ''; } catch (e) { return ''; }
-        })();
-
-        if (!apiKey) {
-            deliverConversation(generateLivingClanConversation(this, eventContext));
-            return;
-        }
-
-        const systemInstruction = `Du simulierst echte, lebendige Mitspieler im deutschen Clash-Royale-Clan "${this.clanName}" (Crown Arena Royale mit 70 Karten und 3D-Arena).
+        const systemInstruction = `Du simulierst echte, frei sprechende Mitspieler im deutschen Clash-Royale-Clan "${this.clanName}" (Crown Arena Royale mit 70 Karten, 3D-Arena, 3025 Turm-HP).
 Hier ist die EXAKTE aktuelle Mitgliederliste inklusive Rängen & Stimmungen:
 ${rosterDescription}
 Aktuelles Kampfdeck von ${pName}: ${deckNames}.
 Aktuelle Trophäen von ${pName}: ${this.trophies}. Gold: ${this.gold}.
 Aktuelle Verwarnungen von ${pName}: ${this.clanWarnings}.
 
-REGELN:
-- Schreibe wie echte deutsche Clash-Royale-Spieler im Clan-Chat: locker, natürlich, unterschiedlich je nach Persönlichkeit, KEINE steifen Quickchat-Floskeln!
-- Beantworte Fragen von ${pName} konkret (z.B. Deck-Tipps, Karten-Konter, Strategien, Clan-Ränge oder lockerer Smalltalk).
-- 1 bis 3 Mitglieder können nacheinander antworten, auch kurz aufeinander eingehen oder dem ganzen Clan eine Rückfrage stellen.
+STRENGE REGELN:
+- Beantworte JEDE Frage von ${pName} wirklich, direkt, konkret und ehrlich — egal ob es um Clash Royale, Decks, Karten, Mathe, Schule, Essen, Fußball oder Alltag geht!
+- VERBOTEN: Keine leeren Quickchat-Floskeln wie „Das sehe ich auch so“, „Jep, sehe ich genauso“, „Gute Frage“ oder „Haha fühle ich komplett“ ohne echte Antwort!
+- 1 bis 2 (selten 3) verschiedene Mitglieder aus der Liste antworten locker auf Deutsch, passend zu ihrem Charakter. Sie können sich auch kurz gegenseitig necken oder eine echte Rückfrage stellen.
+- Benutze NUR exakte Namen aus der Mitgliederliste als "sender".
 - Nur bei schweren Beleidigungen warnPlayer=true setzen; kickPlayer=true nur wenn clanWarnings >= 1 und Spieler kein Anführer ist.`;
 
-        const userPrompt = `Aktuelles Ereignis: ${eventContext}\n\nLetzter Clan-Verlauf:\n${recentHistory}\n\nWie reagieren die Clan-Mitglieder?`;
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-        const payload = {
-            contents: [{ parts: [{ text: userPrompt }] }],
-            systemInstruction: { parts: [{ text: systemInstruction }] },
-            generationConfig: {
-                responseMimeType: "application/json",
-                responseSchema: {
-                    type: "OBJECT",
-                    properties: {
-                        replies: {
-                            type: "ARRAY",
-                            items: {
-                                type: "OBJECT",
-                                properties: {
-                                    sender: { type: "STRING" },
-                                    text: { type: "STRING" }
-                                },
-                                required: ["sender", "text"]
-                            }
-                        },
-                        warnPlayer: { type: "BOOLEAN" },
-                        kickPlayer: { type: "BOOLEAN" },
-                        kickReason: { type: "STRING" }
-                    },
-                    required: ["replies", "warnPlayer", "kickPlayer"]
-                }
+        const userPrompt = `Aktuelles Ereignis: ${eventContext}\n\nLetzter Clan-Verlauf:\n${recentHistory}\n\nAntworte jetzt direkt und authentisch als Clan-Mitglieder!`;
+
+        const handleParsedLLMResult = (parsed) => {
+            if (!parsed) return false;
+            const replies = Array.isArray(parsed) ? parsed : (parsed.replies || []);
+            if (!Array.isArray(replies) || replies.length === 0) return false;
+            const wasWarned = Boolean(parsed && parsed.warnPlayer);
+            const canKickNow = this.clanWarnings >= 1 && me.role !== 'Anführer';
+            const shouldKick = Boolean(parsed && parsed.kickPlayer) && canKickNow;
+            const kickReason = (parsed && parsed.kickReason) || 'Respektloses Verhalten trotz Verwarnung!';
+
+            if ((wasWarned || (parsed && parsed.kickPlayer)) && !shouldKick && me.role !== 'Anführer') {
+                this.clanWarnings++;
             }
+
+            deliverConversation({ replies, shouldKick, kickReason });
+            return true;
         };
 
-        try {
-            const response = await fetch(apiUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
+        // Tier 1: Optional BYOK Gemini 2.5 Flash (if player saved their own API key)
+        const apiKey = (() => {
+            try { return localStorage.getItem('crown_arena_gemini_key') || ''; } catch (e) { return ''; }
+        })();
 
-            if (response && response.ok) {
-                const result = await response.json();
-                const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (rawJson) {
-                    const parsed = JSON.parse(rawJson);
-                    const replies = Array.isArray(parsed) ? parsed : (parsed.replies || []);
-                    const wasWarned = Boolean(parsed && parsed.warnPlayer);
-                    const canKickNow = this.clanWarnings >= 1 && me.role !== 'Anführer';
-                    const shouldKick = Boolean(parsed && parsed.kickPlayer) && canKickNow;
-                    const kickReason = (parsed && parsed.kickReason) || 'Respektloses Verhalten trotz Verwarnung!';
-
-                    if ((wasWarned || (parsed && parsed.kickPlayer)) && !shouldKick && me.role !== 'Anführer') {
-                        this.clanWarnings++;
+        if (apiKey) {
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            replies: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        sender: { type: "STRING" },
+                                        text: { type: "STRING" }
+                                    },
+                                    required: ["sender", "text"]
+                                }
+                            },
+                            warnPlayer: { type: "BOOLEAN" },
+                            kickPlayer: { type: "BOOLEAN" },
+                            kickReason: { type: "STRING" }
+                        },
+                        required: ["replies", "warnPlayer", "kickPlayer"]
                     }
+                }
+            };
 
-                    if (Array.isArray(replies) && replies.length > 0) {
-                        deliverConversation({ replies, shouldKick, kickReason });
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (response && response.ok) {
+                    const result = await response.json();
+                    const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (rawJson && handleParsedLLMResult(JSON.parse(rawJson))) {
                         return;
                     }
                 }
+            } catch (err) {
+                // Fall through to free zero-key Live LLM
             }
-        } catch (err) {
-            // Fall back smoothly to the Living Clan AI engine
         }
 
+        // Tier 2: Free Zero-Key Live LLM (works automatically for every player with no API key!)
+        try {
+            const liveRes = await fetchFreeLiveClanAI({ systemInstruction, userPrompt, bots });
+            if (liveRes && handleParsedLLMResult(liveRes)) {
+                return;
+            }
+        } catch (err) {
+            // Fall back to upgraded offline Living Clan AI
+        }
+
+        // Tier 3: Instant Upgraded Offline Living Clan AI (zero quickchat phrases)
         deliverConversation(generateLivingClanConversation(this, eventContext));
     },
 

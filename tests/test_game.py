@@ -220,6 +220,19 @@ class CrownArenaTests(unittest.TestCase):
                     .filter(m => m.kind === 'chat' && m.sender !== g.playerName && m.sender !== 'Clan-System')
                     .map(m => m.text);
 
+                // Also test free-form choice & math questions (must answer specifically, never generic quickchat!)
+                if (chatInput) chatInput.value = 'Ist Pizza oder Burger besser?';
+                g.sendClanChatMessage();
+                await new Promise(r => setTimeout(r, 850));
+
+                if (chatInput) chatInput.value = 'Was ist 14 + 28?';
+                g.sendClanChatMessage();
+                await new Promise(r => setTimeout(r, 850));
+
+                const allBotTexts = g.clanFeed
+                    .filter(m => m.kind === 'chat' && m.sender !== g.playerName && m.sender !== 'Clan-System')
+                    .map(m => m.text);
+
                 // Trigger autonomous member-to-member dialog or whole-clan question
                 const autoEvt = g.triggerAutonomousClanChat();
 
@@ -236,6 +249,9 @@ class CrownArenaTests(unittest.TestCase):
                     hasCounterAdvice: aiRepliesAfterQuestion.some(t =>
                         /megaritter|konter|ritter|p\.e\.k\.k\.a|inferno|walküre|mini/i.test(t)
                     ),
+                    hasChoiceAnswer: allBotTexts.some(t => /pizza/i.test(t) && /burger/i.test(t)),
+                    hasMathAnswer: allBotTexts.some(t => /\b42\b/.test(t)),
+                    hasGenericQuickchat: allBotTexts.some(t => /sehe ich genauso|das sehe ich auch so/i.test(t)),
                     autoEvtMessages: autoEvt && Array.isArray(autoEvt.messages) ? autoEvt.messages.length : 0,
                 };
             }""")
@@ -245,6 +261,9 @@ class CrownArenaTests(unittest.TestCase):
             self.assertGreaterEqual(res["inputMaxLen"], 200)
             self.assertGreater(res["aiReplyCount"], 1)
             self.assertTrue(res["hasCounterAdvice"], f"Expected contextual counter reply from Living Clan AI, got: {res}")
+            self.assertTrue(res["hasChoiceAnswer"], f"Expected specific X-vs-Y choice reply, got: {res}")
+            self.assertTrue(res["hasMathAnswer"], f"Expected math answer 42, got: {res}")
+            self.assertFalse(res["hasGenericQuickchat"], f"Did not expect generic quickchat phrase, got: {res}")
             self.assertGreaterEqual(res["autoEvtMessages"], 1)
             self._assert_clean(errors, failed_local)
         finally:

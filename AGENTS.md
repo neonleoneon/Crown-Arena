@@ -64,7 +64,7 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-05 — `v1.0.15`)
+## 4. Current Status (Last Updated: 2026-12-05 — `v1.0.16`)
 - **Completed**:
   - Confirmed live GitHub Pages build working cleanly.
   - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 15 files under `js/`).
@@ -75,11 +75,10 @@
   - Overhauled **Loading Jingle, Per-Card Sounds/Voice Lines & Audio Unlock** (`v1.0.4`, `js/audio.js`, `js/card-audio.js`, `js/game-core.js`, `js/battle.js`, `index.html`): synchronous iOS/desktop unlock, ~5.45s loading screen, ~2.1s C-major loading jingle, bespoke spawn SFX + formant vocalizations + German voice lines for all cards, Card Detail `🔊 Sound` preview, and Profile `🗣️ Stimmen: AN/AUS` toggle.
   - Upgraded to **Real-Game-Style Orchestral Main Menu Theme & Web Audio Foley DSP Match SFX** (`v1.0.5`, `js/audio.js`, `js/battle.js`): G-major/E-minor orchestral main menu theme, native Web Audio foley DSP engine with stereo lane panning, pitch jitter, Elixir drop bloop, King Tower wake-up, crowd cheers, and combat/impact foley.
   - Fixed **Tower HP Balancing** (`v1.0.6`, `js/battle.js`): fixed fair tournament-standard tower stats (**3025 HP** Princess Towers, **4824 HP** King Towers, **109** damage) regardless of card upgrades.
-  - Added **11 Iconic New Cards** (`v1.0.7`), built **Real 3D WebGL Match Graphics** (`v1.0.8`), polished **3D Lighting, PBR Textures & Volumetric Spells** (`v1.0.9`), audited **Clash Royale Parity + 75° Top-Down 3D Camera** (`v1.0.10`), rebuilt **Accurate Iconic 3D Models + Fast Under-Bridge Miner Tunneling** (`v1.0.11`), added **4 1-Elixir Cycle Cards** (`v1.0.12`), upgraded **All 3D Shot Models & Vivid Purple-Pink Rage Pool** (`v1.0.13`), and expanded to **70 Total Cards + Full 70-Card 3D Model Audit & Overhaul** (`v1.0.14`).
-  - Rebuilt **Living Clan AI & Optional BYOK Gemini 2.5 Flash** (`v1.0.15`, `js/clan-ai.js`, `js/clan.js`, `index.html`):
-    - **New `js/clan-ai.js` Living Clan AI Brain**: Replaces old rigid quickchat with authentic multi-personality German Clash Royale clanmates (Anführer, Vize-Anführer, Ältester, chill/salty/cocky/friendly/helpful members) that answer real player questions naturally — including **live 8-card deck analysis** (avg elixir, win conditions, spells, air defense), **70-card stats & counter Q&A** (with aliases like `mk`, `hog`, `ewiz`, `skarmy`), `@name` direct addressing, rank/leaderboard/trophy/gold Q&A, personal smalltalk (age, city, online status, time), and contextual follow-ups to open clan questions.
-    - **Autonomous Member-to-Member Dialogs & Whole-Clan Questions**: `startClanAutonomousLoop()` and `triggerAutonomousClanChat()` periodically generate natural 2–3 message back-and-forth conversations between clan members (1-HP finishes, Lucky Drops, combos, Golem+Night Witch counters, 3D graphics banter) as well as questions asked to the whole clan that remember `lastClanQuestion` so the player can reply!
-    - **Optional BYOK Gemini 2.5 Flash (`🤖 KI` button)**: Added `configureClanAIKey()` so players can optionally enter their own free Gemini API key stored locally in `localStorage` (`crown_arena_gemini_key`) for live LLM clan chat, with automatic fallback to `js/clan-ai.js` and `#clan-chat-input` raised to 200 characters.
+  - Added **11 Iconic New Cards** (`v1.0.7`), built **Real 3D WebGL Match Graphics** (`v1.0.8`), polished **3D Lighting, PBR Textures & Volumetric Spells** (`v1.0.9`), audited **Clash Royale Parity + 75° Top-Down 3D Camera** (`v1.0.10`), rebuilt **Accurate Iconic 3D Models + Fast Under-Bridge Miner Tunneling** (`v1.0.11`), added **4 1-Elixir Cycle Cards** (`v1.0.12`), upgraded **All 3D Shot Models & Vivid Purple-Pink Rage Pool** (`v1.0.13`), expanded to **70 Total Cards + Full 70-Card 3D Model Audit & Overhaul** (`v1.0.14`), and built **Living Clan AI + Autonomous Dialogs** (`v1.0.15`).
+  - Upgraded to **True Free-Speaking 3-Tier Live Clan AI** (`v1.0.16`, `js/clan-ai.js`, `js/clan.js`):
+    - **Zero-Key Free Live LLM (`fetchFreeLiveClanAI`)**: Automatically calls free, zero-account, CORS-enabled public LLM endpoints (**LLM7.io** → **Pollinations.ai**) with resilient JSON/text parsing (`parseLLMClanResponse`) and strict anti-quickchat German prompting so every player gets real, free-speaking answers to *any* question without needing an API key (BYOK Gemini 2.5 Flash remains Tier 1 if configured via `🤖 KI`).
+    - **Zero-Quickchat Offline Brain (`generateLivingClanConversation`)**: Completely removed generic filler replies like *"Jep, sehe ich genauso!"* / *"Haha fühle ich komplett"* and added real semantic handlers for math questions, `"X oder Y?"` side-picking debates, `"Lieblings..."` personal favorites, game-mechanics Q&A (70 cards, 3D/2D, Online 1v1, 3025/4824 tower HP, losing-streak tips), and topic-extracting follow-up questions.
 
 ---
 

@@ -630,52 +630,194 @@ export function generateLivingClanConversation(game, eventContext) {
         };
     }
 
-    // 11. Open-Ended Question Fallback (ends with '?' or starts with W-word) -> Thoughtful human-like answer!
-    const isQuestion = playerMsg.includes('?') || /^(was|wie|wer|wo|wann|warum|wieso|welche|kannst|könnt|soll|habt|seid|findet|meint)\b/i.test(lower);
+    // 11. Math Questions (e.g. "Was ist 12 + 15?", "7 * 8?")
+    const mathMatch = playerMsg.match(/(-?\d+(?:[.,]\d+)?)\s*([+\-*/x×:])\s*(-?\d+(?:[.,]\d+)?)/i);
+    if (mathMatch) {
+        const a = parseFloat(mathMatch[1].replace(',', '.'));
+        const op = mathMatch[2].toLowerCase();
+        const b = parseFloat(mathMatch[3].replace(',', '.'));
+        let res = null;
+        if (op === '+') res = a + b;
+        else if (op === '-') res = a - b;
+        else if (op === '*' || op === 'x' || op === '×') res = a * b;
+        else if ((op === '/' || op === ':') && b !== 0) res = Math.round((a / b) * 100) / 100;
+        if (res !== null && Number.isFinite(res)) {
+            return {
+                replies: [
+                    { sender: primaryBot.name, text: `Haha leichter Kopfrechen-Test, ${pName}: Das ist ${res}! 🧠😄` },
+                    { sender: secondaryBot.name, text: `Stark ${primaryBot.name}, schneller als mein Taschenrechner 😂` }
+                ],
+                shouldKick: false
+            };
+        }
+    }
+
+    // 12. Game Mechanics & Features Q&A (how many cards, 3D, online 1v1, tower HP, lucky drops, pass royale, losing)
+    if (lower.includes('wie viele karten') || lower.includes('anzahl karten') || lower.includes('wieviel karten')) {
+        return {
+            replies: [
+                { sender: leaderOrCo.name, text: `Aktuell gibt es genau ${CARD_DEFS.length} Karten in Crown Arena Royale – von 1-Elixier-Geistern bis Golem & Koboldriese! 🃏👑` }
+            ],
+            shouldKick: false
+        };
+    }
+    if (lower.includes('3d') || lower.includes('grafik') || lower.includes('2d')) {
+        return {
+            replies: [
+                { sender: primaryBot.name, text: `Du kannst im Match oben rechts jederzeit zwischen 3D und 2D umschalten, ${pName}! In 3D sehen die Zauber und Modelle aber richtig krass aus 🔥` },
+                { sender: secondaryBot.name, text: `Vor allem der Tunnelgräber unterm Fluss durch und der lilafarbene Wut-Kreis vom Holzfäller!` }
+            ],
+            shouldKick: false
+        };
+    }
+    if (lower.includes('online') && (lower.includes('freund') || lower.includes('multiplayer') || lower.includes('code') || lower.includes('zusammen'))) {
+        return {
+            replies: [
+                { sender: leaderOrCo.name, text: `Für Online 1v1 mit Freunden klickst du im Kampf-Tab auf „Online 1v1“ – dort bekommst du einen 4-stelligen Raum-Code oder Einladungslink! 🌐⚔️` }
+            ],
+            shouldKick: false
+        };
+    }
+    if (lower.includes('turm') && (lower.includes('hp') || lower.includes('leben') || lower.includes('schaden'))) {
+        return {
+            replies: [
+                { sender: leaderOrCo.name, text: `Im Turnier-Standard hat jeder Prinzessinnenturm 3025 HP und der Königsturm 4824 HP – absolut fair für alle! 🏰` }
+            ],
+            shouldKick: false
+        };
+    }
+    if (lower.includes('warum verlier') || lower.includes('verliere immer') || lower.includes('verlier immer') || lower.includes('schaffe nicht') || lower.includes('zu schwer')) {
+        return {
+            replies: [
+                { sender: leaderOrCo.name, text: `Kopf hoch ${pName}! Die häufigsten Fehler sind zu früh Elixier verschwenden oder keine Konterkarte für Tanks/Luft auf der Hand. Warte kurz bis 9–10 Elixier und verteidige erst auf deiner Seite! 🧠` },
+                { sender: friendlyBot.name, text: `Dein Deck kostet im Schnitt ${deckInfo.avgElixir} Elixier – wenn du willst können wir im Testkampf kurz üben ohne Trophäen zu verlieren 💪` }
+            ],
+            shouldKick: false
+        };
+    }
+
+    // 13. "X oder Y?" Choice & Debate Questions (works for ANY two options: cards, food, sports, etc.!)
+    const oderMatch = playerMsg.match(/(?:lieber|besser|eher|findet ihr|magst du|spielt ihr|ist|sind)?\s*([^?!.,;]{2,28}?)\s+oder\s+([^?!.,;]{2,28})[?!.]*$/i);
+    if (oderMatch) {
+        const optA = oderMatch[1].replace(/^(was ist|wer ist|soll ich|würdet ihr|findest du|findet ihr|magst du|mögt ihr|ist|sind|lieber|eher)\s+/i, '').trim();
+        const optB = oderMatch[2].replace(/\s+(besser|stärker|cooler|nehmen|spielen|leveln)$/i, '').trim();
+        if (optA.length >= 2 && optB.length >= 2) {
+            return {
+                replies: [
+                    { sender: primaryBot.name, text: `Ganz klar ${optA}, ${pName}! Find ich deutlich zuverlässiger als ${optB} 😄` },
+                    { sender: secondaryBot.name, text: `Echt? Ich bin da eher Team ${optB} – kommt aber drauf an wie man's einsetzt!` }
+                ],
+                shouldKick: false
+            };
+        }
+    }
+
+    // 14. "Lieblings..." Personal Questions
+    if (lower.includes('lieblings')) {
+        const p1 = getProfile(primaryBot);
+        const p2 = getProfile(secondaryBot);
+        if (lower.includes('essen') || lower.includes('food')) {
+            return {
+                replies: [
+                    { sender: primaryBot.name, text: `Bei mir ganz klar Pizza Margherita oder Döner nach ner langen Clash-Session 🍕😄 Und bei dir ${pName}?` },
+                    { sender: secondaryBot.name, text: `Burger mit Pommes geht immer! 🍔` }
+                ],
+                shouldKick: false
+            };
+        }
+        if (lower.includes('spiel') || lower.includes('game')) {
+            return {
+                replies: [
+                    { sender: primaryBot.name, text: `Neben Crown Arena Royale zock ich am liebsten Minecraft und Brawl Stars 🎮 Und du ${pName}?` },
+                    { sender: secondaryBot.name, text: `Bei mir Clash & abends ne Runde FIFA/EA FC ⚽` }
+                ],
+                shouldKick: false
+            };
+        }
+        if (lower.includes('farbe')) {
+            return {
+                replies: [
+                    { sender: primaryBot.name, text: `Königsblau – passt ja perfekt zu unserem Team in der Arena 💙👑` },
+                    { sender: secondaryBot.name, text: `Ich mag Schwarz und Lila am liebsten, wie P.E.K.K.A!` }
+                ],
+                shouldKick: false
+            };
+        }
+        return {
+            replies: [
+                { sender: primaryBot.name, text: `Mein absoluter Favorit ist ${p1.favCards[0]} – damit hab ich schon so viele knappe Matches gedreht! 🔥` },
+                { sender: secondaryBot.name, text: `Ich spiel am liebsten ${p2.favCards[0]}, das passt einfach zu meinem Stil 😎 Was ist dein Favorit, ${pName}?` }
+            ],
+            shouldKick: false
+        };
+    }
+
+    // 15. Topic-Aware Question & Free-Chat Fallback (NEVER says "das sehe ich auch so"!)
+    const stopWords = new Set([
+        'ich', 'du', 'ihr', 'wir', 'sie', 'es', 'der', 'die', 'das', 'ein', 'eine', 'einen',
+        'und', 'oder', 'aber', 'weil', 'dass', 'mit', 'für', 'von', 'auf', 'aus', 'bei', 'ist',
+        'sind', 'bin', 'bist', 'seid', 'war', 'hat', 'habt', 'hast', 'kann', 'kannst', 'könnt',
+        'wie', 'was', 'wer', 'wo', 'wann', 'warum', 'wieso', 'welche', 'welcher', 'welches',
+        'mal', 'echt', 'auch', 'noch', 'schon', 'hier', 'denn', 'halt', 'einfach', 'nicht',
+        'mein', 'dein', 'euer', 'uns', 'euch', 'mir', 'dir', 'mich', 'dich', 'findest', 'findet',
+        'meinst', 'meint', 'denkst', 'denkt', 'glaubst', 'glaubt', 'magst', 'mögt', 'willst', 'wollt'
+    ]);
+    const keywords = playerMsg
+        .replace(/[?!.,;:()"]/g, ' ')
+        .split(/\s+/)
+        .filter(w => w.length >= 3 && !stopWords.has(w.toLowerCase()));
+    const topicWord = keywords[0] || '';
+    const isQuestion = playerMsg.includes('?') || /^(was|wie|wer|wo|wann|warum|wieso|welche|kannst|könnt|soll|habt|seid|findet|findest|meint|meinst|magst|mögt|hast|bist|ist|sind|gibt)\b/i.test(lower);
+
     if (isQuestion) {
-        const fav = pick(getProfile(primaryBot).favCards);
+        if (topicWord) {
+            return {
+                replies: [
+                    {
+                        sender: primaryBot.name,
+                        text: `Zu „${topicWord}“ hab ich gemischte Erfahrungen, ${pName} – erklär mal kurz wie du das genau meinst, dann kann ich dir besser helfen! 🤔`
+                    },
+                    {
+                        sender: secondaryBot.name,
+                        text: `Falls du wegen „${topicWord}“ was für die Arena suchst: Schau mal auf die Elixier-Balance (${deckInfo.avgElixir} bei dir), das macht oft den größten Unterschied!`
+                    }
+                ],
+                shouldKick: false
+            };
+        }
         return {
             replies: [
                 {
                     sender: primaryBot.name,
-                    text: pick([
-                        `Gute Frage ${pName}! Ich persönlich schwöre ja auf ${fav} – kommt aber echt auf deinen Spielstil an 🤔`,
-                        `Hmm schwierige Frage ${pName}… ich würde sagen einfach im Testkampf ausprobieren, da verlierst du keine Trophäen! ⚔️`,
-                        `Ehrlich gesagt hab ich mich das auch schon gefragt ${pName} 😅 Was meinen die anderen dazu?`
-                    ])
-                },
-                {
-                    sender: secondaryBot.name,
-                    text: pick([
-                        `Ich bin da voll bei ${primaryBot.name}! Probier's einfach mal mit ${randomDeckCard.name} aus 🔥`,
-                        `Kommt drauf an was der Gegner spielt, aber mit nem guten ${deckInfo.avgElixir}-Deck bist du flexibel 👍`
-                    ])
+                    text: `Hmm, da muss ich kurz überlegen ${pName}… kannst du das nochmal genauer fragen? Geht's um eine bestimmte Karte oder Taktik? 🤔`
                 }
             ],
             shouldKick: false
         };
     }
 
-    // 12. Natural Conversational Banter (referencing what the player actually wrote + member-to-member chime-in!)
-    const shortSnippet = playerMsg.length > 36 ? playerMsg.slice(0, 36).trim() + '…' : playerMsg;
+    // Free-form non-question message: engage with the actual topic and ask a follow-up!
+    if (topicWord) {
+        return {
+            replies: [
+                {
+                    sender: primaryBot.name,
+                    text: `Interessant mit „${topicWord}“, ${pName}! Wie kommst du gerade drauf? 😄`
+                },
+                {
+                    sender: secondaryBot.name,
+                    text: `Erzähl mal mehr dazu – ich bin gerade eh zwischen zwei Matches hier im Chat 👀`
+                }
+            ],
+            shouldKick: false
+        };
+    }
+
     return {
         replies: [
             {
                 sender: primaryBot.name,
-                text: pick([
-                    `Haha fühle ich komplett, ${pName}! Genau so läuft's bei mir auch oft 😄`,
-                    `Stimmt echt ${pName}! Vor allem in der doppelten Elixier-Phase geht's dann richtig ab 🔥`,
-                    `„${shortSnippet}“ – da ist echt was dran ${pName}! 🙌`,
-                    `True ${pName}! Ich teste gleich mal ${pick(getProfile(primaryBot).favCards)} dagegen aus ⚔️`
-                ])
-            },
-            {
-                sender: secondaryBot.name,
-                text: pick([
-                    `Auf jeden Fall! Sag Bescheid wenn du Lust auf ein 1v1 hast, ${pName} 🏆`,
-                    `Jep, sehe ich genauso! Unser Clan ist heute richtig aktiv 💪`,
-                    `Haha ja man, typisch Clash Royale 😅👑`
-                ])
+                text: `Was meinst du genau, ${pName}? Schieß los, ich hör zu! 😄`
             }
         ],
         shouldKick: false
@@ -772,3 +914,145 @@ export function generateAutonomousClanEvent(game) {
         messages: pick(dialogs)
     };
 }
+
+/**
+ * Parses a raw LLM response (JSON, fenced JSON, or plain "Name: message" lines)
+ * into the normalized { replies, warnPlayer, kickPlayer, kickReason } format.
+ */
+export function parseLLMClanResponse(rawText, bots) {
+    if (!rawText || typeof rawText !== 'string') return null;
+    const cleaned = rawText
+        .replace(/```json\s*/gi, '')
+        .replace(/```/g, '')
+        .trim();
+    if (!cleaned) return null;
+
+    // 1. Try extracting JSON object or array
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+        try {
+            const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+            const rawReplies = Array.isArray(parsed) ? parsed : (parsed.replies || []);
+            const validReplies = rawReplies
+                .filter(r => r && typeof r.text === 'string' && r.text.trim().length > 0)
+                .slice(0, 3)
+                .map(r => ({
+                    sender: typeof r.sender === 'string' ? r.sender.trim() : (bots[0]?.name || 'Clan'),
+                    text: r.text.trim().slice(0, 260)
+                }));
+            if (validReplies.length > 0) {
+                return {
+                    replies: validReplies,
+                    warnPlayer: Boolean(parsed.warnPlayer),
+                    kickPlayer: Boolean(parsed.kickPlayer),
+                    kickReason: typeof parsed.kickReason === 'string' ? parsed.kickReason : ''
+                };
+            }
+        } catch (e) {
+            // Fall through to line-based parsing
+        }
+    }
+
+    // 2. Fallback: parse "BotName: Nachricht" lines or plain German text
+    const lines = cleaned.split(/\n+/).map(l => l.trim()).filter(l => l.length > 1 && !l.startsWith('{') && !l.startsWith('}'));
+    const replies = [];
+    for (const line of lines.slice(0, 3)) {
+        const colonIdx = line.indexOf(':');
+        if (colonIdx > 1 && colonIdx < 28) {
+            const possibleName = line.slice(0, colonIdx).replace(/^[-*•"\s]+|["\s]+$/g, '');
+            const matched = bots.find(b => b.name.toLowerCase() === possibleName.toLowerCase() || b.name.toLowerCase().includes(possibleName.toLowerCase()));
+            const msg = line.slice(colonIdx + 1).replace(/^["\s]+|["\s]+$/g, '');
+            if (matched && msg) {
+                replies.push({ sender: matched.name, text: msg.slice(0, 260) });
+                continue;
+            }
+        }
+        if (replies.length === 0 && bots.length > 0) {
+            replies.push({ sender: bots[0].name, text: line.replace(/^["\s]+|["\s]+$/g, '').slice(0, 260) });
+        }
+    }
+
+    return replies.length > 0
+        ? { replies, warnPlayer: false, kickPlayer: false, kickReason: '' }
+        : null;
+}
+
+/**
+ * Calls free, zero-API-key, CORS-enabled public LLM endpoints so every player gets
+ * genuinely free-speaking AI clanmates without needing to configure any API key.
+ * Order: LLM7 (OpenAI-compatible, zero-account) -> Pollinations Text API.
+ */
+export async function fetchFreeLiveClanAI({ systemInstruction, userPrompt, bots }) {
+    if (typeof fetch !== 'function') return null;
+    // Keep headless Playwright CI tests fast and deterministic
+    if (typeof navigator !== 'undefined' && navigator.webdriver) return null;
+
+    const jsonReminder = `\nAntworte AUSSCHLIESSLICH als gültiges JSON-Objekt im Format:\n{"replies":[{"sender":"EXAKTER_NAME","text":"Natürliche deutsche Antwort"}],"warnPlayer":false,"kickPlayer":false,"kickReason":""}`;
+    const fullSystem = systemInstruction + jsonReminder;
+
+    const fetchWithTimeout = async (url, options, timeoutMs = 6500) => {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+        try {
+            return await fetch(url, ctrl ? { ...options, signal: ctrl.signal } : options);
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    };
+
+    // Provider 1: LLM7.io (free zero-key OpenAI-compatible endpoint)
+    try {
+        const resp = await fetchWithTimeout('https://api.llm7.io/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer unused'
+            },
+            body: JSON.stringify({
+                model: 'default',
+                temperature: 0.85,
+                max_tokens: 320,
+                messages: [
+                    { role: 'system', content: fullSystem },
+                    { role: 'user', content: userPrompt }
+                ]
+            })
+        }, 6500);
+        if (resp && resp.ok) {
+            const data = await resp.json();
+            const content = data?.choices?.[0]?.message?.content;
+            const parsed = parseLLMClanResponse(content, bots);
+            if (parsed && parsed.replies.length > 0) return parsed;
+        }
+    } catch (e) {
+        // Silently fall through to next free provider
+    }
+
+    // Provider 2: Pollinations.ai free text endpoint (zero-key)
+    try {
+        const resp = await fetchWithTimeout('https://text.pollinations.ai/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                model: 'openai',
+                jsonMode: true,
+                seed: Math.floor(Math.random() * 999999),
+                messages: [
+                    { role: 'system', content: fullSystem },
+                    { role: 'user', content: userPrompt }
+                ]
+            })
+        }, 6500);
+        if (resp && resp.ok) {
+            const rawText = await resp.text();
+            const parsed = parseLLMClanResponse(rawText, bots);
+            if (parsed && parsed.replies.length > 0) return parsed;
+        }
+    } catch (e) {
+        // Silently fall back to local Living Clan AI
+    }
+
+    return null;
+}
+
