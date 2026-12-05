@@ -556,26 +556,135 @@ export function attachProgressionMethods(ClashGame) {
         return Math.pow(1.10, level - 1);
     },
 
+    ensureDeckSlots() {
+        const defaultDecks = [
+            ['hogrider', 'valkyrie', 'wizard', 'thelog', 'zap', 'minionhorde', 'knight', 'cannon'],
+            ['hogrider', 'musketeer', 'icegolem', 'cannon', 'skeletons', 'icespirit', 'fireball', 'thelog'],
+            ['pekka', 'bandit', 'royalghost', 'ewiz', 'magicarcher', 'ramrider', 'poison', 'zap'],
+            ['goblinbarrel', 'princess', 'knight', 'infernotower', 'skarmy', 'icespirit', 'rocket', 'thelog'],
+            ['golem', 'nightwitch', 'babydragon', 'lumberjack', 'megaminion', 'lightning', 'tornado', 'barbarians'],
+            ['lavahound', 'balloon', 'megaminion', 'infernodragon', 'guards', 'fireball', 'zap', 'bombtower'],
+            ['graveyard', 'icewizard', 'babydragon', 'knight', 'tornado', 'poison', 'bombtower', 'skeletons'],
+            ['royalgiant', 'hunter', 'ewiz', 'darkprince', 'megaminion', 'fireball', 'thelog', 'electrospirit'],
+            ['goblingiant', 'sparky', 'minipekka', 'ewiz', 'darkprince', 'megaminion', 'zap', 'arrows'],
+            ['megaknight', 'miner', 'wallbreakers', 'firecracker', 'prince', 'infernodragon', 'zap', 'arrows']
+        ];
+
+        const sanitizeSlot = (arr, allowNull = true) => {
+            const out = [];
+            const seen = new Set();
+            const src = Array.isArray(arr) ? arr : [];
+            for (let i = 0; i < 8; i++) {
+                const id = src[i];
+                if (id && CARD_DEFS.some(c => c.id === id) && !seen.has(id)) {
+                    out.push(id);
+                    seen.add(id);
+                } else {
+                    out.push(allowNull ? null : null);
+                }
+            }
+            return out;
+        };
+
+        if (!Array.isArray(this.deckSlots) || this.deckSlots.length !== 10) {
+            this.deckSlots = defaultDecks.map(d => sanitizeSlot(d, false));
+            if (Array.isArray(this.selectedDeckIds) && this.selectedDeckIds.length > 0) {
+                this.deckSlots[0] = sanitizeSlot(this.selectedDeckIds, true);
+            }
+        } else {
+            for (let i = 0; i < 10; i++) {
+                this.deckSlots[i] = sanitizeSlot(this.deckSlots[i], true);
+            }
+        }
+
+        if (typeof this.activeDeckSlot !== 'number' || this.activeDeckSlot < 0 || this.activeDeckSlot > 9) {
+            this.activeDeckSlot = 0;
+        }
+
+        // Sync active deck with selectedDeckIds (e.g. if a deck was copied from Leaderboard/Battle Log)
+        if (Array.isArray(this.selectedDeckIds) && this.selectedDeckIds.length === 8) {
+            const sanitizedActive = sanitizeSlot(this.selectedDeckIds, true);
+            this.deckSlots[this.activeDeckSlot] = sanitizedActive;
+            this.selectedDeckIds = sanitizedActive;
+        } else {
+            this.selectedDeckIds = this.deckSlots[this.activeDeckSlot];
+        }
+        return this.deckSlots;
+    },
+
+    getFilledDeckIds() {
+        this.ensureDeckSlots();
+        return this.selectedDeckIds.filter(id => id && CARD_DEFS.some(c => c.id === id));
+    },
+
+    isActiveDeckComplete() {
+        return this.getFilledDeckIds().length === 8;
+    },
+
+    ensureCompleteDeckOrWarn() {
+        const count = this.getFilledDeckIds().length;
+        if (count === 8) return true;
+        sfx.playError();
+        const missing = 8 - count;
+        this.showToast(`Deck ${this.activeDeckSlot + 1} hat erst ${count}/8 Karten! Füge noch ${missing} hinzu. 🃏`);
+        if (typeof this.switchTab === 'function') this.switchTab('cards');
+        return false;
+    },
+
+    switchDeckSlot(slotIdx) {
+        this.ensureDeckSlots();
+        const idx = Math.max(0, Math.min(9, Number(slotIdx) || 0));
+        this.activeDeckSlot = idx;
+        this.selectedDeckIds = this.deckSlots[idx];
+        this.pendingEquipCardId = null;
+        this.renderLobbyDeckBuilder();
+        this.updateLobbyUI();
+        this.showToast(`Kampfdeck ${idx + 1} ausgewählt! 🃏`);
+        return idx;
+    },
+
     renderLobbyDeckBuilder() {
         const deckGrid = document.getElementById('active-deck-grid');
         const collGrid = document.getElementById('card-collection-grid');
         if (!deckGrid || !collGrid) return;
 
-        // Sanitize deck IDs in case a saved state contains an unknown or missing card ID
-        const validIds = this.selectedDeckIds.filter(id => CARD_DEFS.some(c => c.id === id));
-        if (validIds.length < 8) {
-            for (const c of CARD_DEFS) {
-                if (validIds.length >= 8) break;
-                if (!validIds.includes(c.id)) validIds.push(c.id);
-            }
-            this.selectedDeckIds = validIds;
+        this.ensureDeckSlots();
+
+        // Render 1–10 Deck Slot Switcher Bar
+        const slotTabsEl = document.getElementById('deck-slot-tabs');
+        if (slotTabsEl) {
+            slotTabsEl.innerHTML = this.deckSlots.map((deck, idx) => {
+                const isActive = idx === this.activeDeckSlot;
+                const filled = deck.filter(Boolean).length;
+                const incompleteDot = filled < 8 ? `<span class="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-rose-500 border border-slate-900"></span>` : '';
+                const cls = isActive
+                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 border-yellow-100 scale-105 shadow-md'
+                    : 'bg-slate-800/90 hover:bg-slate-700 text-slate-300 border-white/15';
+                return `
+                    <button type="button" onclick="game.switchDeckSlot(${idx})" title="Kampfdeck ${idx + 1} (${filled}/8)" class="relative h-7 rounded-lg border font-clash text-xs flex items-center justify-center cursor-pointer transition ${cls}" style="${isActive ? 'text-shadow:none;' : ''}">
+                        ${idx + 1}${incompleteDot}
+                    </button>
+                `;
+            }).join('');
         }
 
-        const deckCards = this.selectedDeckIds.map(id => CARD_DEFS.find(c => c.id === id)).filter(Boolean);
-        const avg = (deckCards.reduce((sum, c) => sum + c.cost, 0) / deckCards.length).toFixed(1);
-        document.getElementById('avg-elixir').textContent = avg;
-        document.getElementById('lobby-deck-lead-icon').textContent = deckCards[0].icon;
-        document.getElementById('collection-count').textContent = CARD_DEFS.length;
+        const filledCards = this.selectedDeckIds.map(id => id ? CARD_DEFS.find(c => c.id === id) : null).filter(Boolean);
+        const filledCount = filledCards.length;
+        const avg = filledCount > 0
+            ? (filledCards.reduce((sum, c) => sum + c.cost, 0) / filledCount).toFixed(1)
+            : '0.0';
+
+        const titleEl = document.getElementById('active-deck-title');
+        if (titleEl) {
+            titleEl.textContent = `KAMPFDECK ${this.activeDeckSlot + 1} (${filledCount}/8)`;
+            titleEl.className = filledCount < 8 ? 'font-clash text-sm text-rose-300' : 'font-clash text-sm text-sky-300';
+        }
+        const avgEl = document.getElementById('avg-elixir');
+        if (avgEl) avgEl.textContent = avg;
+        const leadEl = document.getElementById('lobby-deck-lead-icon');
+        if (leadEl) leadEl.textContent = filledCards[0] ? filledCards[0].icon : '🃏';
+        const collCountEl = document.getElementById('collection-count');
+        if (collCountEl) collCountEl.textContent = CARD_DEFS.length;
 
         const renderCardTile = (c, onClickFn, isDeckSlot = false) => {
             const prog = this.getCardProg(c.id);
@@ -599,9 +708,22 @@ export function attachProgressionMethods(ClashGame) {
             `;
         };
 
-        deckGrid.innerHTML = deckCards.map((c, idx) =>
-            renderCardTile(c, `game.handleDeckCardTap('${c.id}', ${idx})`, true)
-        ).join('');
+        deckGrid.innerHTML = this.selectedDeckIds.map((id, idx) => {
+            const c = id ? CARD_DEFS.find(card => card.id === id) : null;
+            if (!c) {
+                const highlightEmpty = this.pendingEquipCardId
+                    ? 'border-emerald-400 bg-emerald-950/50 animate-pulse'
+                    : 'border-sky-400/45 bg-slate-950/60 hover:border-amber-300/80';
+                return `
+                    <div onclick="game.handleDeckCardTap(null, ${idx})" class="cursor-pointer rounded-xl border-2 border-dashed ${highlightEmpty} p-1.5 min-h-[86px] flex flex-col items-center justify-center text-center transition">
+                        <span class="text-xl text-sky-300/80 leading-none mb-1">＋</span>
+                        <span class="text-[9px] font-clash text-slate-300">LEER</span>
+                        <span class="text-[7px] font-bold text-slate-400 mt-0.5">Karte wählen</span>
+                    </div>
+                `;
+            }
+            return renderCardTile(c, `game.handleDeckCardTap('${c.id}', ${idx})`, true);
+        }).join('');
 
         const benchCards = CARD_DEFS.filter(c => !this.selectedDeckIds.includes(c.id));
         collGrid.innerHTML = benchCards.map(c =>
@@ -610,14 +732,20 @@ export function attachProgressionMethods(ClashGame) {
     },
 
     handleDeckCardTap(cardId, deckIdx) {
+        this.ensureDeckSlots();
         if (this.pendingEquipCardId) {
             const newId = this.pendingEquipCardId;
             this.selectedDeckIds[deckIdx] = newId;
+            this.deckSlots[this.activeDeckSlot] = this.selectedDeckIds;
             this.pendingEquipCardId = null;
             this.renderLobbyDeckBuilder();
             this.updateLobbyUI();
             const newCard = CARD_DEFS.find(c => c.id === newId);
-            this.showToast(`${newCard.name} ins Deck eingewechselt! ✅`);
+            this.showToast(`${newCard.name} ins Deck ${this.activeDeckSlot + 1} eingewechselt! ✅`);
+            return;
+        }
+        if (!cardId) {
+            this.showToast('Tippe unten auf eine Karte und dann auf „INS DECK +“! 🃏');
             return;
         }
         this.openCardDetail(cardId);
@@ -626,6 +754,7 @@ export function attachProgressionMethods(ClashGame) {
     openCardDetail(cardId) {
         const card = CARD_DEFS.find(c => c.id === cardId);
         if (!card) return;
+        this.ensureDeckSlots();
         this.inspectedCardId = cardId;
 
         const prog = this.getCardProg(cardId);
@@ -737,14 +866,15 @@ export function attachProgressionMethods(ClashGame) {
         }
 
         const inDeck = this.selectedDeckIds.includes(cardId);
+        const hasEmptySlot = this.selectedDeckIds.includes(null);
         const useBtn = document.getElementById('cd-use-btn');
         const useLbl = document.getElementById('cd-use-label');
         if (inDeck) {
-            useLbl.textContent = 'IM DECK ✓';
-            useBtn.classList.add('opacity-60');
+            useLbl.textContent = 'ENTFERNEN ✕';
+            useBtn.className = 'py-2.5 px-3 rounded-2xl bg-gradient-to-b from-rose-500 to-red-700 hover:from-rose-400 hover:to-red-600 border-b-4 border-red-900 font-clash text-sm text-white flex flex-col items-center justify-center cursor-pointer active:translate-y-0.5 transition';
         } else {
-            useLbl.textContent = 'BENUTZEN';
-            useBtn.classList.remove('opacity-60');
+            useLbl.textContent = hasEmptySlot ? 'INS DECK +' : 'BENUTZEN';
+            useBtn.className = 'py-2.5 px-3 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 hover:from-sky-300 hover:to-blue-500 border-b-4 border-blue-800 font-clash text-sm text-white flex flex-col items-center justify-center cursor-pointer active:translate-y-0.5 transition';
         }
 
         document.getElementById('card-detail-modal').classList.remove('hidden');
@@ -786,12 +916,38 @@ export function attachProgressionMethods(ClashGame) {
 
     useInspectedCard() {
         if (!this.inspectedCardId) return;
-        if (this.selectedDeckIds.includes(this.inspectedCardId)) {
-            this.showToast('Diese Karte ist bereits in deinem Deck!');
+        this.ensureDeckSlots();
+        const cardId = this.inspectedCardId;
+        const card = CARD_DEFS.find(c => c.id === cardId);
+        const existingIdx = this.selectedDeckIds.indexOf(cardId);
+
+        // 1. Card is already in deck -> REMOVE it, leaving an empty slot!
+        if (existingIdx !== -1) {
+            this.selectedDeckIds[existingIdx] = null;
+            this.deckSlots[this.activeDeckSlot] = this.selectedDeckIds;
+            this.pendingEquipCardId = null;
             this.closeCardDetail();
+            this.renderLobbyDeckBuilder();
+            this.updateLobbyUI();
+            this.showToast(`${card ? card.name : 'Karte'} aus Deck ${this.activeDeckSlot + 1} entfernt! ✕`);
             return;
         }
-        this.pendingEquipCardId = this.inspectedCardId;
+
+        // 2. Empty slot exists -> INSTANTLY drop the card straight into the first empty slot!
+        const emptyIdx = this.selectedDeckIds.indexOf(null);
+        if (emptyIdx !== -1) {
+            this.selectedDeckIds[emptyIdx] = cardId;
+            this.deckSlots[this.activeDeckSlot] = this.selectedDeckIds;
+            this.pendingEquipCardId = null;
+            this.closeCardDetail();
+            this.renderLobbyDeckBuilder();
+            this.updateLobbyUI();
+            this.showToast(`${card ? card.name : 'Karte'} zu Deck ${this.activeDeckSlot + 1} hinzugefügt! ✅`);
+            return;
+        }
+
+        // 3. All 8 slots full -> enter swap mode so user taps which card to replace
+        this.pendingEquipCardId = cardId;
         this.closeCardDetail();
         this.renderLobbyDeckBuilder();
         this.showToast('Tippe oben auf eine Karte im Deck zum Ersetzen! 🔄');

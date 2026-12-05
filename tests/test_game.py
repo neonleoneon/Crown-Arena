@@ -1422,6 +1422,100 @@ class CrownArenaTests(unittest.TestCase):
             if owns:
                 ctx.close()
 
+    def test_ten_deck_slots_and_card_removal(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            res = page.evaluate("""() => {
+                const g = window.game;
+                g.dismissLoadingScreen(true);
+                g.switchTab('cards');
+
+                const slotButtons = document.querySelectorAll('#deck-slot-tabs button').length;
+                const deck1Before = [...g.selectedDeckIds];
+
+                // 1. Inspect a card already in Deck 1 -> button says ENTFERNEN ✕
+                g.openCardDetail(deck1Before[0]);
+                const removeBtnLabel = document.getElementById('cd-use-label').textContent;
+                g.useInspectedCard();
+                const countAfterRemove = g.getFilledDeckIds().length;
+                const completeAfterRemove = g.isActiveDeckComplete();
+                const hasEmptyTile = document.getElementById('active-deck-grid').innerHTML.includes('LEER');
+
+                // 2. Inspect a card NOT in Deck 1 -> button says INS DECK + and drops straight into empty slot
+                const replacement = ['pekka', 'golem', 'princess', 'miner'].find(id => !g.selectedDeckIds.includes(id));
+                g.openCardDetail(replacement);
+                const addBtnLabel = document.getElementById('cd-use-label').textContent;
+                g.useInspectedCard();
+                const countAfterAdd = g.getFilledDeckIds().length;
+                const completeAfterAdd = g.isActiveDeckComplete();
+                const deck1HasReplacement = g.selectedDeckIds.includes(replacement);
+
+                // 3. Switch to Deck 3 (index 2), verify distinct deck & edit it without affecting Deck 1
+                g.switchDeckSlot(2);
+                const deck3Title = document.getElementById('active-deck-title').textContent;
+                const deck3Ids = [...g.selectedDeckIds];
+                const deck3DifferentFrom1 = JSON.stringify(deck3Ids) !== JSON.stringify(g.deckSlots[0]);
+
+                // Remove one card from Deck 3 and add a replacement
+                g.openCardDetail(deck3Ids[0]);
+                g.useInspectedCard();
+                const rep3 = ['sparky', 'xbow', 'mortar', 'lavahound'].find(id => !g.selectedDeckIds.includes(id));
+                g.openCardDetail(rep3);
+                g.useInspectedCard();
+                g.updateLobbyUI();
+
+                return {
+                    slotButtons,
+                    removeBtnLabel,
+                    countAfterRemove,
+                    completeAfterRemove,
+                    hasEmptyTile,
+                    addBtnLabel,
+                    countAfterAdd,
+                    completeAfterAdd,
+                    deck1HasReplacement,
+                    deck3Title,
+                    deck3DifferentFrom1,
+                    deck1StillHasReplacement: g.deckSlots[0].includes(replacement),
+                    deck3HasRep3: g.deckSlots[2].includes(rep3),
+                    rep3,
+                    replacement,
+                };
+            }""")
+
+            self.assertEqual(res["slotButtons"], 10)
+            self.assertIn("ENTFERNEN", res["removeBtnLabel"])
+            self.assertEqual(res["countAfterRemove"], 7)
+            self.assertFalse(res["completeAfterRemove"])
+            self.assertTrue(res["hasEmptyTile"])
+            self.assertIn("INS DECK", res["addBtnLabel"])
+            self.assertEqual(res["countAfterAdd"], 8)
+            self.assertTrue(res["completeAfterAdd"])
+            self.assertTrue(res["deck1HasReplacement"])
+            self.assertIn("KAMPFDECK 3", res["deck3Title"])
+            self.assertTrue(res["deck3DifferentFrom1"])
+            self.assertTrue(res["deck1StillHasReplacement"])
+            self.assertTrue(res["deck3HasRep3"])
+
+            # 4. Reload and confirm activeDeckSlot (2) and both customized decks persisted
+            page.reload(wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_function("() => window.game != null", timeout=20000)
+            persisted = page.evaluate("""([rep1, rep3]) => ({
+                activeSlot: window.game.activeDeckSlot,
+                slotCount: window.game.deckSlots.length,
+                deck1HasRep1: window.game.deckSlots[0].includes(rep1),
+                deck3HasRep3: window.game.deckSlots[2].includes(rep3),
+            })""", [res["replacement"], res["rep3"]])
+            self.assertEqual(persisted["activeSlot"], 2)
+            self.assertEqual(persisted["slotCount"], 10)
+            self.assertTrue(persisted["deck1HasRep1"])
+            self.assertTrue(persisted["deck3HasRep3"])
+
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()

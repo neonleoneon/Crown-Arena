@@ -398,6 +398,9 @@ export function attachEventsMethods(ClashGame) {
         async startEventMatch(eventSlot) {
             const ev = this.getActiveEvents().find(e => e.slot === eventSlot);
             if (!ev) return;
+            if (!(ev.rules && ev.rules.mirrorDeck) && typeof this.ensureCompleteDeckOrWarn === 'function' && !this.ensureCompleteDeckOrWarn()) {
+                return;
+            }
 
             sfx.unlockAudioSync();
             await sfx.init();

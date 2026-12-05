@@ -97,6 +97,8 @@ export class ClashGame {
         });
 
         this.selectedDeckIds = ['hogrider', 'valkyrie', 'wizard', 'thelog', 'zap', 'minionhorde', 'knight', 'cannon'];
+        this.activeDeckSlot = 0;
+        this.deckSlots = null;
 
         this.playerElixir = 5;
         this.aiElixir = 5;
@@ -636,6 +638,7 @@ export class ClashGame {
         });
 
         document.getElementById('start-btn')?.addEventListener('click', async () => {
+            if (typeof this.ensureCompleteDeckOrWarn === 'function' && !this.ensureCompleteDeckOrWarn()) return;
             sfx.unlockAudioSync();
             await sfx.init();
             sfx.stopLoadingJingle();

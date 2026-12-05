@@ -59,7 +59,11 @@ export function attachBattleMethods(ClashGame) {
             chosenCards = [...mirrorCards];
             aiCardPool = [...mirrorCards];
         } else {
-            chosenCards = this.selectedDeckIds.map(id => CARD_DEFS.find(c => c.id === id)).filter(Boolean);
+            chosenCards = this.selectedDeckIds.map(id => id ? CARD_DEFS.find(c => c.id === id) : null).filter(Boolean);
+            for (const c of CARD_DEFS) {
+                if (chosenCards.length >= 8) break;
+                if (!chosenCards.some(existing => existing.id === c.id)) chosenCards.push(c);
+            }
             const customEnemyDeck = Array.isArray(options.enemyDeckIds) && options.enemyDeckIds.length === 8
                 ? options.enemyDeckIds.map(id => CARD_DEFS.find(c => c.id === id)).filter(Boolean)
                 : null;

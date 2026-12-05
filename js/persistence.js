@@ -61,9 +61,22 @@ export function setupCloudAndMultiplayer() {
         if (typeof data.kingXp === 'number') window.game.kingXp = data.kingXp;
         if (typeof data.freeChestClaimed === 'boolean') window.game.freeChestClaimed = data.freeChestClaimed;
         if (Array.isArray(data.chestSlots) && data.chestSlots.length === 4) window.game.chestSlots = data.chestSlots;
+        if (Array.isArray(data.deckSlots) && data.deckSlots.length === 10) {
+            window.game.deckSlots = data.deckSlots.map(slot =>
+                Array.isArray(slot) && slot.length === 8
+                    ? slot.map(id => (id && CARD_DEFS.some(c => c.id === id)) ? id : null)
+                    : null
+            );
+        }
+        if (typeof data.activeDeckSlot === 'number' && data.activeDeckSlot >= 0 && data.activeDeckSlot <= 9) {
+            window.game.activeDeckSlot = data.activeDeckSlot;
+        }
         if (Array.isArray(data.selectedDeckIds) && data.selectedDeckIds.length === 8) {
-            const validSavedDeck = data.selectedDeckIds.filter(id => CARD_DEFS.some(c => c.id === id));
-            if (validSavedDeck.length === 8) window.game.selectedDeckIds = validSavedDeck;
+            const sanitized = data.selectedDeckIds.map(id => (id && CARD_DEFS.some(c => c.id === id)) ? id : null);
+            window.game.selectedDeckIds = sanitized;
+        }
+        if (typeof window.game.ensureDeckSlots === 'function') {
+            window.game.ensureDeckSlots();
         }
         if (data.cardProgress && typeof data.cardProgress === 'object') {
             Object.assign(window.game.cardProgress, data.cardProgress);
@@ -109,6 +122,8 @@ export function setupCloudAndMultiplayer() {
         kingXp: window.game.kingXp,
         freeChestClaimed: window.game.freeChestClaimed,
         chestSlots: window.game.chestSlots,
+        activeDeckSlot: typeof window.game.activeDeckSlot === 'number' ? window.game.activeDeckSlot : 0,
+        deckSlots: Array.isArray(window.game.deckSlots) ? window.game.deckSlots : null,
         selectedDeckIds: window.game.selectedDeckIds,
         cardProgress: window.game.cardProgress,
         clanName: window.game.clanName,
