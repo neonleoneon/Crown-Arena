@@ -183,6 +183,35 @@ class CrownArenaTests(unittest.TestCase):
                 const novaMembers = g.clanMembers.map(m => m.name);
                 g.leaveClan(true);
 
+                // Verify 24 unique Clans in the Clan Browser
+                g.renderClanBrowser('');
+                const browserClanCount = document.querySelectorAll('#clan-browser-list > div').length;
+
+                // Verify Clash Royale Friend System: encode/decode invite link, accept friend request,
+                // view friend profile, and confirm real friend appears inside Royal Knights DE when we join it!
+                const myInviteCode = g.getMyFriendCode();
+                g.openFriendsModal();
+                g.upsertFriend({
+                    name: 'Max_RealFriend',
+                    tag: '#9REAL123',
+                    trophies: 2750,
+                    bestTrophies: 2900,
+                    wins: 210,
+                    kingLevel: 11,
+                    clanName: 'Royal Knights DE',
+                    deckIds: ['hogrider', 'musketeer', 'icegolem', 'cannon', 'fireball', 'thelog', 'skeletons', 'icespirit']
+                }, true);
+                const friendCount = g.loadFriends().length;
+                g.openFriendProfile('friend_max_realfriend');
+                const friendProfileOpen = !document.getElementById('leaderboard-player-modal').classList.contains('hidden');
+                g.closeLeaderboardPlayerModal();
+                g.closeFriendsModal();
+
+                // Now join Royal Knights DE -> our real friend Max_RealFriend MUST be in the same clan!
+                g.joinClan('Royal Knights DE', false);
+                const royalKnightsMembers = g.clanMembers.map(m => ({ name: m.name, isReal: Boolean(m.isRealPlayer) }));
+                g.leaveClan(true);
+
                 g.switchTab('battle');
                 return {
                     cardCount,
@@ -198,9 +227,14 @@ class CrownArenaTests(unittest.TestCase):
                     realBeforeRecord,
                     realAfterRecord,
                     clanCount,
+                    browserClanCount,
                     inspectorVisible,
                     berlinMembers,
                     novaMembers,
+                    hasInviteCode: myInviteCode.startsWith('CR-'),
+                    friendCount,
+                    friendProfileOpen,
+                    royalKnightsMembers,
                 };
             }""")
 
@@ -216,7 +250,8 @@ class CrownArenaTests(unittest.TestCase):
             self.assertGreaterEqual(result["localCount"], 10)
             self.assertEqual(result["realBeforeRecord"], 1, "No seeded bots should have isRealPlayer=true")
             self.assertEqual(result["realAfterRecord"], 2)
-            self.assertGreaterEqual(result["clanCount"], 10)
+            self.assertGreaterEqual(result["clanCount"], 24)
+            self.assertEqual(result["browserClanCount"], 24)
             self.assertTrue(result["inspectorVisible"])
             self.assertIn("JoJonas_DE", result["berlinMembers"])
             self.assertIn("NikoPlays", result["berlinMembers"])
@@ -225,6 +260,13 @@ class CrownArenaTests(unittest.TestCase):
             self.assertIn("Mohamed Light", result["novaMembers"])
             self.assertIn("LucasXGamer", result["novaMembers"])
             self.assertNotIn("JoJonas_DE", result["novaMembers"])
+            self.assertTrue(result["hasInviteCode"])
+            self.assertGreaterEqual(result["friendCount"], 1)
+            self.assertTrue(result["friendProfileOpen"])
+            self.assertTrue(
+                any(m["name"] == "Max_RealFriend" and m["isReal"] for m in result["royalKnightsMembers"]),
+                f"Expected real friend Max_RealFriend inside Royal Knights DE, got: {result['royalKnightsMembers']}"
+            )
             self._assert_clean(errors, failed_local)
         finally:
             if owns:

@@ -1,7 +1,7 @@
 import { sfx } from './audio.js';
 import { CARD_DEFS, GRID_W, GRID_H } from './cards.js';
 import { generateLivingClanConversation, generateAutonomousClanEvent, fetchFreeLiveClanAI } from './clan-ai.js';
-import { getLeaderboardRosterForClan } from './leaderboard.js';
+import { getLeaderboardRosterForClan, SEED_LEADERBOARD_CLANS } from './leaderboard.js';
 
 export function attachClanMethods(ClashGame) {
     Object.assign(ClashGame.prototype, {
@@ -16,22 +16,46 @@ export function attachClanMethods(ClashGame) {
         this.joinClan(raw, true);
     },
 
+    getAllKnownRealPlayers() {
+        const recorded = typeof this.loadRecordedRealPlayers === 'function' ? this.loadRecordedRealPlayers() : [];
+        const friends = typeof this.loadFriends === 'function' ? this.loadFriends() : [];
+        const byName = new Map();
+        for (const p of [...recorded, ...friends]) {
+            if (!p || !p.name) continue;
+            byName.set(p.name.toLowerCase(), { ...p, isRealPlayer: true });
+        }
+        return Array.from(byName.values());
+    },
+
     getClanRosterPreset(name, isFounder) {
         const pName = this.playerName || '• NEON •';
+        const knownReal = this.getAllKnownRealPlayers();
         if (isFounder) {
             const prefix = String(name || 'Clan').replace(/[^A-Za-z0-9ÄÖÜäöüß]/g, '').slice(0, 6) || 'Clan';
+            const realInClan = knownReal
+                .filter(p => (p.clanName || '').toLowerCase() === String(name || '').toLowerCase() && p.name.toLowerCase() !== pName.toLowerCase())
+                .map((p, idx) => ({
+                    id: p.id || `cm_real_${idx}_${p.name}`,
+                    name: p.name,
+                    role: 'Mitglied',
+                    trophies: Math.max(0, Number(p.trophies) || 0),
+                    donations: 45,
+                    avatar: '🟢',
+                    mood: 'friendly',
+                    isRealPlayer: true
+                }));
             return {
                 desc: `Gegründet von ${pName} • Alle sind willkommen! 👑`,
                 members: [
                     { id: 'me', name: pName, role: 'Anführer', trophies: this.trophies, donations: 0, avatar: '🐔', mood: 'player', isPlayer: true },
+                    ...realInClan,
                     { id: 'f_1', name: `${prefix}_Finn`, role: 'Mitglied', trophies: 460, donations: 14, avatar: '⚔️', mood: 'helpful' },
                     { id: 'f_2', name: `${prefix}_Emilia`, role: 'Mitglied', trophies: 710, donations: 28, avatar: '🪓', mood: 'friendly' }
                 ]
             };
         }
 
-        const recordedReal = typeof this.loadRecordedRealPlayers === 'function' ? this.loadRecordedRealPlayers() : [];
-        const roster = getLeaderboardRosterForClan(name, recordedReal);
+        const roster = getLeaderboardRosterForClan(name, knownReal);
         return {
             desc: roster.desc,
             members: [
@@ -39,6 +63,75 @@ export function attachClanMethods(ClashGame) {
                 { id: 'me', name: pName, role: 'Mitglied', trophies: this.trophies, donations: 0, avatar: '🐔', mood: 'player', isPlayer: true }
             ]
         };
+    },
+
+    syncRealPlayersIntoCurrentClan() {
+        if (!this.clanName || !Array.isArray(this.clanMembers)) return;
+        const pName = (this.playerName || '• NEON •').toLowerCase();
+        const targetClan = this.clanName.toLowerCase();
+        const knownReal = this.getAllKnownRealPlayers();
+        let changed = false;
+
+        for (const rp of knownReal) {
+            if (!rp.name || rp.name.toLowerCase() === pName) continue;
+            if ((rp.clanName || '').toLowerCase() !== targetClan) continue;
+            const existing = this.clanMembers.find(m => m.name.toLowerCase() === rp.name.toLowerCase());
+            if (existing) {
+                existing.trophies = Math.max(existing.trophies || 0, Number(rp.trophies) || 0);
+                existing.isRealPlayer = true;
+            } else {
+                this.clanMembers.push({
+                    id: rp.id || `cm_real_${rp.name}`,
+                    name: rp.name,
+                    role: 'Mitglied',
+                    trophies: Math.max(0, Number(rp.trophies) || 0),
+                    donations: 60,
+                    avatar: '🟢',
+                    mood: 'friendly',
+                    isRealPlayer: true
+                });
+                changed = true;
+            }
+        }
+        if (changed) {
+            this.updateLobbyUI?.();
+        }
+    },
+
+    renderClanBrowser(query = '') {
+        const listEl = document.getElementById('clan-browser-list');
+        if (!listEl) return;
+        const q = String(query || '').trim().toLowerCase();
+        const knownReal = this.getAllKnownRealPlayers();
+
+        const filtered = SEED_LEADERBOARD_CLANS.filter(c =>
+            !q || c.name.toLowerCase().includes(q) || (c.desc || '').toLowerCase().includes(q)
+        );
+
+        if (filtered.length === 0) {
+            listEl.innerHTML = `<div class="text-center py-6 text-xs font-bold text-slate-400">Kein Clan für „${query}“ gefunden. Gründe ihn oben selbst! 👑</div>`;
+            return;
+        }
+
+        listEl.innerHTML = filtered.map(c => {
+            const realFriendsHere = knownReal.filter(p => (p.clanName || '').toLowerCase() === c.name.toLowerCase());
+            const safeName = c.name.replace(/'/g, "\\'");
+            return `
+                <div class="bg-slate-900/85 border-2 ${realFriendsHere.length > 0 ? 'border-emerald-400/75' : 'border-sky-400/40'} rounded-2xl p-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="font-clash text-sm text-white flex items-center gap-1.5 flex-wrap">
+                            <span>${c.badge} ${c.name}</span>
+                            <span class="text-[10px]">${c.flag}</span>
+                            ${realFriendsHere.length > 0 ? `<span class="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400 text-emerald-300">🟢 ${realFriendsHere.length} Freund${realFriendsHere.length > 1 ? 'e' : ''} hier!</span>` : ''}
+                        </div>
+                        <div class="text-[10px] text-slate-300 truncate">${c.members}/50 Mitglieder • 🏆 ${c.score.toLocaleString('de-DE')} • Offen</div>
+                    </div>
+                    <button onclick="game.joinClan('${safeName}')" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 font-clash text-[11px] text-white border-b-4 border-emerald-700 cursor-pointer shrink-0">
+                        BEITRETEN
+                    </button>
+                </div>
+            `;
+        }).join('');
     },
 
     getMyClanMember() {
@@ -231,7 +324,10 @@ export function attachClanMethods(ClashGame) {
                             <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-900 absolute -top-0.5 -left-0.5"></span>
                         </div>
                         <div>
-                            <div class="font-clash text-sm text-white leading-tight">${m.name}</div>
+                            <div class="font-clash text-sm text-white leading-tight flex items-center gap-1.5">
+                                <span>${m.name}</span>
+                                ${m.isPlayer ? `<span class="text-[8px] font-black px-1.5 py-0.5 rounded bg-amber-500 text-amber-950" style="text-shadow:none;">DU</span>` : (m.isRealPlayer ? `<span class="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald-600 text-white" style="text-shadow:none;">🟢 SPIELER</span>` : '')}
+                            </div>
                             <div class="text-[11px] ${roleColors[m.role] || 'text-slate-600'} leading-tight">${m.role}</div>
                         </div>
                     </div>

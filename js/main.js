@@ -1,6 +1,7 @@
 import { ClashGame } from './game-core.js';
 import { attachClanMethods } from './clan.js';
 import { attachLeaderboardMethods } from './leaderboard.js';
+import { attachFriendMethods } from './friends.js';
 import { attachProgressionMethods } from './progression.js';
 import { attachBattleMethods } from './battle.js';
 import { attachRendererMethods } from './renderer.js';
@@ -8,6 +9,7 @@ import { setupCloudAndMultiplayer } from './persistence.js';
 
 attachClanMethods(ClashGame);
 attachLeaderboardMethods(ClashGame);
+attachFriendMethods(ClashGame);
 attachProgressionMethods(ClashGame);
 attachBattleMethods(ClashGame);
 attachRendererMethods(ClashGame);
@@ -19,4 +21,8 @@ try {
     if (!window.game) {
         window.game = new ClashGame();
     }
+}
+
+if (window.game && typeof window.game.checkIncomingFriendInviteFromUrl === 'function') {
+    window.game.checkIncomingFriendInviteFromUrl();
 }

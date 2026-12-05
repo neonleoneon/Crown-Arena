@@ -340,6 +340,10 @@ export function attachProgressionMethods(ClashGame) {
             if (subEl) subEl.textContent = 'Kein Clan';
             if (noClanView) noClanView.classList.remove('hidden');
             if (joinedClanView) joinedClanView.classList.add('hidden');
+            const clanSearch = document.getElementById('clan-browser-search');
+            if (typeof this.renderClanBrowser === 'function') {
+                this.renderClanBrowser(clanSearch ? clanSearch.value : '');
+            }
         }
 
         const arenaNum = 1 + Math.floor(this.trophies / 300);

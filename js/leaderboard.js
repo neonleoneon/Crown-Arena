@@ -94,14 +94,27 @@ export const SEED_LEADERBOARD_CLANS = [
     { id: 'cl_6', name: 'Berlin Brawlers', badge: '🐻', region: 'DE', flag: '🇩🇪', score: 69420, members: 46, reqTrophies: 2000, rankDelta: 3, desc: 'Starker Berliner Clan • Freundlich & 1v1-aktiv 🐻' },
     { id: 'cl_7', name: 'Alpen Royale', badge: '🏔️', region: 'DE', flag: '🇦🇹', score: 64150, members: 45, reqTrophies: 1600, rankDelta: 1, desc: 'DACH-Community aus AT, CH & DE • Täglich Spenden!' },
     { id: 'cl_8', name: 'Royal Knights DE', badge: '🛡️', region: 'DE', flag: '🇩🇪', score: 58900, members: 48, reqTrophies: 0, rankDelta: 2, desc: 'Deutscher Traditions-Clan • Freundlich, aktiv & spendenstark! 🛡️' },
-    { id: 'cl_9', name: 'Arena Champions', badge: '👑', region: 'DE', flag: '🇩🇪', score: 53400, members: 44, reqTrophies: 0, rankDelta: 0, desc: 'Testkämpfe, Deck-Tipps & entspannter Trophäen-Push 👑' },
-    { id: 'cl_10', name: 'P.E.K.K.A Elite', badge: '🦾', region: 'DE', flag: '🇩🇪', score: 49200, members: 39, reqTrophies: 0, rankDelta: -1, desc: 'Schwere Decks, Clankrieg & aktive Spender 🦾' },
-    { id: 'cl_11', name: 'Paris Royale', badge: '⚜️', region: 'GLOBAL', flag: '🇫🇷', score: 46800, members: 42, reqTrophies: 1000, rankDelta: 0, desc: 'Clan français actif • Tournois chaque week-end ⚜️' },
-    { id: 'cl_12', name: 'London Knights', badge: '🦁', region: 'GLOBAL', flag: '🇬🇧', score: 41300, members: 40, reqTrophies: 500, rankDelta: 1, desc: 'Friendly UK Clashers • Donations & 1v1s 🦁' }
+    { id: 'cl_9', name: 'München Royals', badge: '🦁', region: 'DE', flag: '🇩🇪', score: 56200, members: 45, reqTrophies: 0, rankDelta: 1, desc: 'Bayerischer Top-Clan • Testkämpfe & tägliche Spenden 🦁' },
+    { id: 'cl_10', name: 'Arena Champions', badge: '👑', region: 'DE', flag: '🇩🇪', score: 53400, members: 44, reqTrophies: 0, rankDelta: 0, desc: 'Testkämpfe, Deck-Tipps & entspannter Trophäen-Push 👑' },
+    { id: 'cl_11', name: 'Madrid Masters', badge: '🐂', region: 'GLOBAL', flag: '🇪🇸', score: 51750, members: 46, reqTrophies: 1200, rankDelta: 2, desc: 'Clan español competitivo • Guerras cada semana 🐂' },
+    { id: 'cl_12', name: 'P.E.K.K.A Elite', badge: '🦾', region: 'DE', flag: '🇩🇪', score: 49200, members: 39, reqTrophies: 0, rankDelta: -1, desc: 'Schwere Decks, Clankrieg & aktive Spender 🦾' },
+    { id: 'cl_13', name: 'Hamburg Hafen', badge: '⚓', region: 'DE', flag: '🇩🇪', score: 47950, members: 43, reqTrophies: 0, rankDelta: 2, desc: 'Norddeutsche Clash-Crew • Moin & volle Spenden! ⚓' },
+    { id: 'cl_14', name: 'Paris Royale', badge: '⚜️', region: 'GLOBAL', flag: '🇫🇷', score: 46800, members: 42, reqTrophies: 1000, rankDelta: 0, desc: 'Clan français actif • Tournois chaque week-end ⚜️' },
+    { id: 'cl_15', name: 'Nordic Vikings', badge: '🪓', region: 'GLOBAL', flag: '🇸🇪', score: 44600, members: 44, reqTrophies: 800, rankDelta: 1, desc: 'Scandinavian Clashers • Friendly & Competitive 🪓' },
+    { id: 'cl_16', name: 'Köln Kämpfer', badge: '⚔️', region: 'DE', flag: '🇩🇪', score: 43100, members: 41, reqTrophies: 0, rankDelta: 0, desc: 'Lockerer Rheinland-Clan • Jeder ist willkommen! ⚔️' },
+    { id: 'cl_17', name: 'London Knights', badge: '🇬🇧', region: 'GLOBAL', flag: '🇬🇧', score: 41300, members: 40, reqTrophies: 500, rankDelta: 1, desc: 'Friendly UK Clashers • Donations & 1v1s 🇬🇧' },
+    { id: 'cl_18', name: 'Wien Wächter', badge: '🦅', region: 'DE', flag: '🇦🇹', score: 39400, members: 38, reqTrophies: 0, rankDelta: 3, desc: 'Österreichische Arena-Elite • Spaß & Strategie 🦅' },
+    { id: 'cl_19', name: 'Rio Royale', badge: '🌴', region: 'GLOBAL', flag: '🇧🇷', score: 37850, members: 45, reqTrophies: 400, rankDelta: -1, desc: 'Clã brasileiro super ativo • Doações sempre! 🌴' },
+    { id: 'cl_20', name: 'Zürich Zapper', badge: '⚡', region: 'DE', flag: '🇨🇭', score: 35900, members: 36, reqTrophies: 0, rankDelta: 1, desc: 'Schweizer Cycle- & Elektro-Deck Fans ⚡' },
+    { id: 'cl_21', name: 'New York Titans', badge: '🗽', region: 'GLOBAL', flag: '🇺🇸', score: 34100, members: 41, reqTrophies: 0, rankDelta: 0, desc: 'East Coast Clashers • Open to all active players 🗽' },
+    { id: 'cl_22', name: 'Elixier Bande', badge: '💧', region: 'DE', flag: '🇩🇪', score: 31500, members: 37, reqTrophies: 0, rankDelta: 2, desc: '2x Elixier Liebhaber & entspannte Testkämpfe 💧' },
+    { id: 'cl_23', name: 'Kronen Jäger DE', badge: '👑', region: 'DE', flag: '🇩🇪', score: 28900, members: 34, reqTrophies: 0, rankDelta: 1, desc: 'Gemeinsam 3-Kronen-Siege & Pass Royale grinden 👑' },
+    { id: 'cl_24', name: 'Drachen Garde', badge: '🐲', region: 'DE', flag: '🇩🇪', score: 25400, members: 31, reqTrophies: 0, rankDelta: 0, desc: 'Anfängerfreundlicher Clan • Hilfsbereit & aktiv 🐲' }
 ];
 
-// Unique additional clanmates per clan so EVERY clan has completely distinct members
-// while ALWAYS including every leaderboard player whose profile belongs to that clan!
+// Unique additional clanmates per clan so EVERY one of the 24 clans has completely distinct,
+// deterministic members (identical on every real player's device!) while ALWAYS including
+// every leaderboard player AND every real player/friend whose profile belongs to that clan!
 const CLAN_EXTRA_MEMBERS = {
     'Nova Esports': [
         { name: 'Nova_Kael', trophies: 7420, donations: 310, avatar: '🌟', mood: 'chill' },
@@ -141,14 +154,35 @@ const CLAN_EXTRA_MEMBERS = {
         { name: 'GipfelStürmer', trophies: 2040, donations: 120, avatar: '🪓', mood: 'cocky' }
     ],
     'Royal Knights DE': [],
+    'München Royals': [
+        { name: 'IsarKönig', trophies: 4920, donations: 310, avatar: '🦁', mood: 'leader' },
+        { name: 'Bavaria_Max', trophies: 4180, donations: 245, avatar: '⚔️', mood: 'strict_co' },
+        { name: 'Servus_Sepp', trophies: 3390, donations: 190, avatar: '🐗', mood: 'chill' },
+        { name: 'Clara_MUC', trophies: 2640, donations: 175, avatar: '👸', mood: 'friendly' },
+        { name: 'BrezelBomber', trophies: 1890, donations: 95, avatar: '💣', mood: 'helpful' }
+    ],
     'Arena Champions': [
         { name: 'Vize_Kira', trophies: 4120, donations: 290, avatar: '⚡', mood: 'strict_co' },
         { name: 'TaktikTobi', trophies: 3290, donations: 195, avatar: '🎯', mood: 'chill' }
+    ],
+    'Madrid Masters': [
+        { name: 'Carlos_CR', trophies: 5120, donations: 295, avatar: '🐂', mood: 'leader' },
+        { name: 'Mateo_Hog', trophies: 4380, donations: 230, avatar: '🐗', mood: 'strict_co' },
+        { name: 'Lucía_Royale', trophies: 3560, donations: 210, avatar: '🔥', mood: 'friendly' },
+        { name: 'Diego_Pekka', trophies: 2790, donations: 140, avatar: '🦾', mood: 'cocky' },
+        { name: 'Elena_Log', trophies: 2120, donations: 165, avatar: '🪵', mood: 'chill' }
     ],
     'P.E.K.K.A Elite': [
         { name: 'Lord_Valkyr', trophies: 5340, donations: 275, avatar: '🗿', mood: 'leader' },
         { name: 'ShadowHexer', trophies: 4210, donations: 210, avatar: '🧙‍♀️', mood: 'strict_co' },
         { name: 'GoblinKing07', trophies: 2180, donations: 85, avatar: '👺', mood: 'cocky' }
+    ],
+    'Hamburg Hafen': [
+        { name: 'Käptn_Jan', trophies: 4650, donations: 280, avatar: '⚓', mood: 'leader' },
+        { name: 'Elbe_Fynn', trophies: 3890, donations: 225, avatar: '⚔️', mood: 'strict_co' },
+        { name: 'Moin_Nele', trophies: 3120, donations: 195, avatar: '👸', mood: 'friendly' },
+        { name: 'Sturm_Ole', trophies: 2480, donations: 145, avatar: '⚡', mood: 'chill' },
+        { name: 'Hafen_Timo', trophies: 1760, donations: 110, avatar: '🛡️', mood: 'helpful' }
     ],
     'Paris Royale': [
         { name: 'Louis_CR', trophies: 4890, donations: 265, avatar: '⚜️', mood: 'strict_co' },
@@ -156,25 +190,102 @@ const CLAN_EXTRA_MEMBERS = {
         { name: 'Théo_Pekka', trophies: 2840, donations: 135, avatar: '🦾', mood: 'salty' },
         { name: 'Camille_Log', trophies: 1950, donations: 160, avatar: '🪵', mood: 'chill' }
     ],
+    'Nordic Vikings': [
+        { name: 'Björn_CR', trophies: 4540, donations: 270, avatar: '🪓', mood: 'leader' },
+        { name: 'Freja_Ice', trophies: 3780, donations: 235, avatar: '❄️', mood: 'strict_co' },
+        { name: 'Sven_Golem', trophies: 3040, donations: 180, avatar: '🗿', mood: 'chill' },
+        { name: 'Astrid_Bow', trophies: 2390, donations: 160, avatar: '🏹', mood: 'friendly' },
+        { name: 'Loki_Zap', trophies: 1820, donations: 115, avatar: '⚡', mood: 'cocky' }
+    ],
+    'Köln Kämpfer': [
+        { name: 'DomRitter', trophies: 4320, donations: 260, avatar: '⚔️', mood: 'leader' },
+        { name: 'Rhein_Lukas', trophies: 3540, donations: 215, avatar: '🛡️', mood: 'strict_co' },
+        { name: 'Kölle_Jule', trophies: 2890, donations: 190, avatar: '✨', mood: 'friendly' },
+        { name: 'Alaaf_Benny', trophies: 2140, donations: 130, avatar: '🔥', mood: 'chill' },
+        { name: 'Tobi_Geist', trophies: 1420, donations: 95, avatar: '👻', mood: 'helpful' }
+    ],
     'London Knights': [
         { name: 'Arthur_UK', trophies: 3420, donations: 250, avatar: '🦁', mood: 'strict_co' },
         { name: 'Oliver_Hog', trophies: 2610, donations: 190, avatar: '🐗', mood: 'chill' },
         { name: 'Emily_Wiz', trophies: 1540, donations: 145, avatar: '🔥', mood: 'friendly' },
         { name: 'Harry_Zap', trophies: 980, donations: 95, avatar: '⚡', mood: 'helpful' }
+    ],
+    'Wien Wächter': [
+        { name: 'Donau_Felix', trophies: 3980, donations: 240, avatar: '🦅', mood: 'leader' },
+        { name: 'Wien_Hannah', trophies: 3250, donations: 205, avatar: '👑', mood: 'strict_co' },
+        { name: 'Servus_Moritz', trophies: 2580, donations: 165, avatar: '🐗', mood: 'chill' },
+        { name: 'Prater_Lina', trophies: 1940, donations: 140, avatar: '👸', mood: 'friendly' },
+        { name: 'Kaiser_Flo', trophies: 1310, donations: 85, avatar: '⚔️', mood: 'helpful' }
+    ],
+    'Rio Royale': [
+        { name: 'Gabriel_BR', trophies: 3820, donations: 255, avatar: '🌴', mood: 'leader' },
+        { name: 'Rafael_Hog', trophies: 3110, donations: 195, avatar: '🐗', mood: 'strict_co' },
+        { name: 'Beatriz_CR', trophies: 2490, donations: 180, avatar: '🔥', mood: 'friendly' },
+        { name: 'Thiago_MK', trophies: 1870, donations: 120, avatar: '🦾', mood: 'cocky' },
+        { name: 'Vitor_Zap', trophies: 1260, donations: 90, avatar: '⚡', mood: 'chill' }
+    ],
+    'Zürich Zapper': [
+        { name: 'Limmat_Noel', trophies: 3640, donations: 235, avatar: '⚡', mood: 'leader' },
+        { name: 'Helvetia_Mia', trophies: 2980, donations: 190, avatar: '❄️', mood: 'strict_co' },
+        { name: 'Züri_Fabio', trophies: 2310, donations: 155, avatar: '🐗', mood: 'chill' },
+        { name: 'Alpen_Sara', trophies: 1720, donations: 130, avatar: '👸', mood: 'friendly' },
+        { name: 'Choco_Tim', trophies: 1180, donations: 80, avatar: '💣', mood: 'helpful' }
+    ],
+    'New York Titans': [
+        { name: 'NYC_Marcus', trophies: 3520, donations: 225, avatar: '🗽', mood: 'leader' },
+        { name: 'Brooklyn_Sam', trophies: 2840, donations: 185, avatar: '⚔️', mood: 'strict_co' },
+        { name: 'Queens_Maya', trophies: 2190, donations: 160, avatar: '🔥', mood: 'friendly' },
+        { name: 'Bronx_Leo', trophies: 1640, donations: 115, avatar: '🦾', mood: 'cocky' },
+        { name: 'Hudson_Eli', trophies: 1090, donations: 85, avatar: '⚡', mood: 'chill' }
+    ],
+    'Elixier Bande': [
+        { name: 'Pumpen_Peter', trophies: 3290, donations: 245, avatar: '💧', mood: 'leader' },
+        { name: 'Cycle_Clara', trophies: 2670, donations: 210, avatar: '❄️', mood: 'strict_co' },
+        { name: 'Wut_Willi', trophies: 2050, donations: 150, avatar: '🪓', mood: 'cocky' },
+        { name: 'Geist_Greta', trophies: 1510, donations: 135, avatar: '👻', mood: 'friendly' },
+        { name: 'Zap_Zeno', trophies: 940, donations: 75, avatar: '⚡', mood: 'helpful' }
+    ],
+    'Kronen Jäger DE': [
+        { name: 'DreiKronen_Kai', trophies: 2960, donations: 220, avatar: '👑', mood: 'leader' },
+        { name: 'Turm_Tanja', trophies: 2340, donations: 185, avatar: '🏰', mood: 'strict_co' },
+        { name: 'Push_Philipp', trophies: 1790, donations: 140, avatar: '🐗', mood: 'chill' },
+        { name: 'Stern_Sina', trophies: 1280, donations: 125, avatar: '✨', mood: 'friendly' },
+        { name: 'Ritter_Rico', trophies: 760, donations: 70, avatar: '🛡️', mood: 'helpful' }
+    ],
+    'Drachen Garde': [
+        { name: 'Inferno_Erik', trophies: 2580, donations: 205, avatar: '🐲', mood: 'leader' },
+        { name: 'BabyDrache_Lia', trophies: 1990, donations: 175, avatar: '🔥', mood: 'strict_co' },
+        { name: 'Lavahund_Mats', trophies: 1460, donations: 130, avatar: '🌋', mood: 'chill' },
+        { name: 'Flügel_Finja', trophies: 980, donations: 110, avatar: '🦇', mood: 'friendly' },
+        { name: 'Funki_Fabi', trophies: 520, donations: 65, avatar: '⚡', mood: 'helpful' }
     ]
 };
 
 /**
  * Builds the exact member roster for any clan so that:
  * 1) EVERY player whose leaderboard profile lists `clanName` is guaranteed to be in that clan.
- * 2) Every clan has its own unique members (never duplicating Royal Knights DE into other clans!).
+ * 2) EVERY real player / friend whose profile lists `clanName` appears in that clan with isRealPlayer=true!
+ * 3) Every clan has its own unique, deterministic members (identical on every player's device!).
  */
 export function getLeaderboardRosterForClan(clanName, extraRealPlayers = []) {
     const targetLower = String(clanName || '').toLowerCase();
     const clanMeta = SEED_LEADERBOARD_CLANS.find(c => c.name.toLowerCase() === targetLower);
     const canonicalName = clanMeta ? clanMeta.name : clanName;
 
-    // 1. Collect all leaderboard players belonging to this clan
+    // 1. Collect all recorded real players & friends who belong to this clan (highest priority!)
+    const fromReal = (extraRealPlayers || [])
+        .filter(p => p && p.name && (p.clanName || '').toLowerCase() === targetLower)
+        .map((p, idx) => ({
+            id: p.id || `cm_real_${idx}_${p.name}`,
+            name: p.name,
+            trophies: Math.max(0, Number(p.trophies) || 0),
+            donations: Math.max(40, Math.round((p.wins || 40) * 0.25)),
+            avatar: '🟢',
+            mood: 'friendly',
+            isRealPlayer: true
+        }));
+
+    // 2. Collect all leaderboard NPC/bot players belonging to this clan
     const fromLeaderboard = SEED_LEADERBOARD_PLAYERS
         .filter(p => (p.clanName || '').toLowerCase() === targetLower)
         .map((p, idx) => ({
@@ -183,44 +294,34 @@ export function getLeaderboardRosterForClan(clanName, extraRealPlayers = []) {
             trophies: p.trophies,
             donations: Math.max(40, Math.round((p.wins || 100) * 0.12)),
             avatar: p.avatar || '⚔️',
-            mood: p.mood || 'friendly'
-        }));
-
-    // 2. Include any recorded real players who belong to this clan
-    const fromReal = (extraRealPlayers || [])
-        .filter(p => (p.clanName || '').toLowerCase() === targetLower)
-        .map((p, idx) => ({
-            id: `cm_real_${idx}_${p.name}`,
-            name: p.name,
-            trophies: p.trophies || 0,
-            donations: 80,
-            avatar: '🟢',
-            mood: 'friendly'
+            mood: p.mood || 'friendly',
+            isRealPlayer: false
         }));
 
     // 3. Add this clan's own unique extra members (dedup by name)
     const extras = (CLAN_EXTRA_MEMBERS[canonicalName] || []).map((m, idx) => ({
         id: `cm_extra_${canonicalName.replace(/\W+/g, '_')}_${idx}`,
-        ...m
+        ...m,
+        isRealPlayer: false
     }));
 
     const seen = new Set();
     const combined = [];
-    for (const m of [...fromLeaderboard, ...fromReal, ...extras]) {
+    for (const m of [...fromReal, ...fromLeaderboard, ...extras]) {
         const k = m.name.toLowerCase();
         if (seen.has(k)) continue;
         seen.add(k);
         combined.push(m);
     }
 
-    // If it's a completely custom unknown clan name, create unique procedural clanmates (not Royal Knights DE!)
+    // If it's a completely custom unknown clan name, create unique deterministic clanmates
     if (combined.length === 0) {
         const prefix = canonicalName.replace(/[^A-Za-z0-9ÄÖÜäöüß]/g, '').slice(0, 6) || 'Arena';
         combined.push(
-            { id: 'cm_gen_1', name: `${prefix}_Chef`, trophies: 3400, donations: 210, avatar: '👑', mood: 'leader' },
-            { id: 'cm_gen_2', name: `${prefix}_Vize`, trophies: 2750, donations: 165, avatar: '⚔️', mood: 'strict_co' },
-            { id: 'cm_gen_3', name: `${prefix}_Pro`, trophies: 2120, donations: 120, avatar: '🔥', mood: 'chill' },
-            { id: 'cm_gen_4', name: `${prefix}_Nova`, trophies: 1580, donations: 95, avatar: '✨', mood: 'friendly' }
+            { id: 'cm_gen_1', name: `${prefix}_Chef`, trophies: 3400, donations: 210, avatar: '👑', mood: 'leader', isRealPlayer: false },
+            { id: 'cm_gen_2', name: `${prefix}_Vize`, trophies: 2750, donations: 165, avatar: '⚔️', mood: 'strict_co', isRealPlayer: false },
+            { id: 'cm_gen_3', name: `${prefix}_Pro`, trophies: 2120, donations: 120, avatar: '🔥', mood: 'chill', isRealPlayer: false },
+            { id: 'cm_gen_4', name: `${prefix}_Nova`, trophies: 1580, donations: 95, avatar: '✨', mood: 'friendly', isRealPlayer: false }
         );
     }
 
@@ -237,7 +338,7 @@ export function getLeaderboardRosterForClan(clanName, extraRealPlayers = []) {
     };
 }
 
-function computePlayerTag(name) {
+export function computePlayerTag(name) {
     let hash = 2166136261;
     const str = String(name || 'NEON');
     for (let i = 0; i < str.length; i++) {
