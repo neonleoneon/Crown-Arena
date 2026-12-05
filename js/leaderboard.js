@@ -45,45 +45,47 @@ function getSeasonCountdownText() {
     return `Saison endet in ${days} T ${hours} Std`;
 }
 
-// Handcrafted Clash Royale–style Global & Local Players (authentic meta decks + mix of real players & bots)
-const SEED_LEADERBOARD_PLAYERS = [
+// Handcrafted Clash Royale–style Global & Local Bot/NPC Players (authentic meta decks)
+// NOTE: All seeded players have isRealPlayer: false — the "🟢 SPIELER" badge is strictly reserved
+// for YOU and genuine real players recorded from Online 1v1 / BroadcastChannel sessions!
+export const SEED_LEADERBOARD_PLAYERS = [
     // Top Global Pro Tier (7000–9200)
-    { id: 'lb_1', tag: '#2PP8Q9YL', name: 'Mohamed Light', region: 'EG', flag: '🇪🇬', trophies: 9180, bestTrophies: 9320, wins: 4820, threeCrowns: 1490, kingLevel: 15, clanName: 'Nova Esports', clanBadge: '🌟', rankDelta: 0, isRealPlayer: false, deckIds: ['miner', 'poison', 'wallbreakers', 'knight', 'ewiz', 'thelog', 'skeletons', 'icespirit'] },
-    { id: 'lb_2', tag: '#8UL9CR2V', name: 'Morten_DE', region: 'DE', flag: '🇩🇪', trophies: 8940, bestTrophies: 9100, wins: 4190, threeCrowns: 1320, kingLevel: 15, clanName: 'SK Gaming DE', clanBadge: '🔥', rankDelta: 2, isRealPlayer: false, deckIds: ['hogrider', 'musketeer', 'icegolem', 'cannon', 'fireball', 'thelog', 'skeletons', 'icespirit'] },
-    { id: 'lb_3', tag: '#9QJ4K8PM', name: 'Ryley CR', region: 'CA', flag: '🇨🇦', trophies: 8790, bestTrophies: 8950, wins: 3940, threeCrowns: 1180, kingLevel: 15, clanName: 'Tribe Gaming', clanBadge: '⚡', rankDelta: -1, isRealPlayer: false, deckIds: ['goblinbarrel', 'princess', 'knight', 'infernotower', 'rocket', 'thelog', 'goblingang', 'icespirit'] },
-    { id: 'lb_4', tag: '#P8V2L9RG', name: 'LucasXGamer', region: 'BR', flag: '🇧🇷', trophies: 8610, bestTrophies: 8740, wins: 3680, threeCrowns: 1210, kingLevel: 15, clanName: 'Nova Esports', clanBadge: '🌟', rankDelta: 1, isRealPlayer: false, deckIds: ['royalgiant', 'fisherman', 'hunter', 'royalghost', 'lightning', 'thelog', 'electrospirit', 'skeletons'] },
-    { id: 'lb_5', tag: '#C9K2M4VY', name: 'Mugi_JP', region: 'JP', flag: '🇯🇵', trophies: 8450, bestTrophies: 8600, wins: 3510, threeCrowns: 1090, kingLevel: 15, clanName: 'Tokyo Crowns', clanBadge: '🏯', rankDelta: -1, isRealPlayer: false, deckIds: ['lavahound', 'balloon', 'babydragon', 'megaminion', 'tombstone', 'fireball', 'zap', 'barbarians'] },
-    { id: 'lb_6', tag: '#Y2R7P8CL', name: 'BigSpin_DE', region: 'DE', flag: '🇩🇪', trophies: 8120, bestTrophies: 8290, wins: 3290, threeCrowns: 1140, kingLevel: 14, clanName: 'SK Gaming DE', clanBadge: '🔥', rankDelta: 3, isRealPlayer: false, deckIds: ['pekka', 'bandit', 'royalghost', 'ewiz', 'magicarcher', 'ramrider', 'poison', 'zap'] },
-    { id: 'lb_7', tag: '#L4P9V2KR', name: 'Ian77', region: 'US', flag: '🇺🇸', trophies: 7860, bestTrophies: 8010, wins: 3110, threeCrowns: 980, kingLevel: 14, clanName: 'Tribe Gaming', clanBadge: '⚡', rankDelta: 0, isRealPlayer: false, deckIds: ['hogrider', 'valkyrie', 'musketeer', 'cannon', 'fireball', 'thelog', 'icespirit', 'skeletons'] },
-    { id: 'lb_8', tag: '#Q7M2R9XN', name: 'GolemKing_KR', region: 'KR', flag: '🇰🇷', trophies: 7540, bestTrophies: 7690, wins: 2890, threeCrowns: 1410, kingLevel: 14, clanName: 'Seoul Legends', clanBadge: '🐉', rankDelta: 1, isRealPlayer: false, deckIds: ['golem', 'nightwitch', 'lumberjack', 'babydragon', 'tornado', 'lightning', 'bomber', 'megaminion'] },
+    { id: 'lb_1', tag: '#2PP8Q9YL', name: 'Mohamed Light', region: 'EG', flag: '🇪🇬', trophies: 9180, bestTrophies: 9320, wins: 4820, threeCrowns: 1490, kingLevel: 15, clanName: 'Nova Esports', clanBadge: '🌟', rankDelta: 0, isRealPlayer: false, avatar: '👑', mood: 'leader', deckIds: ['miner', 'poison', 'wallbreakers', 'knight', 'ewiz', 'thelog', 'skeletons', 'icespirit'] },
+    { id: 'lb_2', tag: '#8UL9CR2V', name: 'Morten_DE', region: 'DE', flag: '🇩🇪', trophies: 8940, bestTrophies: 9100, wins: 4190, threeCrowns: 1320, kingLevel: 15, clanName: 'SK Gaming DE', clanBadge: '🔥', rankDelta: 2, isRealPlayer: false, avatar: '🔥', mood: 'leader', deckIds: ['hogrider', 'musketeer', 'icegolem', 'cannon', 'fireball', 'thelog', 'skeletons', 'icespirit'] },
+    { id: 'lb_3', tag: '#9QJ4K8PM', name: 'Ryley CR', region: 'CA', flag: '🇨🇦', trophies: 8790, bestTrophies: 8950, wins: 3940, threeCrowns: 1180, kingLevel: 15, clanName: 'Tribe Gaming', clanBadge: '⚡', rankDelta: -1, isRealPlayer: false, avatar: '⚡', mood: 'leader', deckIds: ['goblinbarrel', 'princess', 'knight', 'infernotower', 'rocket', 'thelog', 'goblingang', 'icespirit'] },
+    { id: 'lb_4', tag: '#P8V2L9RG', name: 'LucasXGamer', region: 'BR', flag: '🇧🇷', trophies: 8610, bestTrophies: 8740, wins: 3680, threeCrowns: 1210, kingLevel: 15, clanName: 'Nova Esports', clanBadge: '🌟', rankDelta: 1, isRealPlayer: false, avatar: '🎯', mood: 'strict_co', deckIds: ['royalgiant', 'fisherman', 'hunter', 'royalghost', 'lightning', 'thelog', 'electrospirit', 'skeletons'] },
+    { id: 'lb_5', tag: '#C9K2M4VY', name: 'Mugi_JP', region: 'JP', flag: '🇯🇵', trophies: 8450, bestTrophies: 8600, wins: 3510, threeCrowns: 1090, kingLevel: 15, clanName: 'Tokyo Crowns', clanBadge: '🏯', rankDelta: -1, isRealPlayer: false, avatar: '🏯', mood: 'leader', deckIds: ['lavahound', 'balloon', 'babydragon', 'megaminion', 'tombstone', 'fireball', 'zap', 'barbarians'] },
+    { id: 'lb_6', tag: '#Y2R7P8CL', name: 'BigSpin_DE', region: 'DE', flag: '🇩🇪', trophies: 8120, bestTrophies: 8290, wins: 3290, threeCrowns: 1140, kingLevel: 14, clanName: 'SK Gaming DE', clanBadge: '🔥', rankDelta: 3, isRealPlayer: false, avatar: '⚔️', mood: 'strict_co', deckIds: ['pekka', 'bandit', 'royalghost', 'ewiz', 'magicarcher', 'ramrider', 'poison', 'zap'] },
+    { id: 'lb_7', tag: '#L4P9V2KR', name: 'Ian77', region: 'US', flag: '🇺🇸', trophies: 7860, bestTrophies: 8010, wins: 3110, threeCrowns: 980, kingLevel: 14, clanName: 'Tribe Gaming', clanBadge: '⚡', rankDelta: 0, isRealPlayer: false, avatar: '🐗', mood: 'strict_co', deckIds: ['hogrider', 'valkyrie', 'musketeer', 'cannon', 'fireball', 'thelog', 'icespirit', 'skeletons'] },
+    { id: 'lb_8', tag: '#Q7M2R9XN', name: 'GolemKing_KR', region: 'KR', flag: '🇰🇷', trophies: 7540, bestTrophies: 7690, wins: 2890, threeCrowns: 1410, kingLevel: 14, clanName: 'Seoul Legends', clanBadge: '🐉', rankDelta: 1, isRealPlayer: false, avatar: '🗿', mood: 'leader', deckIds: ['golem', 'nightwitch', 'lumberjack', 'babydragon', 'tornado', 'lightning', 'bomber', 'megaminion'] },
 
     // High Ladder / Master Tier (4000–7000)
-    { id: 'lb_9', tag: '#V3K8N2PL', name: 'JoJonas_DE', region: 'DE', flag: '🇩🇪', trophies: 6890, bestTrophies: 7040, wins: 2540, threeCrowns: 890, kingLevel: 14, clanName: 'Berlin Brawlers', clanBadge: '🐻', rankDelta: 2, isRealPlayer: true, deckIds: ['goblingiant', 'sparky', 'darkprince', 'ewiz', 'megaminion', 'zap', 'rage', 'healspirit'] },
-    { id: 'lb_10', tag: '#R8P4J6YC', name: 'xBowMaster', region: 'FR', flag: '🇫🇷', trophies: 6420, bestTrophies: 6580, wins: 2310, threeCrowns: 620, kingLevel: 14, clanName: 'Paris Royale', clanBadge: '⚜️', rankDelta: -2, isRealPlayer: false, deckIds: ['xbow', 'tesla', 'archers', 'knight', 'fireball', 'thelog', 'icespirit', 'skeletons'] },
-    { id: 'lb_11', tag: '#G6T2W9KL', name: 'Meister Yoda', region: 'DE', flag: '🇩🇪', trophies: 5840, bestTrophies: 6010, wins: 1980, threeCrowns: 740, kingLevel: 13, clanName: 'Royal Knights DE', clanBadge: '🛡️', rankDelta: 1, isRealPlayer: false, deckIds: ['pekka', 'wizard', 'hogrider', 'valkyrie', 'ewiz', 'fireball', 'zap', 'skeletons'] },
-    { id: 'lb_12', tag: '#H2N9C4QP', name: 'AlpenKönig', region: 'AT', flag: '🇦🇹', trophies: 5320, bestTrophies: 5490, wins: 1740, threeCrowns: 650, kingLevel: 13, clanName: 'Alpen Royale', clanBadge: '🏔️', rankDelta: 4, isRealPlayer: true, deckIds: ['megaknight', 'ramrider', 'bandit', 'ewiz', 'infernodragon', 'zap', 'poison', 'bats'] },
-    { id: 'lb_13', tag: '#J5L8Q2MR', name: 'Klara_CR', region: 'DE', flag: '🇩🇪', trophies: 4860, bestTrophies: 4990, wins: 1520, threeCrowns: 540, kingLevel: 13, clanName: 'Arena Champions', clanBadge: '👑', rankDelta: 0, isRealPlayer: true, deckIds: ['graveyard', 'bowler', 'icewiz', 'babydragon', 'tornado', 'freeze', 'knight', 'barbarians'] },
-    { id: 'lb_14', tag: '#M9R3P7LV', name: 'Ritter_Julian', region: 'DE', flag: '🇩🇪', trophies: 4410, bestTrophies: 4520, wins: 1390, threeCrowns: 480, kingLevel: 12, clanName: 'Royal Knights DE', clanBadge: '🛡️', rankDelta: -1, isRealPlayer: false, deckIds: ['royalgiant', 'ewiz', 'darkprince', 'babydragon', 'fireball', 'thelog', 'mega_minion', 'electrospirit'] },
-    { id: 'lb_15', tag: '#K4W7V2NP', name: 'ElixierPro', region: 'CH', flag: '🇨🇭', trophies: 3980, bestTrophies: 4120, wins: 1180, threeCrowns: 410, kingLevel: 12, clanName: 'Alpen Royale', clanBadge: '🏔️', rankDelta: 2, isRealPlayer: true, deckIds: ['giant', 'prince', 'darkprince', 'megaminion', 'ewiz', 'fireball', 'zap', 'miner'] },
+    { id: 'lb_9', tag: '#V3K8N2PL', name: 'JoJonas_DE', region: 'DE', flag: '🇩🇪', trophies: 6890, bestTrophies: 7040, wins: 2540, threeCrowns: 890, kingLevel: 14, clanName: 'Berlin Brawlers', clanBadge: '🐻', rankDelta: 2, isRealPlayer: false, avatar: '🐻', mood: 'leader', deckIds: ['goblingiant', 'sparky', 'darkprince', 'ewiz', 'megaminion', 'zap', 'rage', 'healspirit'] },
+    { id: 'lb_10', tag: '#R8P4J6YC', name: 'xBowMaster', region: 'FR', flag: '🇫🇷', trophies: 6420, bestTrophies: 6580, wins: 2310, threeCrowns: 620, kingLevel: 14, clanName: 'Paris Royale', clanBadge: '⚜️', rankDelta: -2, isRealPlayer: false, avatar: '🏹', mood: 'leader', deckIds: ['xbow', 'tesla', 'archers', 'knight', 'fireball', 'thelog', 'icespirit', 'skeletons'] },
+    { id: 'lb_11', tag: '#G6T2W9KL', name: 'Meister Yoda', region: 'DE', flag: '🇩🇪', trophies: 5840, bestTrophies: 6010, wins: 1980, threeCrowns: 740, kingLevel: 13, clanName: 'Royal Knights DE', clanBadge: '🛡️', rankDelta: 1, isRealPlayer: false, avatar: '🧙‍♂️', mood: 'leader', deckIds: ['pekka', 'wizard', 'hogrider', 'valkyrie', 'ewiz', 'fireball', 'zap', 'skeletons'] },
+    { id: 'lb_12', tag: '#H2N9C4QP', name: 'AlpenKönig', region: 'AT', flag: '🇦🇹', trophies: 5320, bestTrophies: 5490, wins: 1740, threeCrowns: 650, kingLevel: 13, clanName: 'Alpen Royale', clanBadge: '🏔️', rankDelta: 4, isRealPlayer: false, avatar: '🏔️', mood: 'leader', deckIds: ['megaknight', 'ramrider', 'bandit', 'ewiz', 'infernodragon', 'zap', 'poison', 'bats'] },
+    { id: 'lb_13', tag: '#J5L8Q2MR', name: 'Klara_CR', region: 'DE', flag: '🇩🇪', trophies: 4860, bestTrophies: 4990, wins: 1520, threeCrowns: 540, kingLevel: 13, clanName: 'Arena Champions', clanBadge: '👑', rankDelta: 0, isRealPlayer: false, avatar: '👑', mood: 'leader', deckIds: ['graveyard', 'bowler', 'icewiz', 'babydragon', 'tornado', 'freeze', 'knight', 'barbarians'] },
+    { id: 'lb_14', tag: '#M9R3P7LV', name: 'Ritter_Julian', region: 'DE', flag: '🇩🇪', trophies: 4410, bestTrophies: 4520, wins: 1390, threeCrowns: 480, kingLevel: 12, clanName: 'Royal Knights DE', clanBadge: '🛡️', rankDelta: -1, isRealPlayer: false, avatar: '⚔️', mood: 'strict_co', deckIds: ['royalgiant', 'ewiz', 'darkprince', 'babydragon', 'fireball', 'thelog', 'megaminion', 'electrospirit'] },
+    { id: 'lb_15', tag: '#K4W7V2NP', name: 'ElixierPro', region: 'CH', flag: '🇨🇭', trophies: 3980, bestTrophies: 4120, wins: 1180, threeCrowns: 410, kingLevel: 12, clanName: 'Alpen Royale', clanBadge: '🏔️', rankDelta: 2, isRealPlayer: false, avatar: '💧', mood: 'strict_co', deckIds: ['giant', 'prince', 'darkprince', 'megaminion', 'ewiz', 'fireball', 'zap', 'miner'] },
 
     // Mid Ladder (1200–3800)
-    { id: 'lb_16', tag: '#P2Y8K5RL', name: 'Lukas_CR', region: 'DE', flag: '🇩🇪', trophies: 3450, bestTrophies: 3560, wins: 980, threeCrowns: 350, kingLevel: 11, clanName: 'Royal Knights DE', clanBadge: '🛡️', rankDelta: 1, isRealPlayer: false, deckIds: ['hogrider', 'musketeer', 'icegolem', 'cannon', 'fireball', 'thelog', 'icespirit', 'skeletons'] },
-    { id: 'lb_17', tag: '#T6M4N8QV', name: 'xX_DarkPekka_Xx', region: 'DE', flag: '🇩🇪', trophies: 2910, bestTrophies: 3040, wins: 820, threeCrowns: 310, kingLevel: 11, clanName: 'P.E.K.K.A Elite', clanBadge: '🦾', rankDelta: -2, isRealPlayer: false, deckIds: ['pekka', 'megaknight', 'sparky', 'wizard', 'rage', 'zap', 'skarmy', 'minions'] },
-    { id: 'lb_18', tag: '#W9J2L4KR', name: 'NikoPlays', region: 'DE', flag: '🇩🇪', trophies: 2480, bestTrophies: 2610, wins: 690, threeCrowns: 245, kingLevel: 10, clanName: 'Berlin Brawlers', clanBadge: '🐻', rankDelta: 3, isRealPlayer: true, deckIds: ['lumberjack', 'balloon', 'freeze', 'babydragon', 'bowler', 'tornado', 'infernodragon', 'barbarians'] },
-    { id: 'lb_19', tag: '#N3Q7P2VC', name: 'MiaRoyale', region: 'DE', flag: '🇩🇪', trophies: 2150, bestTrophies: 2230, wins: 590, threeCrowns: 210, kingLevel: 10, clanName: 'Royal Knights DE', clanBadge: '🛡️', rankDelta: 1, isRealPlayer: false, deckIds: ['princess', 'goblinbarrel', 'valkyrie', 'babydragon', 'skarmy', 'thelog', 'fireball', 'healspirit'] },
-    { id: 'lb_20', tag: '#B8V4K9PL', name: 'ShadowSniper', region: 'GB', flag: '🇬🇧', trophies: 1840, bestTrophies: 1920, wins: 470, threeCrowns: 180, kingLevel: 9, clanName: 'London Knights', clanBadge: '🦁', rankDelta: 0, isRealPlayer: false, deckIds: ['magicarcher', 'miner', 'wallbreakers', 'knight', 'bomber', 'tornado', 'zap', 'bats'] },
-    { id: 'lb_21', tag: '#D7R2M6NY', name: 'Tim_Arena', region: 'DE', flag: '🇩🇪', trophies: 1490, bestTrophies: 1580, wins: 360, threeCrowns: 140, kingLevel: 9, clanName: 'Arena Champions', clanBadge: '👑', rankDelta: 2, isRealPlayer: true, deckIds: ['giant', 'witch', 'minipekka', 'musketeer', 'babydragon', 'fireball', 'arrows', 'skarmy'] },
-    { id: 'lb_22', tag: '#F5P8L2QR', name: 'Sophie_CR', region: 'DE', flag: '🇩🇪', trophies: 1120, bestTrophies: 1190, wins: 280, threeCrowns: 115, kingLevel: 8, clanName: 'P.E.K.K.A Elite', clanBadge: '🦾', rankDelta: -1, isRealPlayer: false, deckIds: ['hogrider', 'valkyrie', 'wizard', 'minions', 'goblinbarrel', 'zap', 'fireball', 'skeletons'] },
+    { id: 'lb_16', tag: '#P2Y8K5RL', name: 'Lukas_CR', region: 'DE', flag: '🇩🇪', trophies: 3450, bestTrophies: 3560, wins: 980, threeCrowns: 350, kingLevel: 11, clanName: 'Royal Knights DE', clanBadge: '🛡️', rankDelta: 1, isRealPlayer: false, avatar: '🐗', mood: 'chill', deckIds: ['hogrider', 'musketeer', 'icegolem', 'cannon', 'fireball', 'thelog', 'icespirit', 'skeletons'] },
+    { id: 'lb_17', tag: '#T6M4N8QV', name: 'xX_DarkPekka_Xx', region: 'DE', flag: '🇩🇪', trophies: 2910, bestTrophies: 3040, wins: 820, threeCrowns: 310, kingLevel: 11, clanName: 'P.E.K.K.A Elite', clanBadge: '🦾', rankDelta: -2, isRealPlayer: false, avatar: '🦾', mood: 'salty', deckIds: ['pekka', 'megaknight', 'sparky', 'wizard', 'rage', 'zap', 'skarmy', 'minions'] },
+    { id: 'lb_18', tag: '#W9J2L4KR', name: 'NikoPlays', region: 'DE', flag: '🇩🇪', trophies: 2480, bestTrophies: 2610, wins: 690, threeCrowns: 245, kingLevel: 10, clanName: 'Berlin Brawlers', clanBadge: '🐻', rankDelta: 3, isRealPlayer: false, avatar: '🎈', mood: 'cocky', deckIds: ['lumberjack', 'balloon', 'freeze', 'babydragon', 'bowler', 'tornado', 'infernodragon', 'barbarians'] },
+    { id: 'lb_19', tag: '#N3Q7P2VC', name: 'MiaRoyale', region: 'DE', flag: '🇩🇪', trophies: 2150, bestTrophies: 2230, wins: 590, threeCrowns: 210, kingLevel: 10, clanName: 'Royal Knights DE', clanBadge: '🛡️', rankDelta: 1, isRealPlayer: false, avatar: '👸', mood: 'friendly', deckIds: ['princess', 'goblinbarrel', 'valkyrie', 'babydragon', 'skarmy', 'thelog', 'fireball', 'healspirit'] },
+    { id: 'lb_20', tag: '#B8V4K9PL', name: 'ShadowSniper', region: 'GB', flag: '🇬🇧', trophies: 1840, bestTrophies: 1920, wins: 470, threeCrowns: 180, kingLevel: 9, clanName: 'London Knights', clanBadge: '🦁', rankDelta: 0, isRealPlayer: false, avatar: '🎯', mood: 'leader', deckIds: ['magicarcher', 'miner', 'wallbreakers', 'knight', 'bomber', 'tornado', 'zap', 'bats'] },
+    { id: 'lb_21', tag: '#D7R2M6NY', name: 'Tim_Arena', region: 'DE', flag: '🇩🇪', trophies: 1490, bestTrophies: 1580, wins: 360, threeCrowns: 140, kingLevel: 9, clanName: 'Arena Champions', clanBadge: '👑', rankDelta: 2, isRealPlayer: false, avatar: '🧙', mood: 'helpful', deckIds: ['giant', 'witch', 'minipekka', 'musketeer', 'babydragon', 'fireball', 'arrows', 'skarmy'] },
+    { id: 'lb_22', tag: '#F5P8L2QR', name: 'Sophie_CR', region: 'DE', flag: '🇩🇪', trophies: 1120, bestTrophies: 1190, wins: 280, threeCrowns: 115, kingLevel: 8, clanName: 'P.E.K.K.A Elite', clanBadge: '🦾', rankDelta: -1, isRealPlayer: false, avatar: '🐲', mood: 'friendly', deckIds: ['hogrider', 'valkyrie', 'wizard', 'minions', 'goblinbarrel', 'zap', 'fireball', 'skeletons'] },
 
-    // Starter & Early Arena Ladder (120–950) — so new players immediately climb past real rivals!
-    { id: 'lb_23', tag: '#S4K9T2VP', name: 'Leon_99', region: 'DE', flag: '🇩🇪', trophies: 860, bestTrophies: 910, wins: 195, threeCrowns: 84, kingLevel: 7, clanName: 'Berlin Brawlers', clanBadge: '🐻', rankDelta: 1, isRealPlayer: true, deckIds: ['prince', 'babydragon', 'valkyrie', 'musketeer', 'skarmy', 'fireball', 'arrows', 'knight'] },
-    { id: 'lb_24', tag: '#Z8N3W5JL', name: 'ValKyrie_Lisa', region: 'DE', flag: '🇩🇪', trophies: 680, bestTrophies: 720, wins: 148, threeCrowns: 62, kingLevel: 6, clanName: 'Royal Knights DE', clanBadge: '🛡️', rankDelta: 0, isRealPlayer: false, deckIds: ['valkyrie', 'giant', 'archers', 'musketeer', 'bomber', 'fireball', 'arrows', 'minipekka'] },
-    { id: 'lb_25', tag: '#Q2L7M9CK', name: 'Rekrut_Ben', region: 'DE', flag: '🇩🇪', trophies: 420, bestTrophies: 460, wins: 92, threeCrowns: 41, kingLevel: 5, clanName: 'Arena Champions', clanBadge: '👑', rankDelta: 2, isRealPlayer: false, deckIds: ['knight', 'archers', 'giant', 'minipekka', 'musketeer', 'fireball', 'arrows', 'goblins'] },
-    { id: 'lb_26', tag: '#X9P2V4RN', name: 'Maxi_Royale', region: 'DE', flag: '🇩🇪', trophies: 240, bestTrophies: 270, wins: 46, threeCrowns: 22, kingLevel: 4, clanName: 'Royal Knights DE', clanBadge: '🛡️', rankDelta: -1, isRealPlayer: true, deckIds: ['knight', 'archers', 'giant', 'minipekka', 'bomber', 'fireball', 'arrows', 'skeletons'] },
-    { id: 'lb_27', tag: '#A4T8J2WP', name: 'Trainer Max', region: 'DE', flag: '🇩🇪', trophies: 90, bestTrophies: 120, wins: 18, threeCrowns: 9, kingLevel: 3, clanName: 'Trainingslager', clanBadge: '🎯', rankDelta: 0, isRealPlayer: false, deckIds: ['knight', 'archers', 'giant', 'minipekka', 'musketeer', 'fireball', 'arrows', 'goblins'] }
+    // Starter & Early Arena Ladder (90–950)
+    { id: 'lb_23', tag: '#S4K9T2VP', name: 'Leon_99', region: 'DE', flag: '🇩🇪', trophies: 860, bestTrophies: 910, wins: 195, threeCrowns: 84, kingLevel: 7, clanName: 'Berlin Brawlers', clanBadge: '🐻', rankDelta: 1, isRealPlayer: false, avatar: '⚔️', mood: 'friendly', deckIds: ['prince', 'babydragon', 'valkyrie', 'musketeer', 'skarmy', 'fireball', 'arrows', 'knight'] },
+    { id: 'lb_24', tag: '#Z8N3W5JL', name: 'ValKyrie_Lisa', region: 'DE', flag: '🇩🇪', trophies: 680, bestTrophies: 720, wins: 148, threeCrowns: 62, kingLevel: 6, clanName: 'Royal Knights DE', clanBadge: '🛡️', rankDelta: 0, isRealPlayer: false, avatar: '🪓', mood: 'helpful', deckIds: ['valkyrie', 'giant', 'archers', 'musketeer', 'bomber', 'fireball', 'arrows', 'minipekka'] },
+    { id: 'lb_25', tag: '#Q2L7M9CK', name: 'Rekrut_Ben', region: 'DE', flag: '🇩🇪', trophies: 420, bestTrophies: 460, wins: 92, threeCrowns: 41, kingLevel: 5, clanName: 'Arena Champions', clanBadge: '👑', rankDelta: 2, isRealPlayer: false, avatar: '🛡️', mood: 'friendly', deckIds: ['knight', 'archers', 'giant', 'minipekka', 'musketeer', 'fireball', 'arrows', 'goblins'] },
+    { id: 'lb_26', tag: '#X9P2V4RN', name: 'Maxi_Royale', region: 'DE', flag: '🇩🇪', trophies: 240, bestTrophies: 270, wins: 46, threeCrowns: 22, kingLevel: 4, clanName: 'Royal Knights DE', clanBadge: '🛡️', rankDelta: -1, isRealPlayer: false, avatar: '💣', mood: 'chill', deckIds: ['knight', 'archers', 'giant', 'minipekka', 'bomber', 'fireball', 'arrows', 'skeletons'] },
+    { id: 'lb_27', tag: '#A4T8J2WP', name: 'Trainer Max', region: 'DE', flag: '🇩🇪', trophies: 90, bestTrophies: 120, wins: 18, threeCrowns: 9, kingLevel: 3, clanName: 'Trainingslager', clanBadge: '🎯', rankDelta: 0, isRealPlayer: false, avatar: '🎯', mood: 'helpful', deckIds: ['knight', 'archers', 'giant', 'minipekka', 'musketeer', 'fireball', 'arrows', 'goblins'] }
 ];
 
-const SEED_LEADERBOARD_CLANS = [
+export const SEED_LEADERBOARD_CLANS = [
     { id: 'cl_1', name: 'Nova Esports', badge: '🌟', region: 'GLOBAL', flag: '🌍', score: 88420, members: 50, reqTrophies: 7000, rankDelta: 0, desc: 'Weltweite Top-Esports-Elite • Aktivität Pflicht!' },
     { id: 'cl_2', name: 'SK Gaming DE', badge: '🔥', region: 'DE', flag: '🇩🇪', score: 84910, members: 49, reqTrophies: 6000, rankDelta: 1, desc: 'Nr. 1 Deutscher Pro-Clan • Clankrieg & Ladder 🔥' },
     { id: 'cl_3', name: 'Tribe Gaming', badge: '⚡', region: 'GLOBAL', flag: '🇺🇸', score: 82350, members: 50, reqTrophies: 6500, rankDelta: -1, desc: 'Top NA & Global Competitive Clash Royale Clan ⚡' },
@@ -97,6 +99,143 @@ const SEED_LEADERBOARD_CLANS = [
     { id: 'cl_11', name: 'Paris Royale', badge: '⚜️', region: 'GLOBAL', flag: '🇫🇷', score: 46800, members: 42, reqTrophies: 1000, rankDelta: 0, desc: 'Clan français actif • Tournois chaque week-end ⚜️' },
     { id: 'cl_12', name: 'London Knights', badge: '🦁', region: 'GLOBAL', flag: '🇬🇧', score: 41300, members: 40, reqTrophies: 500, rankDelta: 1, desc: 'Friendly UK Clashers • Donations & 1v1s 🦁' }
 ];
+
+// Unique additional clanmates per clan so EVERY clan has completely distinct members
+// while ALWAYS including every leaderboard player whose profile belongs to that clan!
+const CLAN_EXTRA_MEMBERS = {
+    'Nova Esports': [
+        { name: 'Nova_Kael', trophies: 7420, donations: 310, avatar: '🌟', mood: 'chill' },
+        { name: 'Nova_Vex', trophies: 6980, donations: 245, avatar: '⚡', mood: 'cocky' },
+        { name: 'Nova_Aria', trophies: 6540, donations: 290, avatar: '🏹', mood: 'friendly' }
+    ],
+    'SK Gaming DE': [
+        { name: 'SK_Jannik', trophies: 7180, donations: 280, avatar: '🛡️', mood: 'chill' },
+        { name: 'SK_Marlon', trophies: 6610, donations: 195, avatar: '🦾', mood: 'salty' },
+        { name: 'SK_Hanna', trophies: 6190, donations: 320, avatar: '👸', mood: 'friendly' }
+    ],
+    'Tribe Gaming': [
+        { name: 'Tribe_Jax', trophies: 7090, donations: 260, avatar: '🔥', mood: 'chill' },
+        { name: 'Tribe_Zoe', trophies: 6520, donations: 305, avatar: '🔮', mood: 'friendly' },
+        { name: 'Tribe_Cole', trophies: 6080, donations: 175, avatar: '⚔️', mood: 'cocky' }
+    ],
+    'Tokyo Crowns': [
+        { name: 'Kenji_CR', trophies: 7310, donations: 315, avatar: '⚔️', mood: 'strict_co' },
+        { name: 'Yuki_Hog', trophies: 6640, donations: 240, avatar: '🐗', mood: 'chill' },
+        { name: 'Sora_Loon', trophies: 5980, donations: 210, avatar: '🎈', mood: 'friendly' },
+        { name: 'Ren_Cycle', trophies: 5420, donations: 165, avatar: '❄️', mood: 'helpful' }
+    ],
+    'Seoul Legends': [
+        { name: 'Minho_PK', trophies: 6780, donations: 295, avatar: '🦾', mood: 'strict_co' },
+        { name: 'Jihoon_CR', trophies: 6120, donations: 225, avatar: '🐉', mood: 'chill' },
+        { name: 'Soojin_Ice', trophies: 5590, donations: 260, avatar: '❄️', mood: 'friendly' },
+        { name: 'Tae_Lava', trophies: 5140, donations: 140, avatar: '🌋', mood: 'salty' }
+    ],
+    'Berlin Brawlers': [
+        { name: 'Bärlin_Paul', trophies: 4210, donations: 270, avatar: '🐻', mood: 'strict_co' },
+        { name: 'SpreeKrieger', trophies: 3140, donations: 185, avatar: '⚔️', mood: 'chill' },
+        { name: 'Kiez_Mila', trophies: 1920, donations: 145, avatar: '✨', mood: 'helpful' }
+    ],
+    'Alpen Royale': [
+        { name: 'Tirol_Flo', trophies: 3210, donations: 230, avatar: '🏔️', mood: 'chill' },
+        { name: 'Zürich_Lea', trophies: 2670, donations: 195, avatar: '👸', mood: 'friendly' },
+        { name: 'GipfelStürmer', trophies: 2040, donations: 120, avatar: '🪓', mood: 'cocky' }
+    ],
+    'Royal Knights DE': [],
+    'Arena Champions': [
+        { name: 'Vize_Kira', trophies: 4120, donations: 290, avatar: '⚡', mood: 'strict_co' },
+        { name: 'TaktikTobi', trophies: 3290, donations: 195, avatar: '🎯', mood: 'chill' }
+    ],
+    'P.E.K.K.A Elite': [
+        { name: 'Lord_Valkyr', trophies: 5340, donations: 275, avatar: '🗿', mood: 'leader' },
+        { name: 'ShadowHexer', trophies: 4210, donations: 210, avatar: '🧙‍♀️', mood: 'strict_co' },
+        { name: 'GoblinKing07', trophies: 2180, donations: 85, avatar: '👺', mood: 'cocky' }
+    ],
+    'Paris Royale': [
+        { name: 'Louis_CR', trophies: 4890, donations: 265, avatar: '⚜️', mood: 'strict_co' },
+        { name: 'Chloé_Royale', trophies: 3760, donations: 220, avatar: '👸', mood: 'friendly' },
+        { name: 'Théo_Pekka', trophies: 2840, donations: 135, avatar: '🦾', mood: 'salty' },
+        { name: 'Camille_Log', trophies: 1950, donations: 160, avatar: '🪵', mood: 'chill' }
+    ],
+    'London Knights': [
+        { name: 'Arthur_UK', trophies: 3420, donations: 250, avatar: '🦁', mood: 'strict_co' },
+        { name: 'Oliver_Hog', trophies: 2610, donations: 190, avatar: '🐗', mood: 'chill' },
+        { name: 'Emily_Wiz', trophies: 1540, donations: 145, avatar: '🔥', mood: 'friendly' },
+        { name: 'Harry_Zap', trophies: 980, donations: 95, avatar: '⚡', mood: 'helpful' }
+    ]
+};
+
+/**
+ * Builds the exact member roster for any clan so that:
+ * 1) EVERY player whose leaderboard profile lists `clanName` is guaranteed to be in that clan.
+ * 2) Every clan has its own unique members (never duplicating Royal Knights DE into other clans!).
+ */
+export function getLeaderboardRosterForClan(clanName, extraRealPlayers = []) {
+    const targetLower = String(clanName || '').toLowerCase();
+    const clanMeta = SEED_LEADERBOARD_CLANS.find(c => c.name.toLowerCase() === targetLower);
+    const canonicalName = clanMeta ? clanMeta.name : clanName;
+
+    // 1. Collect all leaderboard players belonging to this clan
+    const fromLeaderboard = SEED_LEADERBOARD_PLAYERS
+        .filter(p => (p.clanName || '').toLowerCase() === targetLower)
+        .map((p, idx) => ({
+            id: `cm_${p.id}_${idx}`,
+            name: p.name,
+            trophies: p.trophies,
+            donations: Math.max(40, Math.round((p.wins || 100) * 0.12)),
+            avatar: p.avatar || '⚔️',
+            mood: p.mood || 'friendly'
+        }));
+
+    // 2. Include any recorded real players who belong to this clan
+    const fromReal = (extraRealPlayers || [])
+        .filter(p => (p.clanName || '').toLowerCase() === targetLower)
+        .map((p, idx) => ({
+            id: `cm_real_${idx}_${p.name}`,
+            name: p.name,
+            trophies: p.trophies || 0,
+            donations: 80,
+            avatar: '🟢',
+            mood: 'friendly'
+        }));
+
+    // 3. Add this clan's own unique extra members (dedup by name)
+    const extras = (CLAN_EXTRA_MEMBERS[canonicalName] || []).map((m, idx) => ({
+        id: `cm_extra_${canonicalName.replace(/\W+/g, '_')}_${idx}`,
+        ...m
+    }));
+
+    const seen = new Set();
+    const combined = [];
+    for (const m of [...fromLeaderboard, ...fromReal, ...extras]) {
+        const k = m.name.toLowerCase();
+        if (seen.has(k)) continue;
+        seen.add(k);
+        combined.push(m);
+    }
+
+    // If it's a completely custom unknown clan name, create unique procedural clanmates (not Royal Knights DE!)
+    if (combined.length === 0) {
+        const prefix = canonicalName.replace(/[^A-Za-z0-9ÄÖÜäöüß]/g, '').slice(0, 6) || 'Arena';
+        combined.push(
+            { id: 'cm_gen_1', name: `${prefix}_Chef`, trophies: 3400, donations: 210, avatar: '👑', mood: 'leader' },
+            { id: 'cm_gen_2', name: `${prefix}_Vize`, trophies: 2750, donations: 165, avatar: '⚔️', mood: 'strict_co' },
+            { id: 'cm_gen_3', name: `${prefix}_Pro`, trophies: 2120, donations: 120, avatar: '🔥', mood: 'chill' },
+            { id: 'cm_gen_4', name: `${prefix}_Nova`, trophies: 1580, donations: 95, avatar: '✨', mood: 'friendly' }
+        );
+    }
+
+    // Sort by trophies descending and assign authentic Clash Royale roles
+    combined.sort((a, b) => b.trophies - a.trophies);
+    const members = combined.map((m, idx) => ({
+        ...m,
+        role: idx === 0 ? 'Anführer' : (idx === 1 ? 'Vize-Anführer' : (idx === 2 ? 'Ältester' : 'Mitglied'))
+    }));
+
+    return {
+        desc: clanMeta ? clanMeta.desc : `Aktiver Clan „${canonicalName}“ • Spenden, Chat & 1v1 Testkämpfe! 🛡️`,
+        members
+    };
+}
 
 function computePlayerTag(name) {
     let hash = 2166136261;
@@ -452,7 +591,9 @@ export function attachLeaderboardMethods(ClashGame) {
                                 </div>
                             </div>
                         `;
-                    }).join('');
+                    }).join('') + (this.leaderboardFilter === 'real' && filtered.length <= 1
+                        ? `<div class="rounded-2xl p-3 bg-emerald-950/50 border border-emerald-400/35 text-center text-[11px] font-bold text-emerald-200 mt-1">🌐 Spiele ein <b>Online 1v1</b> gegen echte Freunde — jeder echte Gegner erscheint automatisch hier als <b>🟢 SPIELER</b>!</div>`
+                        : '');
                 }
 
                 // Sticky My Rank Footer

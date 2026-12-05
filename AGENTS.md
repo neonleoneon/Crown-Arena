@@ -65,7 +65,7 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-05 — `v1.0.17`)
+## 4. Current Status (Last Updated: 2026-12-05 — `v1.0.18`)
 - **Completed**:
   - Confirmed live GitHub Pages build working cleanly.
   - Refactored the 9,169-line single-file `index.html` monolith into zero-build ES modules (`styles/main.css` + 16 files under `js/`).
@@ -76,11 +76,10 @@
   - Overhauled **Loading Jingle, Per-Card Sounds/Voice Lines & Audio Unlock** (`v1.0.4`, `js/audio.js`, `js/card-audio.js`, `js/game-core.js`, `js/battle.js`, `index.html`): synchronous iOS/desktop unlock, ~5.45s loading screen, ~2.1s C-major loading jingle, bespoke spawn SFX + formant vocalizations + German voice lines for all cards, Card Detail `🔊 Sound` preview, and Profile `🗣️ Stimmen: AN/AUS` toggle.
   - Upgraded to **Real-Game-Style Orchestral Main Menu Theme & Web Audio Foley DSP Match SFX** (`v1.0.5`, `js/audio.js`, `js/battle.js`): G-major/E-minor orchestral main menu theme, native Web Audio foley DSP engine with stereo lane panning, pitch jitter, Elixir drop bloop, King Tower wake-up, crowd cheers, and combat/impact foley.
   - Fixed **Tower HP Balancing** (`v1.0.6`, `js/battle.js`): fixed fair tournament-standard tower stats (**3025 HP** Princess Towers, **4824 HP** King Towers, **109** damage) regardless of card upgrades.
-  - Added **11 Iconic New Cards** (`v1.0.7`), built **Real 3D WebGL Match Graphics** (`v1.0.8`), polished **3D Lighting, PBR Textures & Volumetric Spells** (`v1.0.9`), audited **Clash Royale Parity + 75° Top-Down 3D Camera** (`v1.0.10`), rebuilt **Accurate Iconic 3D Models + Fast Under-Bridge Miner Tunneling** (`v1.0.11`), added **4 1-Elixir Cycle Cards** (`v1.0.12`), upgraded **All 3D Shot Models & Vivid Purple-Pink Rage Pool** (`v1.0.13`), expanded to **70 Total Cards + Full 70-Card 3D Model Audit & Overhaul** (`v1.0.14`), built **Living Clan AI + Autonomous Dialogs** (`v1.0.15`), and upgraded to **Free Zero-Key 3-Tier Live LLM Clan AI** (`v1.0.16`).
-  - Built **Clash Royale–Style Leaderboards (`Bestenlisten`) Menu** (`v1.0.17`, `js/leaderboard.js`, `js/main.js`, `js/battle.js`, `js/multiplayer.js`, `index.html`):
-    - **4 Full Leaderboard Tabs**: `🌍 Spieler` (Global), `🇩🇪 Lokal` (DACH), `🛡️ Clans` (Global), and `👑 DE Clans` (Local) accessible from the golden **`🏆`** button in the lobby top bar.
-    - **Bots + Real Players Together**: Combines 27 trophy-ladder players & 12 Clans (spanning 90–9,180 🏆) with live real players captured automatically from Online 1v1 PeerJS matches & `BroadcastChannel` (`🟢 SPIELER` badge) plus the player's own live rank (`DU` highlight + sticky **"Dein Rang"** footer with trophy gap to next rank & `📍 Zu mir` jump).
-    - **Full Clash Royale Functions**: Monthly season countdown timer, live search (`Spieler, Tag oder Clan`), `Alle` / `🟢 Echte Spieler` / `🛡️ Mein Clan` filters, rank podium badges (`🥇`/`🥈`/`🥉`) & movement arrows (`▲`/`▼`), **Player Profile Inspector** (Tag, King Level, Rekord, Siege, 3-Kronen, Favorite Card, full 8-card meta deck with avg Elixir), one-tap **`📋 Deck kopieren`**, one-tap **`⚔️ 1v1 Testkampf`** against that player's exact 8-card deck, and one-tap **`BEITRETEN`** on Clan leaderboards.
+  - Added **11 Iconic New Cards** (`v1.0.7`), built **Real 3D WebGL Match Graphics** (`v1.0.8`), polished **3D Lighting, PBR Textures & Volumetric Spells** (`v1.0.9`), audited **Clash Royale Parity + 75° Top-Down 3D Camera** (`v1.0.10`), rebuilt **Accurate Iconic 3D Models + Fast Under-Bridge Miner Tunneling** (`v1.0.11`), added **4 1-Elixir Cycle Cards** (`v1.0.12`), upgraded **All 3D Shot Models & Vivid Purple-Pink Rage Pool** (`v1.0.13`), expanded to **70 Total Cards + Full 70-Card 3D Model Audit & Overhaul** (`v1.0.14`), built **Living Clan AI + Autonomous Dialogs** (`v1.0.15`), upgraded to **Free Zero-Key 3-Tier Live LLM Clan AI** (`v1.0.16`), and built **Clash Royale–Style Leaderboards (`Bestenlisten`)** (`v1.0.17`).
+  - Fixed **Honest Real-Player Badges & Unified Per-Clan Rosters** (`v1.0.18`, `js/leaderboard.js`, `js/clan.js`):
+    - Removed `isRealPlayer: true` from all 27 seeded bot profiles so the **`🟢 SPIELER`** badge and **`🟢 Echte Spieler`** filter strictly show ONLY you and genuine real human players captured from Online 1v1 PeerJS / `BroadcastChannel` sessions (with a clear tip banner explaining how real players appear).
+    - Added single-source-of-truth `getLeaderboardRosterForClan()` shared between `js/leaderboard.js` and `js/clan.js`: every one of the 12 clans now has its own **100% unique member roster**, and every player whose leaderboard profile belongs to a clan (e.g. `JoJonas_DE`, `NikoPlays`, `Leon_99` in `Berlin Brawlers`; `Mohamed Light`, `LucasXGamer` in `Nova Esports`) is guaranteed to be inside that clan when you join it.
 
 ---
 

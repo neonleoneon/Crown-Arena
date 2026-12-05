@@ -1,6 +1,7 @@
 import { sfx } from './audio.js';
 import { CARD_DEFS, GRID_W, GRID_H } from './cards.js';
 import { generateLivingClanConversation, generateAutonomousClanEvent, fetchFreeLiveClanAI } from './clan-ai.js';
+import { getLeaderboardRosterForClan } from './leaderboard.js';
 
 export function attachClanMethods(ClashGame) {
     Object.assign(ClashGame.prototype, {
@@ -18,54 +19,23 @@ export function attachClanMethods(ClashGame) {
     getClanRosterPreset(name, isFounder) {
         const pName = this.playerName || '• NEON •';
         if (isFounder) {
+            const prefix = String(name || 'Clan').replace(/[^A-Za-z0-9ÄÖÜäöüß]/g, '').slice(0, 6) || 'Clan';
             return {
                 desc: `Gegründet von ${pName} • Alle sind willkommen! 👑`,
                 members: [
                     { id: 'me', name: pName, role: 'Anführer', trophies: this.trophies, donations: 0, avatar: '🐔', mood: 'player', isPlayer: true },
-                    { id: 'f_1', name: 'Rekrut_Ben', role: 'Mitglied', trophies: 420, donations: 12, avatar: '⚔️', mood: 'helpful' },
-                    { id: 'f_2', name: 'ValKyrie_Lisa', role: 'Mitglied', trophies: 680, donations: 24, avatar: '🪓', mood: 'friendly' }
+                    { id: 'f_1', name: `${prefix}_Finn`, role: 'Mitglied', trophies: 460, donations: 14, avatar: '⚔️', mood: 'helpful' },
+                    { id: 'f_2', name: `${prefix}_Emilia`, role: 'Mitglied', trophies: 710, donations: 28, avatar: '🪓', mood: 'friendly' }
                 ]
             };
         }
 
-        const presets = {
-            'Royal Knights DE': {
-                desc: 'Deutscher Traditions-Clan • Freundlich, aktiv & spendenstark! 🛡️',
-                members: [
-                    { id: 'rk_1', name: 'Meister Yoda', role: 'Anführer', trophies: 4820, donations: 310, avatar: '🧙‍♂️', mood: 'leader' },
-                    { id: 'rk_2', name: 'Ritter_Julian', role: 'Vize-Anführer', trophies: 4190, donations: 245, avatar: '⚔️', mood: 'strict_co' },
-                    { id: 'rk_3', name: 'Lukas_CR', role: 'Ältester', trophies: 3450, donations: 180, avatar: '🐗', mood: 'chill' },
-                    { id: 'rk_4', name: 'xX_DarkPekka_Xx', role: 'Mitglied', trophies: 2910, donations: 35, avatar: '🦾', mood: 'salty' },
-                    { id: 'rk_5', name: 'MiaRoyale', role: 'Mitglied', trophies: 2150, donations: 120, avatar: '👸', mood: 'friendly' }
-                ]
-            },
-            'Arena Champions': {
-                desc: 'Nur echte Taktiker & Testkampf-Profis • Respektiert die Ränge! 🏆',
-                members: [
-                    { id: 'ac_1', name: 'King_Aurelius', role: 'Anführer', trophies: 6150, donations: 410, avatar: '👑', mood: 'leader' },
-                    { id: 'ac_2', name: 'Vize_Kira', role: 'Vize-Anführer', trophies: 5480, donations: 290, avatar: '⚡', mood: 'strict_co' },
-                    { id: 'ac_3', name: 'TaktikTobi', role: 'Ältester', trophies: 4720, donations: 195, avatar: '🎯', mood: 'chill' },
-                    { id: 'ac_4', name: 'NoMercy_99', role: 'Mitglied', trophies: 3890, donations: 40, avatar: '🔥', mood: 'cocky' },
-                    { id: 'ac_5', name: 'Lena_Sparky', role: 'Mitglied', trophies: 3120, donations: 150, avatar: '🔮', mood: 'friendly' }
-                ]
-            },
-            'P.E.K.K.A Elite': {
-                desc: 'Hartes Training, 1v1 Duelle & Clankrieg • Kein Platz für Schwäche! 🔥',
-                members: [
-                    { id: 'pe_1', name: 'Lord_Valkyr', role: 'Anführer', trophies: 5340, donations: 275, avatar: '🗿', mood: 'leader' },
-                    { id: 'pe_2', name: 'ShadowHexer', role: 'Vize-Anführer', trophies: 4610, donations: 210, avatar: '🧙‍♀️', mood: 'strict_co' },
-                    { id: 'pe_3', name: 'GolemBreaker', role: 'Ältester', trophies: 3980, donations: 165, avatar: '🦍', mood: 'cocky' },
-                    { id: 'pe_4', name: 'GoblinKing07', role: 'Mitglied', trophies: 2740, donations: 55, avatar: '👺', mood: 'salty' },
-                    { id: 'pe_5', name: 'Sina_Drache', role: 'Mitglied', trophies: 2390, donations: 130, avatar: '🐲', mood: 'friendly' }
-                ]
-            }
-        };
-
-        const chosen = presets[name] || presets['Royal Knights DE'];
+        const recordedReal = typeof this.loadRecordedRealPlayers === 'function' ? this.loadRecordedRealPlayers() : [];
+        const roster = getLeaderboardRosterForClan(name, recordedReal);
         return {
-            desc: chosen.desc,
+            desc: roster.desc,
             members: [
-                ...chosen.members,
+                ...roster.members.filter(m => m.name.toLowerCase() !== pName.toLowerCase()),
                 { id: 'me', name: pName, role: 'Mitglied', trophies: this.trophies, donations: 0, avatar: '🐔', mood: 'player', isPlayer: true }
             ]
         };

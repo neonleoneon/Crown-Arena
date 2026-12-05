@@ -146,7 +146,13 @@ class CrownArenaTests(unittest.TestCase):
                 g.savePlayerName();
                 g.closeProfileModal();
 
-                // Leaderboards (Bestenlisten): Global/Local Players & Clans, real-player sync, profile inspect & deck copy
+                // Leaderboards (Bestenlisten): Verify ZERO fake real-player badges initially,
+                // then real-player sync, 4 tabs, profile inspect, deck copy, and unique Clan rosters!
+                g.openLeaderboardModal('global_players');
+                g.setLeaderboardFilter('real');
+                const realBeforeRecord = g.buildLeaderboardPlayers('global').filter(p => p.isRealPlayer || p.isMe).length;
+                g.setLeaderboardFilter('all');
+
                 g.recordRealPlayerOnLeaderboard({
                     name: 'RealFriend_DE',
                     trophies: 3200,
@@ -154,12 +160,12 @@ class CrownArenaTests(unittest.TestCase):
                     kingLevel: 11,
                     deckIds: ['hogrider', 'musketeer', 'icegolem', 'cannon', 'fireball', 'thelog', 'skeletons', 'icespirit']
                 }, true);
-                g.openLeaderboardModal('global_players');
+                g.renderLeaderboard();
                 const globalCount = document.querySelectorAll('#leaderboard-list > div').length;
                 g.switchLeaderboardTab('local_players');
                 const localCount = document.querySelectorAll('#leaderboard-list > div').length;
                 g.setLeaderboardFilter('real');
-                const realOnlyCount = document.querySelectorAll('#leaderboard-list > div').length;
+                const realAfterRecord = g.buildLeaderboardPlayers('global').filter(p => p.isRealPlayer || p.isMe).length;
                 g.setLeaderboardFilter('all');
                 g.switchLeaderboardTab('global_clans');
                 const clanCount = document.querySelectorAll('#leaderboard-list > div').length;
@@ -169,6 +175,13 @@ class CrownArenaTests(unittest.TestCase):
                 const inspectorVisible = !document.getElementById('leaderboard-player-modal').classList.contains('hidden');
                 g.copyLeaderboardDeck('lb_1');
                 g.closeLeaderboardModal();
+
+                // Verify joining Berlin Brawlers vs Nova Esports loads their exact matching members
+                g.joinClan('Berlin Brawlers', false);
+                const berlinMembers = g.clanMembers.map(m => m.name);
+                g.joinClan('Nova Esports', false);
+                const novaMembers = g.clanMembers.map(m => m.name);
+                g.leaveClan(true);
 
                 g.switchTab('battle');
                 return {
@@ -182,9 +195,12 @@ class CrownArenaTests(unittest.TestCase):
                     hasReload: typeof g.forceReloadApp === 'function',
                     globalCount,
                     localCount,
-                    realOnlyCount,
+                    realBeforeRecord,
+                    realAfterRecord,
                     clanCount,
                     inspectorVisible,
+                    berlinMembers,
+                    novaMembers,
                 };
             }""")
 
@@ -198,9 +214,17 @@ class CrownArenaTests(unittest.TestCase):
             self.assertTrue(result["hasReload"])
             self.assertGreaterEqual(result["globalCount"], 25)
             self.assertGreaterEqual(result["localCount"], 10)
-            self.assertGreaterEqual(result["realOnlyCount"], 2)
+            self.assertEqual(result["realBeforeRecord"], 1, "No seeded bots should have isRealPlayer=true")
+            self.assertEqual(result["realAfterRecord"], 2)
             self.assertGreaterEqual(result["clanCount"], 10)
             self.assertTrue(result["inspectorVisible"])
+            self.assertIn("JoJonas_DE", result["berlinMembers"])
+            self.assertIn("NikoPlays", result["berlinMembers"])
+            self.assertIn("Leon_99", result["berlinMembers"])
+            self.assertNotIn("Meister Yoda", result["berlinMembers"])
+            self.assertIn("Mohamed Light", result["novaMembers"])
+            self.assertIn("LucasXGamer", result["novaMembers"])
+            self.assertNotIn("JoJonas_DE", result["novaMembers"])
             self._assert_clean(errors, failed_local)
         finally:
             if owns:
