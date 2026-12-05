@@ -1360,6 +1360,68 @@ class CrownArenaTests(unittest.TestCase):
             if owns:
                 ctx.close()
 
+    def test_first_time_welcome_name_modal(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            res = page.evaluate("""() => {
+                const g = window.game;
+                const initialSetupDone = g.hasCompletedNameSetup;
+
+                // Trigger loading screen dismissal like a real first-time user
+                const opened = g.maybeShowWelcomeNameModal();
+                const modalVisible = !document.getElementById('welcome-name-modal').classList.contains('hidden');
+
+                // Test random name suggestion button
+                const suggested = g.suggestRandomPlayerName();
+
+                // Enter a custom name and submit
+                const input = document.getElementById('welcome-name-input');
+                input.value = 'MaxArena99';
+                const saved = g.completeWelcomeNameSetup(false);
+                const modalHiddenAfter = document.getElementById('welcome-name-modal').classList.contains('hidden');
+                const hudName = document.getElementById('hud-player-name').textContent;
+
+                // Calling maybeShowWelcomeNameModal again should NOT reopen it
+                const reopened = g.maybeShowWelcomeNameModal();
+
+                return {
+                    initialSetupDone,
+                    opened,
+                    modalVisible,
+                    suggestedValid: typeof suggested === 'string' && suggested.length >= 4 && suggested !== '• NEON •',
+                    saved,
+                    modalHiddenAfter,
+                    hudName,
+                    reopened,
+                };
+            }""")
+
+            self.assertFalse(res["initialSetupDone"])
+            self.assertTrue(res["opened"])
+            self.assertTrue(res["modalVisible"])
+            self.assertTrue(res["suggestedValid"])
+            self.assertTrue(res["saved"])
+            self.assertTrue(res["modalHiddenAfter"])
+            self.assertEqual(res["hudName"], "MaxArena99")
+            self.assertFalse(res["reopened"])
+
+            # Reload and verify name + hasCompletedNameSetup persisted (never prompts again)
+            page.reload(wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_function("() => window.game != null", timeout=20000)
+            after_reload = page.evaluate("""() => ({
+                playerName: window.game.playerName,
+                hasCompletedNameSetup: window.game.hasCompletedNameSetup,
+                wouldReopen: window.game.maybeShowWelcomeNameModal(),
+            })""")
+            self.assertEqual(after_reload["playerName"], "MaxArena99")
+            self.assertTrue(after_reload["hasCompletedNameSetup"])
+            self.assertFalse(after_reload["wouldReopen"])
+
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()

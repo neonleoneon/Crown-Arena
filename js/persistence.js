@@ -83,11 +83,23 @@ export function setupCloudAndMultiplayer() {
         if (Array.isArray(data.battleLog)) {
             window.game.battleLog = data.battleLog.slice(0, 30);
         }
+        if (typeof data.hasCompletedNameSetup === 'boolean') {
+            window.game.hasCompletedNameSetup = data.hasCompletedNameSetup;
+        } else if (
+            (typeof data.playerName === 'string' && data.playerName.trim() && data.playerName.trim() !== '• NEON •') ||
+            (typeof data.trophies === 'number' && data.trophies > 0) ||
+            (typeof data.gold === 'number' && data.gold > 0) ||
+            Boolean(data.clanName) ||
+            (Array.isArray(data.battleLog) && data.battleLog.length > 0)
+        ) {
+            window.game.hasCompletedNameSetup = true;
+        }
         return true;
     };
 
     const buildPayload = () => ({
         playerName: window.game.playerName,
+        hasCompletedNameSetup: Boolean(window.game.hasCompletedNameSetup),
         gold: window.game.gold,
         gems: window.game.gems,
         trophies: window.game.trophies,

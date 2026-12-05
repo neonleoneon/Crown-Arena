@@ -33,6 +33,7 @@ export class ClashGame {
 
         // Lobby Resources & Customizable 8-Card Deck (Starts at 0!)
         this.playerName = '• NEON •';
+        this.hasCompletedNameSetup = false;
         this.gold = 0;
         this.gems = 0;
         this.trophies = 0;
@@ -279,7 +280,83 @@ export class ClashGame {
         setTimeout(() => {
             screen.classList.add('hidden');
             startMenuSongIfReady();
+            this.maybeShowWelcomeNameModal();
         }, 460);
+    }
+
+    maybeShowWelcomeNameModal() {
+        if (this.hasCompletedNameSetup || this.running) return false;
+        const modal = document.getElementById('welcome-name-modal');
+        if (!modal) return false;
+        const input = document.getElementById('welcome-name-input');
+        const err = document.getElementById('welcome-name-error');
+        if (err) err.classList.add('hidden');
+        if (input) {
+            input.value = (this.playerName && this.playerName !== '• NEON •') ? this.playerName : '';
+            setTimeout(() => {
+                try { input.focus(); } catch (e) {}
+            }, 60);
+        }
+        modal.classList.remove('hidden');
+        return true;
+    }
+
+    suggestRandomPlayerName() {
+        const prefixes = [
+            'KronenJäger', 'BlitzKönig', 'ArenaMeister', 'GoldRitter',
+            'FeuerMagier', 'DrachenLord', 'SchattenPrinz', 'TitanKrieger',
+            'DonnerHeld', 'EisKönigin', 'SturmRitter', 'PhönixAce',
+            'KlingenFuchs', 'KönigsWache', 'SternenRitter', 'NovaChampion'
+        ];
+        const pick = prefixes[Math.floor(Math.random() * prefixes.length)];
+        const suffix = Math.floor(10 + Math.random() * 89);
+        const generated = `${pick}${suffix}`.slice(0, 16);
+        const input = document.getElementById('welcome-name-input');
+        const err = document.getElementById('welcome-name-error');
+        if (err) err.classList.add('hidden');
+        if (input) {
+            input.value = generated;
+            input.focus();
+        }
+        return generated;
+    }
+
+    completeWelcomeNameSetup(useRandomFallback = false) {
+        const input = document.getElementById('welcome-name-input');
+        const err = document.getElementById('welcome-name-error');
+        let raw = input ? input.value.trim() : '';
+        if (useRandomFallback && raw.length < 2) {
+            raw = this.suggestRandomPlayerName();
+        }
+        if (raw.length < 2) {
+            if (err) {
+                err.textContent = 'Bitte gib mindestens 2 Zeichen ein (oder tippe auf 🎲 Zufallsname).';
+                err.classList.remove('hidden');
+            }
+            sfx.playError();
+            return false;
+        }
+        if (err) err.classList.add('hidden');
+        const oldName = this.playerName;
+        this.playerName = raw.slice(0, 16);
+        this.hasCompletedNameSetup = true;
+
+        const me = this.getMyClanMember ? this.getMyClanMember() : null;
+        if (me) me.name = this.playerName;
+        if (Array.isArray(this.clanFeed) && oldName && oldName !== this.playerName) {
+            this.clanFeed.forEach(item => {
+                if (item.sender === oldName) item.sender = this.playerName;
+                if (item.challenger === oldName) item.challenger = this.playerName;
+            });
+        }
+
+        const modal = document.getElementById('welcome-name-modal');
+        if (modal) modal.classList.add('hidden');
+        this.updateLobbyUI();
+        this.syncMyProfileToCloud?.(true);
+        sfx.playTowerDestroy();
+        this.showToast(`Willkommen, ${this.playerName}! 👑`);
+        return true;
     }
 
     // --- LOBBY NAVIGATION, CLAN HUB & ONLINE 1v1 MULTIPLAYER ---
@@ -339,6 +416,7 @@ export class ClashGame {
         }
         const oldName = this.playerName;
         this.playerName = raw;
+        this.hasCompletedNameSetup = true;
 
         // Update player's name in clan roster and feed if currently in a clan
         const me = this.getMyClanMember();
