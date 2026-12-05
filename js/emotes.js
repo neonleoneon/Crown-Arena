@@ -98,13 +98,20 @@ export const EMOTE_QUICK_TEXTS = [
     'Hoppla!'
 ];
 
+let _fallbackEmoteCtx = null;
+
 function getAudioContextSafe() {
     if (!sfx || !sfx.enabled) return null;
     try {
         sfx.unlockAudioSync();
-        const raw = typeof sfx._getRawCtx === 'function'
-            ? sfx._getRawCtx()
-            : (window.Tone && Tone.context && Tone.context.rawContext ? Tone.context.rawContext : null);
+        let raw = (window.Tone && Tone.context && Tone.context.rawContext) ? Tone.context.rawContext : null;
+        if (!raw) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) {
+                if (!_fallbackEmoteCtx) _fallbackEmoteCtx = new Ctx();
+                raw = _fallbackEmoteCtx;
+            }
+        }
         if (raw && raw.state === 'suspended' && typeof raw.resume === 'function') {
             raw.resume().catch(() => {});
         }
@@ -118,128 +125,177 @@ export function playEmoteSound(emoteId, isText = false) {
     const ctx = getAudioContextSafe();
     if (!ctx) return false;
 
-    const now = ctx.currentTime + 0.01;
-    const master = ctx.createGain();
-    master.gain.setValueAtTime(0.32, now);
-    master.connect(ctx.destination);
+    const now = ctx.currentTime + 0.008;
 
-    const toneNote = (type, fStart, fEnd, startOffset, dur, vol = 0.45, filterFreq = 0) => {
+    // Loud, clear master bus with gentle limiter so emotes cut cleanly over battle SFX without clipping
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.92, now);
+
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.setValueAtTime(-4, now);
+    limiter.knee.setValueAtTime(6, now);
+    limiter.ratio.setValueAtTime(10, now);
+    limiter.attack.setValueAtTime(0.003, now);
+    limiter.release.setValueAtTime(0.12, now);
+
+    master.connect(limiter);
+    limiter.connect(ctx.destination);
+
+    // Clear harmonic tone helper (blends dry body + optional bright resonant formant so it's never muffled)
+    const toneNote = (type, fStart, fEnd, startOffset, dur, vol = 0.72, formantFreq = 0, vibratoHz = 0) => {
+        const t0 = now + startOffset;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = type;
-        osc.frequency.setValueAtTime(fStart, now + startOffset);
+        osc.frequency.setValueAtTime(Math.max(40, fStart), t0);
         if (fEnd && fEnd !== fStart) {
-            osc.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), now + startOffset + dur);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), t0 + dur);
         }
-        gain.gain.setValueAtTime(0.0001, now + startOffset);
-        gain.gain.linearRampToValueAtTime(vol, now + startOffset + Math.min(0.025, dur * 0.25));
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + dur);
 
-        if (filterFreq > 0) {
-            const flt = ctx.createBiquadFilter();
-            flt.type = 'bandpass';
-            flt.frequency.setValueAtTime(filterFreq, now + startOffset);
-            flt.Q.setValueAtTime(3.2, now + startOffset);
-            osc.connect(flt);
-            flt.connect(gain);
+        if (vibratoHz > 0) {
+            const lfo = ctx.createOscillator();
+            const lfoGain = ctx.createGain();
+            lfo.frequency.setValueAtTime(vibratoHz, t0);
+            lfoGain.gain.setValueAtTime(Math.max(8, fStart * 0.04), t0);
+            lfo.connect(lfoGain);
+            lfoGain.connect(osc.frequency);
+            lfo.start(t0);
+            lfo.stop(t0 + dur + 0.03);
+        }
+
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.018, dur * 0.2));
+        gain.gain.setValueAtTime(vol * 0.92, t0 + dur * 0.65);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+        if (formantFreq > 0) {
+            // Peaking boost (not narrow bandpass!) so full volume & warmth remain crystal clear
+            const peak = ctx.createBiquadFilter();
+            peak.type = 'peaking';
+            peak.frequency.setValueAtTime(formantFreq, t0);
+            peak.Q.setValueAtTime(1.8, t0);
+            peak.gain.setValueAtTime(10, t0);
+
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(Math.min(4800, formantFreq * 3.0), t0);
+
+            osc.connect(peak);
+            peak.connect(lp);
+            lp.connect(gain);
         } else {
             osc.connect(gain);
         }
         gain.connect(master);
-        osc.start(now + startOffset);
-        osc.stop(now + startOffset + dur + 0.02);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.03);
     };
 
-    const noiseBurst = (startOffset, dur, vol = 0.28, highpass = 1200) => {
+    const noiseBurst = (startOffset, dur, vol = 0.65, filterType = 'bandpass', freq = 2200) => {
+        const t0 = now + startOffset;
         const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
         const buf = ctx.createBuffer(1, len, ctx.sampleRate);
         const data = buf.getChannelData(0);
         for (let i = 0; i < len; i++) {
-            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.6));
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.72));
         }
         const src = ctx.createBufferSource();
         src.buffer = buf;
         const flt = ctx.createBiquadFilter();
-        flt.type = 'highpass';
-        flt.frequency.setValueAtTime(highpass, now + startOffset);
+        flt.type = filterType;
+        flt.frequency.setValueAtTime(freq, t0);
+        flt.Q.setValueAtTime(1.2, t0);
         const gain = ctx.createGain();
-        gain.gain.setValueAtTime(vol, now + startOffset);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + dur);
+        gain.gain.setValueAtTime(vol, t0);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
         src.connect(flt);
         flt.connect(gain);
         gain.connect(master);
-        src.start(now + startOffset);
-        src.stop(now + startOffset + dur + 0.02);
+        src.start(t0);
+        src.stop(t0 + dur + 0.03);
     };
 
     if (isText) {
-        // Crisp speech-bubble pop
-        toneNote('sine', 420, 760, 0, 0.08, 0.4);
-        toneNote('triangle', 680, 920, 0.04, 0.09, 0.28);
+        // Snappy, loud Clash Royale speech-bubble double pop
+        toneNote('triangle', 520, 980, 0.00, 0.09, 0.75);
+        toneNote('sine', 780, 1280, 0.05, 0.11, 0.68);
         return true;
     }
 
     switch (emoteId) {
         case 'king_laugh':
-            // Iconic 4-syllable "He-he-he-HA!" bouncy brassy laugh
-            toneNote('sawtooth', 330, 305, 0.00, 0.10, 0.42, 950);
-            toneNote('sawtooth', 310, 285, 0.12, 0.10, 0.44, 900);
-            toneNote('sawtooth', 290, 260, 0.24, 0.10, 0.46, 850);
-            toneNote('sawtooth', 250, 195, 0.37, 0.24, 0.55, 760);
-            toneNote('triangle', 165, 130, 0.37, 0.24, 0.35);
+            // Iconic loud 4-syllable "HE-HE-HE-HAAA!" royal laugh
+            toneNote('sawtooth', 350, 315, 0.00, 0.11, 0.72, 1150);
+            toneNote('triangle', 175, 160, 0.00, 0.11, 0.55);
+            toneNote('sawtooth', 330, 295, 0.13, 0.11, 0.74, 1100);
+            toneNote('triangle', 165, 150, 0.13, 0.11, 0.55);
+            toneNote('sawtooth', 310, 275, 0.26, 0.11, 0.76, 1050);
+            toneNote('triangle', 155, 140, 0.26, 0.11, 0.55);
+            toneNote('sawtooth', 280, 200, 0.40, 0.30, 0.85, 920, 7);
+            toneNote('triangle', 140, 105, 0.40, 0.30, 0.65);
             break;
 
         case 'king_cry':
-            // Descending whimpering "Boo-hoo-hoo" sobs
-            toneNote('triangle', 540, 390, 0.00, 0.18, 0.42);
-            toneNote('sine', 460, 310, 0.20, 0.20, 0.42);
-            toneNote('triangle', 380, 220, 0.42, 0.28, 0.45);
+            // Loud, expressive weeping "Buh-huu-huuu!" descending vibrato sobs
+            toneNote('triangle', 620, 440, 0.00, 0.20, 0.78, 1200, 8);
+            toneNote('sine', 620, 440, 0.00, 0.20, 0.45);
+            toneNote('triangle', 520, 340, 0.22, 0.22, 0.80, 1050, 9);
+            toneNote('triangle', 420, 225, 0.46, 0.34, 0.85, 900, 10);
+            toneNote('sine', 210, 130, 0.46, 0.34, 0.48);
             break;
 
         case 'king_thumbs':
-            // Cheerful major fanfare pop + sparkly chime
-            toneNote('triangle', 523.25, 523.25, 0.00, 0.12, 0.42);
-            toneNote('triangle', 659.25, 659.25, 0.08, 0.14, 0.44);
-            toneNote('sine', 783.99, 1046.5, 0.16, 0.26, 0.48);
+            // Big bright royal fanfare pop + chime
+            toneNote('triangle', 523.25, 523.25, 0.00, 0.14, 0.72);
+            toneNote('sawtooth', 523.25, 523.25, 0.00, 0.14, 0.32, 1600);
+            toneNote('triangle', 659.25, 659.25, 0.09, 0.15, 0.75);
+            toneNote('triangle', 783.99, 783.99, 0.18, 0.16, 0.78);
+            toneNote('sine', 1046.5, 1046.5, 0.26, 0.34, 0.82);
+            toneNote('triangle', 523.25, 523.25, 0.26, 0.32, 0.45);
             break;
 
         case 'king_angry':
-            // Low furious growl + sizzling steam hiss
-            toneNote('sawtooth', 145, 92, 0.00, 0.32, 0.52, 420);
-            toneNote('square', 110, 78, 0.04, 0.28, 0.30, 340);
-            noiseBurst(0.14, 0.28, 0.42, 1800);
+            // Heavy furious growl + loud pressurized steam-kettle hiss
+            toneNote('sawtooth', 165, 95, 0.00, 0.36, 0.88, 520, 18);
+            toneNote('square', 120, 74, 0.03, 0.34, 0.58, 380);
+            toneNote('sawtooth', 240, 140, 0.06, 0.24, 0.48, 880);
+            noiseBurst(0.14, 0.36, 0.78, 'highpass', 1600);
             break;
 
         case 'princess_yawn':
-            // Smooth dreamy descending yawn sigh
-            toneNote('sine', 660, 480, 0.00, 0.22, 0.36);
-            toneNote('sine', 480, 250, 0.20, 0.42, 0.38);
-            toneNote('triangle', 330, 190, 0.24, 0.34, 0.18);
+            // Clear melodic rising-then-falling yawn sigh + soft breath
+            toneNote('sine', 520, 720, 0.00, 0.18, 0.72);
+            toneNote('triangle', 720, 260, 0.17, 0.48, 0.78, 1100, 5);
+            toneNote('sine', 360, 180, 0.20, 0.44, 0.48);
+            noiseBurst(0.12, 0.34, 0.32, 'bandpass', 1900);
             break;
 
         case 'goblin_eyeroll':
-            // Sassy rubbery upward-downward synth quirk
-            toneNote('sawtooth', 260, 560, 0.00, 0.13, 0.36, 1100);
-            toneNote('triangle', 540, 210, 0.14, 0.20, 0.42);
+            // Super clear cartoonish rubbery "boing-meeeh!"
+            toneNote('sawtooth', 280, 680, 0.00, 0.14, 0.72, 1400);
+            toneNote('triangle', 680, 210, 0.15, 0.26, 0.82, 980);
+            toneNote('sine', 340, 160, 0.15, 0.24, 0.48);
             break;
 
         case 'hog_scream':
-            // Energetic rising Hog Rider battle yell
-            toneNote('sawtooth', 250, 690, 0.00, 0.24, 0.44, 1200);
-            toneNote('sawtooth', 690, 540, 0.24, 0.26, 0.48, 1350);
-            toneNote('triangle', 340, 260, 0.24, 0.24, 0.30);
+            // Loud iconic rising Hog Rider war-yell + punchy thump
+            toneNote('sine', 150, 55, 0.00, 0.12, 0.85);
+            toneNote('sawtooth', 290, 820, 0.02, 0.26, 0.82, 1450);
+            toneNote('sawtooth', 820, 620, 0.28, 0.30, 0.86, 1550, 9);
+            toneNote('triangle', 410, 310, 0.28, 0.28, 0.58);
             break;
 
         case 'crown_gg':
-            // Sparkly golden royal harp arpeggio
-            toneNote('sine', 523.25, 523.25, 0.00, 0.20, 0.35);
-            toneNote('sine', 659.25, 659.25, 0.07, 0.22, 0.36);
-            toneNote('sine', 783.99, 783.99, 0.14, 0.24, 0.38);
-            toneNote('triangle', 1046.5, 1046.5, 0.21, 0.32, 0.40);
+            // Loud shimmering 5-note golden royal harp arpeggio
+            toneNote('triangle', 523.25, 523.25, 0.00, 0.24, 0.70);
+            toneNote('triangle', 659.25, 659.25, 0.07, 0.24, 0.72);
+            toneNote('triangle', 783.99, 783.99, 0.14, 0.26, 0.75);
+            toneNote('sine', 987.77, 987.77, 0.21, 0.28, 0.76);
+            toneNote('sine', 1046.5, 1046.5, 0.28, 0.40, 0.85);
             break;
 
         default:
-            toneNote('sine', 480, 720, 0, 0.12, 0.35);
+            toneNote('triangle', 520, 880, 0, 0.14, 0.72);
             break;
     }
     return true;
