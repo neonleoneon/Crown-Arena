@@ -49,7 +49,13 @@ export function attachBattleMethods(ClashGame) {
         this.playerNext = shuffled[4];
         this.playerDeck = shuffled.slice(5);
 
-        const aiShuffled = [...CARD_DEFS].sort(() => Math.random() - 0.5).slice(0, 8);
+        const customEnemyDeck = Array.isArray(options.enemyDeckIds) && options.enemyDeckIds.length === 8
+            ? options.enemyDeckIds.map(id => CARD_DEFS.find(c => c.id === id)).filter(Boolean)
+            : null;
+        const aiShuffled = (customEnemyDeck && customEnemyDeck.length === 8
+            ? [...customEnemyDeck]
+            : [...CARD_DEFS].sort(() => Math.random() - 0.5).slice(0, 8)
+        ).sort(() => Math.random() - 0.5);
         this.aiHand = aiShuffled.slice(0, 4);
         this.aiNext = aiShuffled[4];
         this.aiDeck = aiShuffled.slice(5);

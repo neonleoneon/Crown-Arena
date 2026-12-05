@@ -146,6 +146,30 @@ class CrownArenaTests(unittest.TestCase):
                 g.savePlayerName();
                 g.closeProfileModal();
 
+                // Leaderboards (Bestenlisten): Global/Local Players & Clans, real-player sync, profile inspect & deck copy
+                g.recordRealPlayerOnLeaderboard({
+                    name: 'RealFriend_DE',
+                    trophies: 3200,
+                    clanName: 'Royal Knights DE',
+                    kingLevel: 11,
+                    deckIds: ['hogrider', 'musketeer', 'icegolem', 'cannon', 'fireball', 'thelog', 'skeletons', 'icespirit']
+                }, true);
+                g.openLeaderboardModal('global_players');
+                const globalCount = document.querySelectorAll('#leaderboard-list > div').length;
+                g.switchLeaderboardTab('local_players');
+                const localCount = document.querySelectorAll('#leaderboard-list > div').length;
+                g.setLeaderboardFilter('real');
+                const realOnlyCount = document.querySelectorAll('#leaderboard-list > div').length;
+                g.setLeaderboardFilter('all');
+                g.switchLeaderboardTab('global_clans');
+                const clanCount = document.querySelectorAll('#leaderboard-list > div').length;
+                g.switchLeaderboardTab('local_clans');
+                g.switchLeaderboardTab('global_players');
+                g.openLeaderboardPlayerModal('lb_1');
+                const inspectorVisible = !document.getElementById('leaderboard-player-modal').classList.contains('hidden');
+                g.copyLeaderboardDeck('lb_1');
+                g.closeLeaderboardModal();
+
                 g.switchTab('battle');
                 return {
                     cardCount,
@@ -156,6 +180,11 @@ class CrownArenaTests(unittest.TestCase):
                     lobbyVersion: document.getElementById('lobby-version-badge')?.textContent?.trim(),
                     profileVersion: document.getElementById('profile-version-label')?.textContent?.trim(),
                     hasReload: typeof g.forceReloadApp === 'function',
+                    globalCount,
+                    localCount,
+                    realOnlyCount,
+                    clanCount,
+                    inspectorVisible,
                 };
             }""")
 
@@ -167,6 +196,11 @@ class CrownArenaTests(unittest.TestCase):
             self.assertEqual(result["lobbyVersion"], result["appVersion"])
             self.assertEqual(result["profileVersion"], result["appVersion"])
             self.assertTrue(result["hasReload"])
+            self.assertGreaterEqual(result["globalCount"], 25)
+            self.assertGreaterEqual(result["localCount"], 10)
+            self.assertGreaterEqual(result["realOnlyCount"], 2)
+            self.assertGreaterEqual(result["clanCount"], 10)
+            self.assertTrue(result["inspectorVisible"])
             self._assert_clean(errors, failed_local)
         finally:
             if owns:

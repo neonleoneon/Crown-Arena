@@ -178,11 +178,23 @@ export function setupMultiplayer(game) {
         if (msg.type === 'hello' && game.mpState.role === 'host' && !game.mpState.connected) {
             const guestName = msg.name || 'Online-Gegner';
             const guestLevel = msg.level || 1;
+            if (typeof game.recordRealPlayerOnLeaderboard === 'function') {
+                game.recordRealPlayerOnLeaderboard({
+                    name: guestName,
+                    kingLevel: guestLevel,
+                    trophies: msg.trophies || 0,
+                    clanName: msg.clanName || 'Kein Clan',
+                    deckIds: msg.deckIds || []
+                });
+            }
             game.mpState.transport = transport;
             sendTransportMessage({
                 type: 'match_start',
                 hostName: getMyName(),
                 hostLevel: getMyKingLevel(),
+                hostTrophies: game.trophies || 0,
+                hostClan: game.clanName || 'Kein Clan',
+                hostDeck: game.selectedDeckIds || [],
                 matchId: Date.now()
             });
             game.showToast(`${guestName} ist deiner Lobby beigetreten! ⚔️`);
@@ -193,6 +205,15 @@ export function setupMultiplayer(game) {
         if (msg.type === 'match_start' && game.mpState.role === 'guest') {
             const hostName = msg.hostName || game.mpState.opponentName || 'Online-Gegner';
             const hostLevel = msg.hostLevel || game.mpState.opponentLevel || 1;
+            if (typeof game.recordRealPlayerOnLeaderboard === 'function') {
+                game.recordRealPlayerOnLeaderboard({
+                    name: hostName,
+                    kingLevel: hostLevel,
+                    trophies: msg.hostTrophies || 0,
+                    clanName: msg.hostClan || 'Kein Clan',
+                    deckIds: msg.hostDeck || []
+                });
+            }
             if (!game.mpState.connected) {
                 game.showToast(`Verbunden mit ${hostName}! ⚔️`);
             }
@@ -387,7 +408,10 @@ export function setupMultiplayer(game) {
                 type: 'hello',
                 senderId: peerId,
                 name: getMyName(),
-                level: getMyKingLevel()
+                level: getMyKingLevel(),
+                trophies: game.trophies || 0,
+                clanName: game.clanName || 'Kein Clan',
+                deckIds: game.selectedDeckIds || []
             });
         }
 
@@ -447,7 +471,10 @@ export function setupMultiplayer(game) {
                         type: 'hello',
                         senderId: peerId,
                         name: getMyName(),
-                        level: getMyKingLevel()
+                        level: getMyKingLevel(),
+                        trophies: game.trophies || 0,
+                        clanName: game.clanName || 'Kein Clan',
+                        deckIds: game.selectedDeckIds || []
                     });
                 });
             });

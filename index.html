@@ -8,7 +8,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles/main.css?v=1.0.16">
+    <link rel="stylesheet" href="styles/main.css?v=1.0.17">
 </head>
 <body>
 
@@ -25,7 +25,7 @@
         <!-- Top Subtle Version Header -->
         <div class="relative z-10 flex items-center justify-between text-[10px] font-black tracking-wider uppercase text-sky-200/80">
             <span class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-white/15">👑 CROWN ARENA</span>
-            <span id="loading-version-badge" class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-amber-300/35 text-amber-300">v1.0.16</span>
+            <span id="loading-version-badge" class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-amber-300/35 text-amber-300">v1.0.17</span>
         </div>
 
         <!-- Center Royal Key Art Crest & Title -->
@@ -281,7 +281,7 @@
                         <span class="text-xs">🏆</span>
                         <span id="hud-trophies" class="font-clash text-xs text-amber-300">0</span>
                     </div>
-                    <span id="lobby-version-badge" class="text-[9px] font-bold text-sky-200/75 bg-black/30 px-1.5 py-0.5 rounded-full border border-white/10">v1.0.16</span>
+                    <span id="lobby-version-badge" class="text-[9px] font-bold text-sky-200/75 bg-black/30 px-1.5 py-0.5 rounded-full border border-white/10">v1.0.17</span>
                 </div>
             </div>
 
@@ -296,8 +296,8 @@
                     <button onclick="game.switchTab('clan')" title="Clan" class="w-8 h-8 rounded-lg bg-slate-700/90 hover:bg-slate-600 border border-slate-400/50 flex items-center justify-center text-sm shadow relative cursor-pointer">
                         🛡️
                     </button>
-                    <button onclick="game.showToast('Tipp: Tippe auf 🌐 für Online-1v1 gegen Freunde!')" class="w-8 h-8 rounded-lg bg-slate-700/90 hover:bg-slate-600 border border-slate-400/50 flex items-center justify-center text-sm shadow relative cursor-pointer">
-                        📰
+                    <button id="lobby-leaderboard-btn" onclick="game.openLeaderboardModal()" title="Bestenlisten (Spieler & Clans)" class="w-8 h-8 rounded-lg bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 border border-yellow-200 flex items-center justify-center text-sm shadow relative cursor-pointer">
+                        🏆
                     </button>
                 </div>
 
@@ -862,7 +862,7 @@
                 <!-- Build Version, Voice Toggle & Mobile Refresh -->
                 <div class="mt-3 flex items-center justify-between gap-2 bg-slate-900/70 border border-white/10 rounded-2xl px-3 py-2">
                     <div class="text-[11px] font-bold text-slate-300">
-                        Build: <span id="profile-version-label" class="font-mono text-sky-300">v1.0.16</span>
+                        Build: <span id="profile-version-label" class="font-mono text-sky-300">v1.0.17</span>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <button id="profile-voice-btn" onclick="game.toggleVoiceLines()" class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 border-b-2 border-amber-800 font-clash text-[10px] text-white cursor-pointer">
@@ -969,6 +969,55 @@
             <div id="trophy-road-list" class="flex-1 overflow-y-auto no-scrollbar p-3 flex flex-col gap-2.5"></div>
         </div>
 
+        <!-- ==================== LEADERBOARDS (BESTENLISTEN) MODAL ==================== -->
+        <div id="leaderboard-modal" class="hidden absolute inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col text-white">
+            <!-- Header -->
+            <div class="bg-gradient-to-r from-amber-500 via-yellow-500 to-orange-500 px-3.5 py-2.5 border-b-2 border-yellow-200 flex items-center justify-between shadow-lg shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-amber-950/35 border-2 border-yellow-100 flex items-center justify-center text-xl shadow">🏆</div>
+                    <div>
+                        <div class="font-clash text-lg text-amber-950 leading-none" style="text-shadow:none;">BESTENLISTEN</div>
+                        <div id="leaderboard-season-timer" class="text-[10px] font-black text-amber-950/85 mt-0.5" style="text-shadow:none;">⏳ Saison endet bald</div>
+                    </div>
+                </div>
+                <button onclick="game.closeLeaderboardModal()" class="w-9 h-9 rounded-full bg-rose-600 hover:bg-rose-500 border-2 border-white font-clash text-white flex items-center justify-center shadow cursor-pointer">✕</button>
+            </div>
+
+            <!-- 4 Clash Royale Leaderboard Tabs -->
+            <div class="px-2.5 pt-2 pb-1.5 bg-slate-900 border-b border-white/10 shrink-0 flex flex-col gap-1.5">
+                <div class="grid grid-cols-4 gap-1">
+                    <button id="lb-tab-global_players" onclick="game.switchLeaderboardTab('global_players')" class="py-1.5 px-1.5 rounded-xl bg-amber-400 text-amber-950 font-clash text-[10px] border-b-2 border-amber-600 cursor-pointer shadow">🌍 Spieler</button>
+                    <button id="lb-tab-local_players" onclick="game.switchLeaderboardTab('local_players')" class="py-1.5 px-1.5 rounded-xl bg-slate-800 text-slate-300 font-clash text-[10px] border border-white/10 cursor-pointer">🇩🇪 Lokal</button>
+                    <button id="lb-tab-global_clans" onclick="game.switchLeaderboardTab('global_clans')" class="py-1.5 px-1.5 rounded-xl bg-slate-800 text-slate-300 font-clash text-[10px] border border-white/10 cursor-pointer">🛡️ Clans</button>
+                    <button id="lb-tab-local_clans" onclick="game.switchLeaderboardTab('local_clans')" class="py-1.5 px-1.5 rounded-xl bg-slate-800 text-slate-300 font-clash text-[10px] border border-white/10 cursor-pointer">👑 DE Clans</button>
+                </div>
+
+                <!-- Search & Real-Player / Clan Filter Row -->
+                <div class="flex items-center gap-1.5">
+                    <input id="leaderboard-search-input" type="text" maxlength="40" placeholder="🔍 Spieler, Tag oder Clan suchen..." oninput="game.setLeaderboardSearch(this.value)" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-[11px] text-white font-bold focus:outline-none focus:border-amber-400">
+                </div>
+                <div id="leaderboard-filter-row" class="flex items-center gap-1.5">
+                    <button id="lb-filter-all" onclick="game.setLeaderboardFilter('all')" class="px-2.5 py-1 rounded-full bg-sky-500 text-white font-clash text-[10px] border border-sky-300 cursor-pointer">Alle</button>
+                    <button id="lb-filter-real" onclick="game.setLeaderboardFilter('real')" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 font-bold text-[10px] border border-white/10 cursor-pointer">🟢 Echte Spieler</button>
+                    <button id="lb-filter-clan" onclick="game.setLeaderboardFilter('clan')" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 font-bold text-[10px] border border-white/10 cursor-pointer">🛡️ Mein Clan</button>
+                </div>
+            </div>
+
+            <!-- Scrollable Leaderboard Rows -->
+            <div id="leaderboard-list" class="flex-1 overflow-y-auto no-scrollbar p-2.5 flex flex-col gap-2"></div>
+
+            <!-- Sticky "Dein Rang" Footer Bar -->
+            <div id="leaderboard-my-rank-bar" class="px-3 py-2 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 border-t-2 border-amber-400/60 shrink-0"></div>
+        </div>
+
+        <!-- ==================== LEADERBOARD PLAYER PROFILE INSPECTOR MODAL ==================== -->
+        <div id="leaderboard-player-modal" class="hidden absolute inset-0 z-[65] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4" onclick="if(event.target===this) game.closeLeaderboardPlayerModal()">
+            <div class="w-full max-w-sm rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-amber-300/70 p-4 text-white shadow-2xl relative">
+                <button onclick="game.closeLeaderboardPlayerModal()" class="absolute top-3 right-3 w-7 h-7 rounded-full bg-slate-700 hover:bg-slate-600 border border-white/20 text-xs font-clash text-white flex items-center justify-center cursor-pointer">✕</button>
+                <div id="leaderboard-player-body"></div>
+            </div>
+        </div>
+
         <!-- ==================== INSTANT CARD JOKER PICKER MODAL ==================== -->
         <div id="joker-picker-modal" class="hidden absolute inset-0 z-[60] bg-slate-950/95 backdrop-blur-md flex flex-col p-4 text-white">
             <div class="bg-gradient-to-r from-fuchsia-600 to-purple-800 rounded-2xl p-3 border-2 border-fuchsia-300 mb-3 text-center shadow-xl">
@@ -980,6 +1029,6 @@
     </div>
 </div>
 
-<script type="module" src="js/main.js?v=1.0.16"></script>
+<script type="module" src="js/main.js?v=1.0.17"></script>
 </body>
 </html>
