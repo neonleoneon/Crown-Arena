@@ -2,6 +2,7 @@ import { ClashGame } from './game-core.js';
 import { attachClanMethods } from './clan.js';
 import { attachLeaderboardMethods } from './leaderboard.js';
 import { attachFriendMethods } from './friends.js';
+import { attachCloudSyncMethods } from './cloud-sync.js';
 import { attachEventsMethods } from './events.js';
 import { attachBattleLogMethods } from './battle-log.js';
 import { attachEmoteMethods } from './emotes.js';
@@ -13,6 +14,7 @@ import { setupCloudAndMultiplayer } from './persistence.js';
 attachClanMethods(ClashGame);
 attachLeaderboardMethods(ClashGame);
 attachFriendMethods(ClashGame);
+attachCloudSyncMethods(ClashGame);
 attachEventsMethods(ClashGame);
 attachBattleLogMethods(ClashGame);
 attachEmoteMethods(ClashGame);
@@ -31,4 +33,7 @@ try {
 
 if (window.game && typeof window.game.checkIncomingFriendInviteFromUrl === 'function') {
     window.game.checkIncomingFriendInviteFromUrl();
+}
+if (window.game && typeof window.game.initCloudSync === 'function') {
+    window.game.initCloudSync();
 }

@@ -19,8 +19,9 @@ export function attachClanMethods(ClashGame) {
     getAllKnownRealPlayers() {
         const recorded = typeof this.loadRecordedRealPlayers === 'function' ? this.loadRecordedRealPlayers() : [];
         const friends = typeof this.loadFriends === 'function' ? this.loadFriends() : [];
+        const cloud = Array.isArray(this.cloudPlayers) ? this.cloudPlayers : [];
         const byName = new Map();
-        for (const p of [...recorded, ...friends]) {
+        for (const p of [...recorded, ...friends, ...cloud]) {
             if (!p || !p.name) continue;
             byName.set(p.name.toLowerCase(), { ...p, isRealPlayer: true });
         }
@@ -203,6 +204,9 @@ export function attachClanMethods(ClashGame) {
         }, 7500);
         this.updateLobbyUI();
         this.renderClanFeed();
+        this.syncMyProfileToCloud?.(true);
+        this.fetchCloudPlayers?.(true);
+        this.pollCloudClanChat?.();
         this.showToast(isFounder ? `Clan „${name}“ als Anführer gegründet! 👑` : `Du bist „${name}“ beigetreten! 🛡️`);
     },
 
@@ -225,6 +229,7 @@ export function attachClanMethods(ClashGame) {
             this.clanAutonomousWelcomeTimer = null;
         }
         this.updateLobbyUI();
+        this.syncMyProfileToCloud?.(true);
         if (!silent) {
             this.showToast('Du hast den Clan verlassen.');
         }
@@ -611,10 +616,11 @@ export function attachClanMethods(ClashGame) {
                 const isToxic = memberObj && (memberObj.mood === 'salty' || memberObj.mood === 'cocky');
 
                 return `
-                    <div class="rounded-xl p-2.5 ${isMe ? 'bg-sky-900/75 border border-sky-400/50 ml-4' : 'bg-slate-900/90 border border-white/10 mr-4'}">
+                    <div class="rounded-xl p-2.5 ${isMe ? 'bg-sky-900/75 border border-sky-400/50 ml-4' : (item.isRealPlayer ? 'bg-emerald-950/75 border border-emerald-400/50 mr-4' : 'bg-slate-900/90 border border-white/10 mr-4')}">
                         <div class="flex items-center gap-1.5 mb-0.5">
                             <span class="text-[10px] font-black ${isMe ? 'text-sky-300' : (isLeaderOrCo ? 'text-amber-300' : (isToxic ? 'text-rose-400' : 'text-emerald-300'))}">${item.sender}</span>
                             ${roleLabel ? `<span class="text-[8px] font-black px-1.5 py-0.2 rounded bg-white/10 text-slate-300">${roleLabel}</span>` : ''}
+                            ${item.isRealPlayer && !isMe ? `<span class="text-[8px] font-black px-1.5 py-0.2 rounded bg-emerald-500/30 border border-emerald-400/60 text-emerald-200">🟢 SPIELER</span>` : ''}
                         </div>
                         <div class="text-xs text-white leading-snug">${item.text}</div>
                     </div>
@@ -857,6 +863,7 @@ STRENGE REGELN:
         });
         if (this.clanFeed.length > 45) this.clanFeed.shift();
         this.renderClanFeed();
+        this.publishCloudClanChatMessage?.(text);
 
         // Check if the player explicitly challenged or addressed a specific clan member for a 1v1 match!
         const lower = text.toLowerCase();

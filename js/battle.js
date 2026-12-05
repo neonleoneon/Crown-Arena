@@ -2895,6 +2895,7 @@ export function attachBattleMethods(ClashGame) {
         }
 
         this.updateLobbyUI();
+        this.syncMyProfileToCloud?.(true);
         document.getElementById('gameover-overlay').classList.remove('hidden');
     },
 

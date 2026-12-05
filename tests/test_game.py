@@ -210,6 +210,37 @@ class CrownArenaTests(unittest.TestCase):
                 // Now join Royal Knights DE -> our real friend Max_RealFriend MUST be in the same clan!
                 g.joinClan('Royal Knights DE', false);
                 const royalKnightsMembers = g.clanMembers.map(m => ({ name: m.name, isReal: Boolean(m.isRealPlayer) }));
+
+                // Verify Firebase cloud-sync merge pipeline (without touching live Firebase under webdriver!)
+                g.cloudPlayers = [{
+                    id: 'cloud_p_test_live',
+                    uid: 'p_test_live',
+                    tag: '#9CLOUD88',
+                    name: 'CloudPlayer_DE',
+                    region: 'DE',
+                    flag: '🇩🇪',
+                    trophies: 3650,
+                    bestTrophies: 3800,
+                    wins: 240,
+                    threeCrowns: 95,
+                    kingLevel: 12,
+                    clanName: 'Royal Knights DE',
+                    clanBadge: '🛡️',
+                    isRealPlayer: true,
+                    deckIds: ['hogrider', 'musketeer', 'icegolem', 'cannon', 'fireball', 'thelog', 'skeletons', 'icespirit'],
+                    updatedAt: Date.now()
+                }];
+                g.syncRealPlayersIntoCurrentClan();
+                const cloudInLeaderboard = g.buildLeaderboardPlayers('global').some(p => p.name === 'CloudPlayer_DE' && p.isRealPlayer);
+                const cloudInClan = g.clanMembers.some(m => m.name === 'CloudPlayer_DE' && m.isRealPlayer);
+                const mergedChatCount = g.mergeCloudClanMessages([{
+                    id: 'cc_mock_1',
+                    uid: 'p_test_live',
+                    sender: 'CloudPlayer_DE',
+                    senderRole: 'Mitglied',
+                    text: 'Hallo aus der Firebase-Cloud! 🔥',
+                    ts: Date.now()
+                }]);
                 g.leaveClan(true);
 
                 g.switchTab('battle');
@@ -235,6 +266,9 @@ class CrownArenaTests(unittest.TestCase):
                     friendCount,
                     friendProfileOpen,
                     royalKnightsMembers,
+                    cloudInLeaderboard,
+                    cloudInClan,
+                    mergedChatCount,
                 };
             }""")
 
@@ -267,6 +301,9 @@ class CrownArenaTests(unittest.TestCase):
                 any(m["name"] == "Max_RealFriend" and m["isReal"] for m in result["royalKnightsMembers"]),
                 f"Expected real friend Max_RealFriend inside Royal Knights DE, got: {result['royalKnightsMembers']}"
             )
+            self.assertTrue(result["cloudInLeaderboard"])
+            self.assertTrue(result["cloudInClan"])
+            self.assertEqual(result["mergedChatCount"], 1)
             self._assert_clean(errors, failed_local)
         finally:
             if owns:

@@ -355,6 +355,7 @@ export class ClashGame {
         }
 
         this.updateLobbyUI();
+        this.syncMyProfileToCloud?.(true);
         this.closeProfileModal();
         this.showToast(`Name geändert zu „${this.playerName}“! 👑`);
     }

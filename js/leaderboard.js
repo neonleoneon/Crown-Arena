@@ -484,14 +484,20 @@ export function attachLeaderboardMethods(ClashGame) {
                 p => p.name && p.name.toLowerCase() !== pName.toLowerCase()
             );
 
-            // Merge seed players + recorded real players (dedup by name)
+            // Merge seed players + recorded local real players + live Firebase cloudPlayers (dedup by name)
+            const cloudList = Array.isArray(this.cloudPlayers) ? this.cloudPlayers : [];
             const byName = new Map();
             for (const s of SEED_LEADERBOARD_PLAYERS) {
                 if (s.name.toLowerCase() === pName.toLowerCase()) continue;
                 byName.set(s.name.toLowerCase(), { ...s, deckIds: sanitizeDeck(s.deckIds), isMe: false });
             }
-            for (const r of recorded) {
-                byName.set(r.name.toLowerCase(), { ...r, deckIds: sanitizeDeck(r.deckIds), isRealPlayer: true, isMe: false });
+            for (const r of [...recorded, ...cloudList]) {
+                if (!r || !r.name || r.name.toLowerCase() === pName.toLowerCase()) continue;
+                const key = r.name.toLowerCase();
+                const prev = byName.get(key);
+                if (!prev || !prev.isRealPlayer || (r.updatedAt || 0) >= (prev.updatedAt || 0)) {
+                    byName.set(key, { ...r, deckIds: sanitizeDeck(r.deckIds), isRealPlayer: true, isMe: false });
+                }
             }
             byName.set(pName.toLowerCase(), meEntry);
 
@@ -544,6 +550,8 @@ export function attachLeaderboardMethods(ClashGame) {
             this.initLeaderboardSync();
             if (tab) this.leaderboardTab = tab;
             this.broadcastMyLeaderboardProfile();
+            this.syncMyProfileToCloud?.(false);
+            this.fetchCloudPlayers?.(true);
             const modal = document.getElementById('leaderboard-modal');
             if (modal) modal.classList.remove('hidden');
             sfx.playChime?.('G5', '32n', -14);
@@ -693,7 +701,7 @@ export function attachLeaderboardMethods(ClashGame) {
                             </div>
                         `;
                     }).join('') + (this.leaderboardFilter === 'real' && filtered.length <= 1
-                        ? `<div class="rounded-2xl p-3 bg-emerald-950/50 border border-emerald-400/35 text-center text-[11px] font-bold text-emerald-200 mt-1">🌐 Spiele ein <b>Online 1v1</b> gegen echte Freunde — jeder echte Gegner erscheint automatisch hier als <b>🟢 SPIELER</b>!</div>`
+                        ? `<div class="rounded-2xl p-3 bg-emerald-950/50 border border-emerald-400/35 text-center text-[11px] font-bold text-emerald-200 mt-1">☁️ <b>Live-Cloud aktiv!</b> Alle echten Spieler, die Crown Arena Royale ab <b>v1.0.23</b> öffnen, erscheinen automatisch hier als <b>🟢 SPIELER</b>!</div>`
                         : '');
                 }
 
