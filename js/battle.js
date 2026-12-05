@@ -121,6 +121,8 @@ export function attachBattleMethods(ClashGame) {
         this.initTowers();
         this.updateHUD();
         this.renderHand();
+        if (typeof this.clearEmoteBubbles === 'function') this.clearEmoteBubbles();
+        if (typeof this.triggerBotEmote === 'function') this.triggerBotEmote('match_start');
         sfx.playMatchStart();
 
         this.lastTime = performance.now();
@@ -2728,6 +2730,9 @@ export function attachBattleMethods(ClashGame) {
         t.destroyed = true;
         sfx.playTowerDestroy(t.kind === 'king', t.gx);
         sfx.playCrownEarned(t.team === 'enemy');
+        if (typeof this.triggerBotEmote === 'function') {
+            this.triggerBotEmote(t.team === 'enemy' ? 'player_took_tower' : 'bot_took_tower');
+        }
 
         this.effects.push({
             type: 'explosion',

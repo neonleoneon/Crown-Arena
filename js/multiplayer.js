@@ -228,6 +228,13 @@ export function setupMultiplayer(game) {
             return;
         }
 
+        if (msg.type === 'emote' && typeof game.receiveRemoteEmote === 'function') {
+            if (msg.eventId && processedEventIds.has(msg.eventId)) return;
+            if (msg.eventId) processedEventIds.add(msg.eventId);
+            game.receiveRemoteEmote(msg.emoteId || null, msg.text || null);
+            return;
+        }
+
         if (msg.type === 'sync' && game.mpState.active && game.mpState.role === 'guest') {
             game.receiveRemoteSync(msg);
             return;
@@ -502,6 +509,18 @@ export function setupMultiplayer(game) {
             gx,
             gy,
             level
+        });
+    };
+
+    game.mpState.onSendEmote = (emoteId, text) => {
+        if (!game.mpState.connected) return;
+        const eventId = peerId + '_em_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        processedEventIds.add(eventId);
+        sendTransportMessage({
+            type: 'emote',
+            eventId,
+            emoteId: emoteId || null,
+            text: text || null
         });
     };
 

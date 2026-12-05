@@ -228,3 +228,78 @@ canvas {
     pointer-events: none;
     transition: opacity 0.45s ease-out, transform 0.45s ease-out;
 }
+
+/* ==================== IN-MATCH EMOTES ANIMATIONS ==================== */
+@keyframes emote-bubble-pop {
+    0% { transform: scale(0.35) translateY(14px); opacity: 0; }
+    60% { transform: scale(1.1) translateY(-3px); opacity: 1; }
+    100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.emote-bubble-pop {
+    animation: emote-bubble-pop 0.34s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+@keyframes emote-fx-float {
+    0%, 100% { transform: translateY(0px) scale(1); }
+    50% { transform: translateY(-4px) scale(1.18); }
+}
+.emote-fx-float {
+    animation: emote-fx-float 0.85s ease-in-out infinite;
+}
+@keyframes emote-laugh {
+    0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+    20% { transform: translateY(-5px) rotate(-8deg) scale(1.12); }
+    40% { transform: translateY(1px) rotate(6deg) scale(0.98); }
+    60% { transform: translateY(-6px) rotate(-6deg) scale(1.14); }
+    80% { transform: translateY(0) rotate(4deg) scale(1.03); }
+}
+.emote-anim-laugh { animation: emote-laugh 0.55s ease-in-out infinite; display: inline-block; }
+
+@keyframes emote-cry {
+    0%, 100% { transform: translateY(0) scaleY(1); }
+    30% { transform: translateY(3px) scaleY(0.92) scaleX(1.06); }
+    65% { transform: translateY(-2px) scaleY(1.05); }
+}
+.emote-anim-cry { animation: emote-cry 0.65s ease-in-out infinite; display: inline-block; }
+
+@keyframes emote-thumbs {
+    0%, 100% { transform: scale(1) rotate(0deg); }
+    40% { transform: scale(1.22) rotate(-12deg); }
+    70% { transform: scale(1.08) rotate(5deg); }
+}
+.emote-anim-thumbs { animation: emote-thumbs 0.75s ease-in-out infinite; display: inline-block; }
+
+@keyframes emote-angry {
+    0%, 100% { transform: translateX(0) scale(1.05); }
+    20% { transform: translateX(-4px) rotate(-6deg) scale(1.15); }
+    40% { transform: translateX(4px) rotate(6deg) scale(1.15); }
+    60% { transform: translateX(-3px) rotate(-4deg) scale(1.12); }
+    80% { transform: translateX(3px) rotate(4deg) scale(1.12); }
+}
+.emote-anim-angry { animation: emote-angry 0.34s linear infinite; display: inline-block; }
+
+@keyframes emote-yawn {
+    0%, 100% { transform: scale(1) rotate(0deg); }
+    50% { transform: scale(1.14, 1.2) rotate(-6deg); }
+}
+.emote-anim-yawn { animation: emote-yawn 1.25s ease-in-out infinite; display: inline-block; }
+
+@keyframes emote-eyeroll {
+    0%, 100% { transform: rotate(0deg) translateX(0); }
+    35% { transform: rotate(-14deg) translateX(-3px); }
+    70% { transform: rotate(10deg) translateX(3px); }
+}
+.emote-anim-eyeroll { animation: emote-eyeroll 0.9s ease-in-out infinite; display: inline-block; }
+
+@keyframes emote-hog {
+    0%, 100% { transform: translateY(0) scale(1); }
+    35% { transform: translateY(-8px) scale(1.2) rotate(-8deg); }
+    70% { transform: translateY(1px) scale(0.95) rotate(4deg); }
+}
+.emote-anim-hog { animation: emote-hog 0.55s cubic-bezier(0.22, 1, 0.36, 1) infinite; display: inline-block; }
+
+@keyframes emote-gg {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.16) rotate(4deg); }
+}
+.emote-anim-gg { animation: emote-gg 0.9s ease-in-out infinite; display: inline-block; }
+

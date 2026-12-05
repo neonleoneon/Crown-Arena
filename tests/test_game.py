@@ -1257,6 +1257,72 @@ class CrownArenaTests(unittest.TestCase):
             if owns:
                 ctx.close()
 
+    def test_in_match_emotes_and_sounds(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            res = page.evaluate("""async () => {
+                const { EMOTE_DEFS, playEmoteSound } = await import('./js/emotes.js');
+                const g = window.game;
+                g.dismissLoadingScreen(true);
+                g.startMatch({ mode: 'solo' });
+
+                g.toggleEmotePicker(true);
+                const pickerVisible = !document.getElementById('emote-picker').classList.contains('hidden');
+                const gridButtons = document.querySelectorAll('#emote-picker-grid button').length;
+                const textButtons = document.querySelectorAll('#emote-picker-texts button').length;
+
+                // Test every emote animation & custom sound synthesis
+                const animChecks = [];
+                for (const em of EMOTE_DEFS) {
+                    g._lastPlayerEmoteAt = 0;
+                    g.sendPlayerEmote(em.id);
+                    const html = document.getElementById('emote-bubble-player').innerHTML;
+                    animChecks.push(html.includes(em.animClass));
+                    playEmoteSound(em.id, false);
+                }
+
+                // Quick text bubble
+                g._lastPlayerEmoteAt = 0;
+                g.sendPlayerQuickText('Gutes Spiel!');
+                const quickTextShown = document.getElementById('emote-bubble-player').innerHTML.includes('Gutes Spiel!');
+
+                // Remote emote & mute toggle
+                const enemyShown = g.receiveRemoteEmote('king_laugh', null);
+                const enemyVisibleBeforeMute = !document.getElementById('emote-bubble-enemy').classList.contains('hidden');
+                g.toggleEmotesMute();
+                const enemyBlockedWhenMuted = !g.receiveRemoteEmote('king_angry', null);
+                const enemyHiddenAfterMute = document.getElementById('emote-bubble-enemy').classList.contains('hidden');
+
+                g.endMatch('player');
+                return {
+                    emoteCount: EMOTE_DEFS.length,
+                    pickerVisible,
+                    gridButtons,
+                    textButtons,
+                    allAnimsPresent: animChecks.every(Boolean),
+                    quickTextShown,
+                    enemyShown,
+                    enemyVisibleBeforeMute,
+                    enemyBlockedWhenMuted,
+                    enemyHiddenAfterMute,
+                };
+            }""")
+
+            self.assertEqual(res["emoteCount"], 8)
+            self.assertTrue(res["pickerVisible"])
+            self.assertEqual(res["gridButtons"], 8)
+            self.assertEqual(res["textButtons"], 4)
+            self.assertTrue(res["allAnimsPresent"])
+            self.assertTrue(res["quickTextShown"])
+            self.assertTrue(res["enemyShown"])
+            self.assertTrue(res["enemyVisibleBeforeMute"])
+            self.assertTrue(res["enemyBlockedWhenMuted"])
+            self.assertTrue(res["enemyHiddenAfterMute"])
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()

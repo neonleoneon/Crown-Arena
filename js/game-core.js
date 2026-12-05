@@ -65,6 +65,9 @@ export class ClashGame {
         this.currentMatchPlayerDeckIds = [];
         this.currentMatchEnemyDeckIds = [];
         this.matchStartTimestamp = 0;
+        this.emotesMuted = false;
+        this._lastPlayerEmoteAt = 0;
+        this._lastBotEmoteAt = 0;
         this.mpState = {
             active: false,
             connected: false,
@@ -83,7 +86,8 @@ export class ClashGame {
             onSendSync: null,
             onSendMatchEnd: null,
             onRequestRematch: null,
-            onLeaveRoom: null
+            onLeaveRoom: null,
+            onSendEmote: null
         };
 
         this.cardProgress = {};
@@ -588,6 +592,7 @@ export class ClashGame {
         });
 
         document.getElementById('return-lobby-btn')?.addEventListener('click', () => {
+            if (typeof this.clearEmoteBubbles === 'function') this.clearEmoteBubbles();
             if (this.matchMode === 'online_mp' && typeof this.mpState.onLeaveRoom === 'function') {
                 this.mpState.onLeaveRoom();
             }
