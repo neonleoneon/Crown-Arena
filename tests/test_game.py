@@ -202,7 +202,7 @@ class CrownArenaTests(unittest.TestCase):
     def test_clan_workflows(self):
         ctx, owns, page, errors, failed_local = self._open_game_page()
         try:
-            res = page.evaluate("""() => {
+            res = page.evaluate(r"""async () => {
                 const g = window.game;
                 g.switchTab('clan');
                 g.joinClan('Royal Knights DE');
@@ -210,8 +210,18 @@ class CrownArenaTests(unittest.TestCase):
                 g.closeClanMembersModal();
 
                 const chatInput = document.getElementById('clan-chat-input');
-                if (chatInput) chatInput.value = 'Hallo Clan!';
+                const inputMaxLen = chatInput ? chatInput.maxLength : 0;
+                if (chatInput) chatInput.value = 'Wie kontert man Megaritter?';
                 g.sendClanChatMessage();
+
+                // Wait for first Living Clan AI reply (~650ms)
+                await new Promise(r => setTimeout(r, 950));
+                const aiRepliesAfterQuestion = g.clanFeed
+                    .filter(m => m.kind === 'chat' && m.sender !== g.playerName && m.sender !== 'Clan-System')
+                    .map(m => m.text);
+
+                // Trigger autonomous member-to-member dialog or whole-clan question
+                const autoEvt = g.triggerAutonomousClanChat();
 
                 g.openClanRequestModal();
                 g.submitClanCardRequest(g.selectedDeckIds[0]);
@@ -221,11 +231,21 @@ class CrownArenaTests(unittest.TestCase):
                     clanName: g.clanName,
                     memberCount: g.clanMembers.length,
                     feedLen: g.clanFeed.length,
+                    inputMaxLen,
+                    aiReplyCount: aiRepliesAfterQuestion.length,
+                    hasCounterAdvice: aiRepliesAfterQuestion.some(t =>
+                        /megaritter|konter|ritter|p\.e\.k\.k\.a|inferno|walküre|mini/i.test(t)
+                    ),
+                    autoEvtMessages: autoEvt && Array.isArray(autoEvt.messages) ? autoEvt.messages.length : 0,
                 };
             }""")
             self.assertEqual(res["clanName"], "Royal Knights DE")
             self.assertGreater(res["memberCount"], 1)
             self.assertGreater(res["feedLen"], 0)
+            self.assertGreaterEqual(res["inputMaxLen"], 200)
+            self.assertGreater(res["aiReplyCount"], 1)
+            self.assertTrue(res["hasCounterAdvice"], f"Expected contextual counter reply from Living Clan AI, got: {res}")
+            self.assertGreaterEqual(res["autoEvtMessages"], 1)
             self._assert_clean(errors, failed_local)
         finally:
             if owns:

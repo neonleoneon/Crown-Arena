@@ -1,5 +1,6 @@
 import { sfx } from './audio.js';
 import { CARD_DEFS, GRID_W, GRID_H } from './cards.js';
+import { generateLivingClanConversation, generateAutonomousClanEvent } from './clan-ai.js';
 
 export function attachClanMethods(ClashGame) {
     Object.assign(ClashGame.prototype, {
@@ -131,6 +132,12 @@ export function attachClanMethods(ClashGame) {
         ];
 
         this.startClanAutonomousLoop();
+        this.lastClanQuestion = null;
+        if (this.clanAutonomousWelcomeTimer) clearTimeout(this.clanAutonomousWelcomeTimer);
+        this.clanAutonomousWelcomeTimer = setTimeout(() => {
+            if (!this.clanName || this.isBeingKicked) return;
+            this.triggerAutonomousClanChat();
+        }, 7500);
         this.updateLobbyUI();
         this.renderClanFeed();
         this.showToast(isFounder ? `Clan „${name}“ als Anführer gegründet! 👑` : `Du bist „${name}“ beigetreten! 🛡️`);
@@ -143,11 +150,16 @@ export function attachClanMethods(ClashGame) {
         this.preferredDuelOpponent = null;
         this.isBeingKicked = false;
         this.clanWarnings = 0;
+        this.lastClanQuestion = null;
         const chatInput = document.getElementById('clan-chat-input');
         if (chatInput) chatInput.disabled = false;
         if (this.clanActivityTimer) {
             clearInterval(this.clanActivityTimer);
             this.clanActivityTimer = null;
+        }
+        if (this.clanAutonomousWelcomeTimer) {
+            clearTimeout(this.clanAutonomousWelcomeTimer);
+            this.clanAutonomousWelcomeTimer = null;
         }
         this.updateLobbyUI();
         if (!silent) {
@@ -426,17 +438,70 @@ export function attachClanMethods(ClashGame) {
         this.postClanFriendlyBattleRequest(target.name);
     },
 
+    triggerAutonomousClanChat() {
+        if (!this.clanName || this.isBeingKicked || !this.clanMembers || this.clanMembers.length <= 1) return null;
+        const evt = generateAutonomousClanEvent(this);
+        if (!evt || !Array.isArray(evt.messages) || evt.messages.length === 0) return null;
+
+        if (evt.question) {
+            this.lastClanQuestion = evt.question;
+        }
+        const bots = this.clanMembers.filter(m => !m.isPlayer);
+        evt.messages.forEach((msg, idx) => {
+            setTimeout(() => {
+                if (!this.clanName || this.isBeingKicked) return;
+                const matchedBot = bots.find(m => m.name === msg.sender) || bots[0];
+                this.clanFeed.push({
+                    id: 'msg_auto_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 999),
+                    kind: 'chat',
+                    sender: matchedBot.name,
+                    senderRole: matchedBot.role,
+                    text: msg.text
+                });
+                if (this.clanFeed.length > 45) this.clanFeed.shift();
+                this.renderClanFeed();
+            }, idx * 1750);
+        });
+        return evt;
+    },
+
+    configureClanAIKey() {
+        const current = (() => {
+            try { return localStorage.getItem('crown_arena_gemini_key') || ''; } catch (e) { return ''; }
+        })();
+        const statusText = current
+            ? 'Aktuell ist ein eigener Gemini-API-Key aktiv (lokal auf deinem Gerät gespeichert).'
+            : 'Die Clan-KI funktioniert bereits komplett ohne Key! Optional kannst du hier deinen eigenen kostenlosen Google Gemini API-Key eintragen, damit die Clan-Mitglieder zusätzlich mit Gemini 2.5 Flash frei antworten.';
+        const input = window.prompt(
+            `🤖 Clan-KI Einstellungen\n\n${statusText}\n\nGemini API-Key eingeben (leer lassen + OK zum Entfernen):`,
+            current
+        );
+        if (input === null) return; // Cancelled
+        const trimmed = input.trim();
+        try {
+            if (trimmed) {
+                localStorage.setItem('crown_arena_gemini_key', trimmed);
+                this.showToast('🤖 Eigener Gemini-API-Key gespeichert! Clan-KI nutzt jetzt Gemini.');
+            } else {
+                localStorage.removeItem('crown_arena_gemini_key');
+                this.showToast('🤖 Gemini-Key entfernt – Clan nutzt die integrierte Living-KI.');
+            }
+        } catch (e) {
+            this.showToast('Konnte API-Key lokal nicht speichern.');
+        }
+    },
+
     startClanAutonomousLoop() {
         if (this.clanActivityTimer) clearInterval(this.clanActivityTimer);
         this.clanActivityTimer = setInterval(() => {
-            if (!this.clanName || !this.clanMembers || this.clanMembers.length <= 1) return;
+            if (!this.clanName || this.isBeingKicked || !this.clanMembers || this.clanMembers.length <= 1) return;
             const pName = this.playerName || '• NEON •';
 
             const openBotRequests = this.clanFeed.filter(
                 x => x.kind === 'request' && x.sender !== pName && x.donated < x.max
             );
 
-            if (openBotRequests.length < 3 && Math.random() < 0.65) {
+            if (openBotRequests.length < 3 && Math.random() < 0.45) {
                 const bots = this.clanMembers.filter(m => !m.isPlayer);
                 const requester = bots[Math.floor(Math.random() * bots.length)];
                 const nonLegendary = CARD_DEFS.filter(c => c.rarity !== 'legendary');
@@ -452,6 +517,9 @@ export function attachClanMethods(ClashGame) {
                 });
                 if (this.clanFeed.length > 45) this.clanFeed.shift();
                 this.renderClanFeed();
+            } else if (Math.random() < 0.72) {
+                // Organic member-to-member random dialog or whole-clan question!
+                this.triggerAutonomousClanChat();
             }
         }, 18000);
     },
@@ -573,207 +641,6 @@ export function attachClanMethods(ClashGame) {
 
         if (typingEl) typingEl.classList.remove('hidden');
 
-        // Helper for rich, context-aware multi-person Clan AI conversations
-        const generateSmartClanConversation = () => {
-            const rawMatch = eventContext.match(/geschrieben:\s*"([^"]+)"/i);
-            const playerMsg = rawMatch ? rawMatch[1] : eventContext;
-            const lower = playerMsg.toLowerCase();
-
-            const leaderOrCo = bots.find(m => m.role === 'Anführer' || m.role === 'Vize-Anführer') || bots[0];
-            const friendlyBot = bots.find(m => m.mood === 'friendly' || m.mood === 'helpful' || m.mood === 'chill') || bots[bots.length - 1] || bots[0];
-            const spicyBot = bots.find(m => m.mood === 'salty' || m.mood === 'cocky') || bots[Math.min(1, bots.length - 1)] || bots[0];
-            const randomBot = bots[Math.floor(Math.random() * bots.length)];
-
-            const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-            const mentionedCard = CARD_DEFS.find(c => lower.includes(c.name.toLowerCase()));
-            const randomDeckCard = this.selectedDeckIds.length > 0
-                ? CARD_DEFS.find(c => c.id === this.selectedDeckIds[Math.floor(Math.random() * this.selectedDeckIds.length)])
-                : CARD_DEFS[0];
-
-            // 1. Insults / Provocations -> First warning from Leader/Co-Leader, then Kick on repeat!
-            const heavyInsults = [
-                'hurensohn', 'arschloch', 'fick', 'bastard', 'missgeburt', 'spast',
-                'idiot', 'opfer', 'halt die fresse', 'schnauze', 'dumm', 'noob',
-                'lappen', 'kack', 'scheiß', 'schwanz', 'wichser', 'loser', 'schlecht'
-            ];
-            const hasInsult = heavyInsults.some(w => lower.includes(w));
-
-            if (hasInsult && me.role !== 'Anführer') {
-                if (this.clanWarnings === 0) {
-                    this.clanWarnings++;
-                    return {
-                        replies: [
-                            {
-                                sender: spicyBot.name,
-                                text: pick([
-                                    `Ey ${pName}, pass mal auf wie du hier mit uns redest! 😠`,
-                                    `Was soll denn die Ansage ${pName}?! Komm mal runter!`
-                                ])
-                            },
-                            {
-                                sender: leaderOrCo.name,
-                                text: `⚠️ Erste und letzte Warnung, ${pName}! Zügle deinen Ton im Clan-Chat, sonst fliegst du sofort raus!`
-                            }
-                        ],
-                        shouldKick: false,
-                        kickReason: ''
-                    };
-                }
-                return {
-                    replies: [
-                        {
-                            sender: leaderOrCo.name,
-                            text: `Ich hab dich vorgewarnt, ${pName}! Respektlosigkeit dulden wir hier nicht – tschüss! 🚫`
-                        }
-                    ],
-                    shouldKick: true,
-                    kickReason: 'Wiederholte Beleidigungen und Provokationen trotz Verwarnung!'
-                };
-            }
-
-            // 2. System events (promotions, demotions, match wins/losses, card requests)
-            if (!rawMatch) {
-                if (lower.includes('befördert')) {
-                    return {
-                        replies: [
-                            { sender: friendlyBot.name, text: `Verdient! Glückwunsch zur Beförderung! 🎉👑` },
-                            { sender: leaderOrCo.name, text: `Weiter so, starke Aktivität im Clan! 🛡️` }
-                        ],
-                        shouldKick: false
-                    };
-                }
-                if (lower.includes('gewonnen')) {
-                    return {
-                        replies: [
-                            { sender: friendlyBot.name, text: pick([`Starkes Match ${pName}! 🔥🏆`, `Sauber rasiert ${pName}! Weiter so! 💪`]) },
-                            { sender: spicyBot.name, text: `Nicht schlecht, aber gegen mein Deck hättest du es schwerer gehabt 😏⚔️` }
-                        ],
-                        shouldKick: false
-                    };
-                }
-                if (lower.includes('verloren')) {
-                    return {
-                        replies: [
-                            { sender: friendlyBot.name, text: `Kopf hoch ${pName}, nächste Runde holst du dir die Kronen zurück! 💪` },
-                            { sender: randomBot.name, text: `Vielleicht hilft ein kleiner Deck-Wechsel – willst du gleich ein 1v1 zum Üben? ⚔️` }
-                        ],
-                        shouldKick: false
-                    };
-                }
-                if (lower.includes('karten-anfrage')) {
-                    return {
-                        replies: [
-                            { sender: friendlyBot.name, text: `Hab deine Anfrage gesehen ${pName}, ich schau gleich ob ich noch welche übrig hab! 🃏` }
-                        ],
-                        shouldKick: false
-                    };
-                }
-            }
-
-            // 3. Friendly Battle / 1v1 Duel challenges
-            if (lower.includes('1v1') || lower.includes('kampf') || lower.includes('duell') || lower.includes('testkampf') || lower.includes('gegen mich') || lower.includes('besieg')) {
-                const challenger = this.preferredDuelOpponent
-                    ? (bots.find(b => b.name === this.preferredDuelOpponent) || spicyBot)
-                    : spicyBot;
-                return {
-                    replies: [
-                        {
-                            sender: challenger.name,
-                            text: pick([
-                                `Herausforderung angenommen ${pName}! Drück oben auf „Testkampf (1v1)“, ich mach dich fertig! ⚔️🔥`,
-                                `Oh, du willst ein Duell? Starte den Testkampf, ich teste mein neues Deck an dir! 😈👑`
-                            ])
-                        },
-                        {
-                            sender: friendlyBot.name,
-                            text: `Das will ich sehen! Ich drück dir die Daumen ${pName}! 🍿`
-                        }
-                    ],
-                    shouldKick: false
-                };
-            }
-
-            // 4. Deck, Strategy, or Specific Card mentions
-            if (mentionedCard || lower.includes('deck') || lower.includes('karte') || lower.includes('tipp') || lower.includes('stark') || lower.includes('op') || lower.includes('nerf')) {
-                const focusCard = mentionedCard || randomDeckCard || CARD_DEFS[0];
-                return {
-                    replies: [
-                        {
-                            sender: leaderOrCo.name,
-                            text: pick([
-                                `${focusCard.name} (${focusCard.cost} Elixier) ist richtig stark, wenn du dahinter noch Unterstützung setzt! 🧠`,
-                                `Mit ${focusCard.name} im Deck musst du aufpassen, dass du nicht zu viel Elixier auf einmal ausgibst!`
-                            ])
-                        },
-                        {
-                            sender: spicyBot.name,
-                            text: `Ich konter ${focusCard.name} immer ganz entspannt, aber in deinem Deck passt das echt gut! 🔥`
-                        }
-                    ],
-                    shouldKick: false
-                };
-            }
-
-            // 5. Card Donations / Requests
-            if (lower.includes('spende') || lower.includes('brauche') || lower.includes('gib mir') || lower.includes('hat jemand')) {
-                return {
-                    replies: [
-                        {
-                            sender: friendlyBot.name,
-                            text: `Klar ${pName}! Drück auf „Karten anfragen“, dann spenden wir dir direkt was wir haben! 🃏✨`
-                        },
-                        {
-                            sender: leaderOrCo.name,
-                            text: `Spenden bringt allen Gold & EP – immer rein mit den Anfragen! 🪙`
-                        }
-                    ],
-                    shouldKick: false
-                };
-            }
-
-            // 6. Greetings & Smalltalk
-            if (lower.includes('hallo') || lower.includes('hi') || lower.includes('hey') || lower.includes('moin') || lower.includes('servus') || lower.includes('wie geht')) {
-                return {
-                    replies: [
-                        {
-                            sender: friendlyBot.name,
-                            text: pick([
-                                `Hey ${pName}! Alles bestens bei uns, schön dass du on bist! 👋😄`,
-                                `Moin ${pName}! Bist du bereit für ein paar Kronen heute? 👑⚔️`
-                            ])
-                        },
-                        {
-                            sender: leaderOrCo.name,
-                            text: `Willkommen zurück ${pName}! Dein ${randomDeckCard ? randomDeckCard.name : 'Deck'} sieht bereit aus! 🛡️`
-                        }
-                    ],
-                    shouldKick: false
-                };
-            }
-
-            // 7. General Conversational Response referencing player's message & deck
-            return {
-                replies: [
-                    {
-                        sender: randomBot.name,
-                        text: pick([
-                            `Da hast du recht ${pName}! Vor allem mit ${randomDeckCard ? randomDeckCard.name : 'deinem Deck'} läuft es gerade echt gut 🔥`,
-                            `Stimmt genau ${pName}! Ich push gerade noch ein paar Trophäen, danach können wir gern ein 1v1 machen 🏆`,
-                            `Haha ja man, genau das denk ich mir auch oft in der Arena! 😄⚔️`
-                        ])
-                    },
-                    {
-                        sender: friendlyBot.name,
-                        text: pick([
-                            `Auf jeden Fall! Sag Bescheid wenn du Karten brauchst oder testen willst 🛡️`,
-                            `Bin ganz deiner Meinung ${pName}! 🙌`
-                        ])
-                    }
-                ],
-                shouldKick: false
-            };
-        };
-
         const deliverConversation = (conv) => {
             if (!this.clanName || !conv || !Array.isArray(conv.replies)) {
                 if (typingEl) typingEl.classList.add('hidden');
@@ -802,21 +669,31 @@ export function attachClanMethods(ClashGame) {
                             }, 800);
                         }
                     }
-                }, 700 + idx * 1400);
+                }, 650 + idx * 1350);
             });
         };
 
-        const apiKey = "";
+        const apiKey = (() => {
+            try { return localStorage.getItem('crown_arena_gemini_key') || ''; } catch (e) { return ''; }
+        })();
+
         if (!apiKey) {
-            deliverConversation(generateSmartClanConversation());
+            deliverConversation(generateLivingClanConversation(this, eventContext));
             return;
         }
 
-        const systemInstruction = `Du simulierst die echten Mitspieler im deutschen Clash-Royale-Clan "${this.clanName}".
-Hier ist die EXAKTE aktuelle Mitgliederliste inklusive Rängen:
+        const systemInstruction = `Du simulierst echte, lebendige Mitspieler im deutschen Clash-Royale-Clan "${this.clanName}" (Crown Arena Royale mit 70 Karten und 3D-Arena).
+Hier ist die EXAKTE aktuelle Mitgliederliste inklusive Rängen & Stimmungen:
 ${rosterDescription}
 Aktuelles Kampfdeck von ${pName}: ${deckNames}.
-Aktuelle Verwarnungen von ${pName}: ${this.clanWarnings}.`;
+Aktuelle Trophäen von ${pName}: ${this.trophies}. Gold: ${this.gold}.
+Aktuelle Verwarnungen von ${pName}: ${this.clanWarnings}.
+
+REGELN:
+- Schreibe wie echte deutsche Clash-Royale-Spieler im Clan-Chat: locker, natürlich, unterschiedlich je nach Persönlichkeit, KEINE steifen Quickchat-Floskeln!
+- Beantworte Fragen von ${pName} konkret (z.B. Deck-Tipps, Karten-Konter, Strategien, Clan-Ränge oder lockerer Smalltalk).
+- 1 bis 3 Mitglieder können nacheinander antworten, auch kurz aufeinander eingehen oder dem ganzen Clan eine Rückfrage stellen.
+- Nur bei schweren Beleidigungen warnPlayer=true setzen; kickPlayer=true nur wenn clanWarnings >= 1 und Spieler kein Anführer ist.`;
 
         const userPrompt = `Aktuelles Ereignis: ${eventContext}\n\nLetzter Clan-Verlauf:\n${recentHistory}\n\nWie reagieren die Clan-Mitglieder?`;
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
@@ -877,10 +754,10 @@ Aktuelle Verwarnungen von ${pName}: ${this.clanWarnings}.`;
                 }
             }
         } catch (err) {
-            // Fall back smoothly to the smart local conversation engine
+            // Fall back smoothly to the Living Clan AI engine
         }
 
-        deliverConversation(generateSmartClanConversation());
+        deliverConversation(generateLivingClanConversation(this, eventContext));
     },
 
     sendClanChatMessage() {
