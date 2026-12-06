@@ -342,26 +342,38 @@ export function attachProgressionMethods(ClashGame) {
     getPassTiers() {
         const tiers = [];
         let cumulativeCrowns = 0;
+        const passChestMap = {
+            3: 'lucky',
+            6: 'gold_lucky',
+            9: 'giant',
+            12: 'gold_lucky',
+            18: 'epic',
+            21: 'magic',
+            24: 'lightning',
+            27: 'mega_lightning',
+            30: 'legendary_king'
+        };
         for (let t = 1; t <= 30; t++) {
             const crownsNeeded = Math.min(15, 3 + Math.floor((t - 1) * 0.45));
             cumulativeCrowns += crownsNeeded;
 
             let reward;
             if (t === 30) {
-                reward = { icon: '👑', title: 'Mega-Königsbox (4⭐–5⭐)', desc: 'Finale Hauptbelohnung!', type: 'chest', tier: 'legendary_king' };
+                const def = CHEST_DEFS.legendary_king;
+                reward = { icon: '👑', title: def.name, desc: '2× Legendär + 1.300+ Karten! Finale Hauptbelohnung!', type: 'chest', tier: 'legendary_king' };
             } else if (t % 5 === 0) {
-                const jokerAmt = 8 + Math.floor(t / 5) * 6;
+                const jokerAmt = 20 + Math.floor(t / 5) * 15;
                 reward = { icon: '🃏', title: `${jokerAmt}x Karten-Joker`, desc: 'Sofort auf beliebige Karte anwenden!', type: 'joker', val: jokerAmt };
-            } else if (t % 3 === 0) {
-                const chestTier = t >= 20 ? 'magic' : (t >= 10 ? 'gold_lucky' : 'lucky');
-                const chestLabel = t >= 20 ? 'Magie-Glücksbox' : (t >= 10 ? 'Gold-Lucky-Box' : 'Silber-Lucky-Box');
-                reward = { icon: t >= 20 ? '🔮' : '🎲', title: chestLabel, desc: '4x Tippen für 1⭐ bis 5⭐!', type: 'chest', tier: chestTier };
+            } else if (passChestMap[t]) {
+                const cTier = passChestMap[t];
+                const def = CHEST_DEFS[cTier] || CHEST_DEFS.lucky;
+                reward = { icon: '🎁', title: def.name, desc: def.subtitle, type: 'chest', tier: cTier };
             } else if (t % 2 === 0) {
-                const goldAmt = 150 + t * 45;
+                const goldAmt = 450 + t * 140;
                 reward = { icon: '🪙', title: `${goldAmt.toLocaleString('de-DE')} Gold`, desc: 'Für Karten-Upgrades & Shop', type: 'gold', val: goldAmt };
             } else {
-                const gemAmt = 5 + Math.floor(t * 0.8);
-                reward = { icon: '💎', title: `${gemAmt} Juwelen`, desc: 'Seltene Edelsteine', type: 'gems', val: gemAmt };
+                const gemAmt = 20 + Math.floor(t * 2.5);
+                reward = { icon: '💎', title: `${gemAmt} Juwelen`, desc: 'Seltene Edelsteine für Premium-Truhen', type: 'gems', val: gemAmt };
             }
 
             tiers.push({ tier: t, crownsNeeded, cumulativeCrowns, reward });
@@ -393,6 +405,9 @@ export function attachProgressionMethods(ClashGame) {
             const unlocked = this.passCrowns >= item.cumulativeCrowns;
             const claimed = this.claimedPassTiers.includes(item.tier);
             const isFinal = item.tier === 30;
+            const visualHtml = item.reward.type === 'chest'
+                ? renderChestSvg(item.reward.tier, 'w-10 h-10')
+                : item.reward.icon;
 
             let actionBtn = '';
             if (claimed) {
@@ -404,13 +419,13 @@ export function attachProgressionMethods(ClashGame) {
             }
 
             return `
-                <div class="rounded-2xl p-2.5 border-2 ${isFinal ? 'bg-gradient-to-r from-amber-900/90 via-rose-900/80 to-purple-900/90 border-yellow-300' : (unlocked && !claimed ? 'bg-slate-800/95 border-amber-400' : 'bg-slate-900/85 border-slate-700')} flex items-center justify-between gap-2.5">
+                <div class="rounded-2xl p-2.5 border-2 ${isFinal ? 'bg-gradient-to-r from-amber-900/90 via-rose-900/80 to-purple-900/90 border-yellow-300 shadow-lg' : (unlocked && !claimed ? 'bg-slate-800/95 border-amber-400' : 'bg-slate-900/85 border-slate-700')} flex items-center justify-between gap-2.5">
                     <div class="flex items-center gap-2.5">
                         <div class="w-9 h-9 rounded-xl ${unlocked ? 'bg-amber-400 text-amber-950' : 'bg-slate-800 text-slate-300'} border border-white/30 font-clash text-sm flex items-center justify-center shrink-0" style="${unlocked ? 'text-shadow:none;' : ''}">
                             ${item.tier}
                         </div>
                         <div class="w-11 h-11 rounded-xl bg-slate-950/80 border border-amber-300/40 flex items-center justify-center text-2xl shrink-0">
-                            ${item.reward.icon}
+                            ${visualHtml}
                         </div>
                         <div>
                             <div class="font-clash text-sm text-white leading-tight">${item.reward.title}</div>
@@ -541,24 +556,24 @@ export function attachProgressionMethods(ClashGame) {
 
     getTrophyRoadMilestones() {
         return [
-            { trophies: 30, arena: 'Arena 1 • Koboldstadion', icon: '🪙', title: '200 Gold', type: 'gold', val: 200 },
-            { trophies: 60, arena: 'Arena 1 • Koboldstadion', icon: '🎲', title: 'Silber-Lucky-Box', type: 'chest', tier: 'lucky' },
-            { trophies: 100, arena: 'Arena 1 • Koboldstadion', icon: '🃏', title: '10x Karten-Joker', type: 'joker', val: 10 },
-            { trophies: 150, arena: 'Arena 1 • Koboldstadion', icon: '💎', title: '15 Juwelen', type: 'gems', val: 15 },
-            { trophies: 220, arena: 'Arena 1 • Koboldstadion', icon: '✨', title: 'Gold-Lucky-Box', type: 'chest', tier: 'gold_lucky' },
-            { trophies: 300, arena: 'Arena 2 • Knochengrube', icon: '🪙', title: '500 Gold', type: 'gold', val: 500 },
-            { trophies: 400, arena: 'Arena 2 • Knochengrube', icon: '🃏', title: '20x Karten-Joker', type: 'joker', val: 20 },
-            { trophies: 500, arena: 'Arena 2 • Knochengrube', icon: '📦', title: 'Riesen-Glücksbox', type: 'chest', tier: 'giant' },
-            { trophies: 600, arena: 'Arena 3 • Barbarenschüssel', icon: '💎', title: '30 Juwelen', type: 'gems', val: 30 },
-            { trophies: 750, arena: 'Arena 3 • Barbarenschüssel', icon: '🪙', title: '1.000 Gold', type: 'gold', val: 1000 },
-            { trophies: 900, arena: 'Arena 4 • P.E.K.K.A-Spielplatz', icon: '🔮', title: 'Magie-Glücksbox', type: 'chest', tier: 'magic' },
-            { trophies: 1050, arena: 'Arena 4 • P.E.K.K.A-Spielplatz', icon: '🃏', title: '40x Karten-Joker', type: 'joker', val: 40 },
-            { trophies: 1200, arena: 'Arena 5 • Zaubertal', icon: '🪙', title: '2.000 Gold', type: 'gold', val: 2000 },
-            { trophies: 1350, arena: 'Arena 5 • Zaubertal', icon: '💎', title: '50 Juwelen', type: 'gems', val: 50 },
-            { trophies: 1500, arena: 'Arena 6 • Königliche Arena', icon: '👑', title: 'Legendäre Königs-Box', type: 'chest', tier: 'legendary_king' },
-            { trophies: 1800, arena: 'Arena 6 • Königliche Arena', icon: '🃏', title: '75x Karten-Joker', type: 'joker', val: 75 },
-            { trophies: 2100, arena: 'Arena 6 • Königliche Arena', icon: '🪙', title: '4.000 Gold', type: 'gold', val: 4000 },
-            { trophies: 2500, arena: 'Arena 6 • Königliche Arena', icon: '👑', title: 'Champion-Königsbox', type: 'chest', tier: 'legendary_king' }
+            { trophies: 30, arena: 'Arena 1 • Koboldstadion', icon: '🪙', title: '500 Gold', type: 'gold', val: 500 },
+            { trophies: 60, arena: 'Arena 1 • Koboldstadion', icon: '🎁', title: 'Silber-Truhe', type: 'chest', tier: 'lucky' },
+            { trophies: 100, arena: 'Arena 1 • Koboldstadion', icon: '🃏', title: '25x Karten-Joker', type: 'joker', val: 25 },
+            { trophies: 150, arena: 'Arena 1 • Koboldstadion', icon: '💎', title: '45 Juwelen', type: 'gems', val: 45 },
+            { trophies: 220, arena: 'Arena 1 • Koboldstadion', icon: '🎁', title: 'Gold-Truhe', type: 'chest', tier: 'gold_lucky' },
+            { trophies: 300, arena: 'Arena 2 • Knochengrube', icon: '🪙', title: '1.200 Gold', type: 'gold', val: 1200 },
+            { trophies: 400, arena: 'Arena 2 • Knochengrube', icon: '🃏', title: '50x Karten-Joker', type: 'joker', val: 50 },
+            { trophies: 500, arena: 'Arena 2 • Knochengrube', icon: '🎁', title: 'Riesen-Truhe', type: 'chest', tier: 'giant' },
+            { trophies: 600, arena: 'Arena 3 • Barbarenschüssel', icon: '💎', title: '90 Juwelen', type: 'gems', val: 90 },
+            { trophies: 750, arena: 'Arena 3 • Barbarenschüssel', icon: '🪙', title: '2.500 Gold', type: 'gold', val: 2500 },
+            { trophies: 900, arena: 'Arena 4 • P.E.K.K.A-Spielplatz', icon: '🎁', title: 'Magie-Truhe', type: 'chest', tier: 'magic' },
+            { trophies: 1050, arena: 'Arena 4 • P.E.K.K.A-Spielplatz', icon: '🃏', title: '85x Karten-Joker', type: 'joker', val: 85 },
+            { trophies: 1200, arena: 'Arena 5 • Zaubertal', icon: '🪙', title: '4.500 Gold', type: 'gold', val: 4500 },
+            { trophies: 1350, arena: 'Arena 5 • Zaubertal', icon: '💎', title: '180 Juwelen', type: 'gems', val: 180 },
+            { trophies: 1500, arena: 'Arena 6 • Königliche Arena', icon: '🎁', title: 'Mega-Blitz-Truhe', type: 'chest', tier: 'mega_lightning' },
+            { trophies: 1800, arena: 'Arena 6 • Königliche Arena', icon: '🃏', title: '140x Karten-Joker', type: 'joker', val: 140 },
+            { trophies: 2100, arena: 'Arena 6 • Königliche Arena', icon: '🪙', title: '8.000 Gold', type: 'gold', val: 8000 },
+            { trophies: 2500, arena: 'Arena 6 • Königliche Arena', icon: '👑', title: 'Legendäre Königs-Truhe', type: 'chest', tier: 'legendary_king' }
         ];
     },
 
@@ -580,6 +595,9 @@ export function attachProgressionMethods(ClashGame) {
         listEl.innerHTML = milestones.map(m => {
             const unlocked = this.trophies >= m.trophies;
             const claimed = this.claimedTrophyMilestones.includes(m.trophies);
+            const visualHtml = m.type === 'chest'
+                ? renderChestSvg(m.tier, 'w-10 h-10')
+                : m.icon;
             let headerHtml = '';
             if (m.arena !== lastArena) {
                 lastArena = m.arena;
@@ -608,7 +626,7 @@ export function attachProgressionMethods(ClashGame) {
                             ${m.trophies} 🏆
                         </div>
                         <div class="w-11 h-11 rounded-xl bg-slate-950/80 border border-sky-400/40 flex items-center justify-center text-2xl shrink-0">
-                            ${m.icon}
+                            ${visualHtml}
                         </div>
                         <div>
                             <div class="font-clash text-sm text-white leading-tight">${m.title}</div>

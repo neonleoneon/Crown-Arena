@@ -1,5 +1,6 @@
 import { sfx } from './audio.js';
 import { CARD_DEFS } from './cards.js';
+import { renderChestSvg } from './chests.js';
 
 function getIsoWeekInfo(date) {
     const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -162,26 +163,26 @@ const SPECIAL_EVENT_POOL = [
 ];
 
 const DAILY_MILESTONES = [
-    { wins: 1, icon: '🪙', label: '+250 Gold', type: 'gold', amount: 250 },
-    { wins: 2, icon: '💎', label: '+12 Juwelen', type: 'gems', amount: 12 },
-    { wins: 3, icon: '✨', label: 'Gold-Lucky-Box', type: 'chest', tier: 'gold_lucky', chestName: 'Event Gold-Lucky-Box' }
+    { wins: 1, icon: '🪙', label: '+750 Gold', type: 'gold', amount: 750 },
+    { wins: 2, icon: '💎', label: '+40 Juwelen', type: 'gems', amount: 40 },
+    { wins: 3, icon: '🎁', label: 'Riesen-Truhe', type: 'chest', tier: 'giant', chestName: 'Riesen-Truhe' }
 ];
 
 const WEEKLY_MILESTONES = [
-    { wins: 1, icon: '🪙', label: '+400 Gold', type: 'gold', amount: 400 },
-    { wins: 2, icon: '🃏', label: '+20 Karten', type: 'cards', amount: 20 },
-    { wins: 3, icon: '💎', label: '+25 Juwelen', type: 'gems', amount: 25 },
-    { wins: 4, icon: '🔮', label: 'Magie-Box', type: 'chest', tier: 'magic', chestName: 'Wochen Magie-Box' },
-    { wins: 5, icon: '👑', label: 'Königs-Box', type: 'chest', tier: 'legendary_king', chestName: 'Legendäre Event-Box' }
+    { wins: 1, icon: '🪙', label: '+1.200 Gold', type: 'gold', amount: 1200 },
+    { wins: 2, icon: '🃏', label: '+80 Karten', type: 'cards', amount: 80 },
+    { wins: 3, icon: '💎', label: '+90 Juwelen', type: 'gems', amount: 90 },
+    { wins: 4, icon: '🎁', label: 'Blitz-Truhe', type: 'chest', tier: 'lightning', chestName: 'Blitz-Truhe' },
+    { wins: 5, icon: '🎁', label: 'Mega-Blitz', type: 'chest', tier: 'mega_lightning', chestName: 'Mega-Blitz-Truhe' }
 ];
 
 const SPECIAL_MILESTONES = [
-    { wins: 1, icon: '🪙', label: '+500 Gold', type: 'gold', amount: 500 },
-    { wins: 2, icon: '💎', label: '+18 Juwelen', type: 'gems', amount: 18 },
-    { wins: 3, icon: '🃏', label: '+35 Karten', type: 'cards', amount: 35 },
-    { wins: 4, icon: '✨', label: 'Gold-Box', type: 'chest', tier: 'gold_lucky', chestName: 'Saison Gold-Box' },
-    { wins: 5, icon: '🪙', label: '+1.200 Gold', type: 'gold', amount: 1200 },
-    { wins: 6, icon: '👑', label: 'Königs-Box', type: 'chest', tier: 'legendary_king', chestName: 'Saison Königs-Box' }
+    { wins: 1, icon: '🪙', label: '+1.500 Gold', type: 'gold', amount: 1500 },
+    { wins: 2, icon: '💎', label: '+75 Juwelen', type: 'gems', amount: 75 },
+    { wins: 3, icon: '🃏', label: '+150 Karten', type: 'cards', amount: 150 },
+    { wins: 4, icon: '🎁', label: 'Epische Truhe', type: 'chest', tier: 'epic', chestName: 'Epische Truhe' },
+    { wins: 5, icon: '💰', label: '+3.500🪙 +150💎', type: 'gold_gems', gold: 3500, gems: 150 },
+    { wins: 6, icon: '👑', label: 'Königs-Truhe', type: 'chest', tier: 'legendary_king', chestName: 'Legendäre Königs-Truhe' }
 ];
 
 export function attachEventsMethods(ClashGame) {
@@ -261,8 +262,8 @@ export function attachEventsMethods(ClashGame) {
                     title: 'Spiele 1 Kampf',
                     progress: Math.min(1, dq.matchesPlayed || 0),
                     target: 1,
-                    rewardLabel: '+150 🪙',
-                    reward: { type: 'gold', amount: 150 },
+                    rewardLabel: '+450 🪙',
+                    reward: { type: 'gold', amount: 450 },
                     claimed: dq.claimed.includes('play_1')
                 },
                 {
@@ -271,8 +272,8 @@ export function attachEventsMethods(ClashGame) {
                     title: 'Sammle 3 Kronen',
                     progress: Math.min(3, dq.crownsEarned || 0),
                     target: 3,
-                    rewardLabel: '+250 🪙 & +5 💎',
-                    reward: { type: 'gold_gems', gold: 250, gems: 5 },
+                    rewardLabel: '+750 🪙 & +25 💎',
+                    reward: { type: 'gold_gems', gold: 750, gems: 25 },
                     claimed: dq.claimed.includes('crowns_3')
                 },
                 {
@@ -281,8 +282,8 @@ export function attachEventsMethods(ClashGame) {
                     title: 'Gewinne 1 Event-Kampf',
                     progress: Math.min(1, dq.eventWins || 0),
                     target: 1,
-                    rewardLabel: '🎲 Lucky-Box',
-                    reward: { type: 'chest', tier: 'lucky', chestName: 'Tages-Lucky-Box' },
+                    rewardLabel: 'Gold-Truhe',
+                    reward: { type: 'chest', tier: 'gold_lucky', chestName: 'Gold-Truhe' },
                     claimed: dq.claimed.includes('event_win_1')
                 }
             ];
@@ -449,10 +450,13 @@ export function attachEventsMethods(ClashGame) {
             const questsHtml = quests.map(q => {
                 const ready = q.progress >= q.target && !q.claimed;
                 const pct = Math.round((q.progress / q.target) * 100);
+                const questVisual = q.reward && q.reward.type === 'chest'
+                    ? renderChestSvg(q.reward.tier, 'w-7 h-7')
+                    : q.icon;
                 return `
                     <div class="rounded-xl bg-slate-900/85 border ${ready ? 'border-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.28)]' : 'border-white/10'} p-2.5 flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0 flex-1">
-                            <div class="w-9 h-9 rounded-xl bg-slate-800 border border-white/15 flex items-center justify-center text-lg shrink-0">${q.icon}</div>
+                            <div class="w-9 h-9 rounded-xl bg-slate-800 border border-white/15 flex items-center justify-center text-lg shrink-0">${questVisual}</div>
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center justify-between gap-1">
                                     <span class="font-clash text-xs text-white truncate">${q.title}</span>
@@ -485,10 +489,13 @@ export function attachEventsMethods(ClashGame) {
                             ? 'bg-emerald-600/40 border-emerald-300 animate-pulse cursor-pointer hover:bg-emerald-500/50'
                             : 'bg-slate-950/65 border-white/15';
                     const action = claimable ? `onclick="game.claimEventMilestone('${ev.slot}', ${ms.wins})"` : '';
+                    const msVisual = ms.type === 'chest'
+                        ? renderChestSvg(ms.tier, 'w-7 h-7')
+                        : `<span class="text-lg leading-tight">${ms.icon}</span>`;
                     return `
                         <div ${action} class="rounded-xl border ${cls} p-1.5 flex flex-col items-center justify-between text-center min-w-[66px] flex-1">
                             <span class="text-[9px] font-clash ${claimable ? 'text-emerald-200' : 'text-slate-300'}">${ms.wins} ${ms.wins === 1 ? 'Sieg' : 'Siege'}</span>
-                            <span class="text-lg leading-tight my-0.5">${ms.icon}</span>
+                            <div class="my-0.5 flex items-center justify-center">${msVisual}</div>
                             <span class="text-[8px] font-black text-white leading-tight">${claimed ? '✓ Geholt' : (claimable ? 'ABHOLEN!' : ms.label)}</span>
                         </div>
                     `;

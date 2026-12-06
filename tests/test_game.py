@@ -1266,7 +1266,7 @@ class CrownArenaTests(unittest.TestCase):
             self.assertGreaterEqual(res["unclaimedBefore"], 3)
             self.assertTrue(res["questClaimed"])
             self.assertTrue(res["msClaimed"])
-            self.assertEqual(res["goldGain"], 400)  # +150 play_1 quest + +250 daily 1-win milestone
+            self.assertEqual(res["goldGain"], 1200)  # +450 play_1 quest + +750 daily 1-win milestone
             self.assertEqual(res["logCount"], 2)
             self.assertEqual(res["stats"]["wins"], 1)
             self.assertEqual(res["stats"]["losses"], 1)
@@ -1731,10 +1731,10 @@ class CrownArenaTests(unittest.TestCase):
                 const lkTotalCards = lkRewards.filter(r => r.type === 'card').reduce((s, r) => s + (r.val || 0), 0);
                 const lkHasLegendary = lkRewards.some(r => r.type === 'card' && r.rarity === 'legendary');
 
-                // End-to-end UI open of Legendary King Chest
-                g.gems = 5000;
+                // End-to-end UI open of Legendary King Chest (1,500 gems)
+                g.gems = 3000;
                 const goldBefore = g.gold;
-                g.buyShopChest('Legendäre Königs-Truhe', 2500, 'gems', 'legendary_king');
+                g.buyShopChest('Legendäre Königs-Truhe', 1500, 'gems', 'legendary_king');
                 const modalOpen = !document.getElementById('chest-open-modal').classList.contains('hidden');
                 const modalHasSvg = Boolean(document.getElementById('chest-visual').querySelector('svg'));
 
@@ -1749,7 +1749,18 @@ class CrownArenaTests(unittest.TestCase):
                 }
                 const modalClosed = document.getElementById('chest-open-modal').classList.contains('hidden');
                 const goldIncreased = g.gold > goldBefore;
-                const gemsSpent = g.gems === 2500;
+                const gemsSpent = g.gems === 1500;
+
+                // Verify Pass Royale uses new SVG chests and Tier 30 is Legendary King Chest
+                const passTiers = g.getPassTiers();
+                const tier30 = passTiers[passTiers.length - 1];
+                g.openPassModal();
+                const passHasSvg = document.getElementById('pass-tiers-list').querySelectorAll('svg').length >= 8;
+                g.closePassModal();
+
+                // Verify buffed Daily Quests & Events rewards
+                const dqPlay1 = g.getDailyQuests().find(q => q.id === 'play_1');
+                const dqEventWin = g.getDailyQuests().find(q => q.id === 'event_win_1');
 
                 return {
                     tierCount: SHOP_CHEST_ORDER.length,
@@ -1766,6 +1777,11 @@ class CrownArenaTests(unittest.TestCase):
                     modalClosed,
                     goldIncreased,
                     gemsSpent,
+                    tier30Tier: tier30?.reward?.tier,
+                    tier30Title: tier30?.reward?.title,
+                    passHasSvg,
+                    dqPlay1Gold: dqPlay1?.reward?.amount,
+                    dqEventWinTier: dqEventWin?.reward?.tier,
                 };
             }""")
 
@@ -1783,6 +1799,11 @@ class CrownArenaTests(unittest.TestCase):
             self.assertTrue(res["modalClosed"])
             self.assertTrue(res["goldIncreased"])
             self.assertTrue(res["gemsSpent"])
+            self.assertEqual(res["tier30Tier"], "legendary_king")
+            self.assertEqual(res["tier30Title"], "Legendäre Königs-Truhe")
+            self.assertTrue(res["passHasSvg"])
+            self.assertGreaterEqual(res["dqPlay1Gold"], 400)
+            self.assertEqual(res["dqEventWinTier"], "gold_lucky")
             self._assert_clean(errors, failed_local)
         finally:
             if owns:
