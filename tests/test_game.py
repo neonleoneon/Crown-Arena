@@ -1533,18 +1533,51 @@ class CrownArenaTests(unittest.TestCase):
                 g.updateFeedbackCharCount();
                 const submitted = await g.submitPlayerFeedback();
 
-                // 2. Wrong admin code must stay locked
-                const wrongUnlock = await g.unlockAdminFeedbackInbox('WRONG-CODE');
+                // 2. Wrong admin code & old code must stay locked
+                const wrongUnlock = await g.unlockAdminFeedbackInbox('NEON-ADMIN-2026');
                 const stillLocked = !g.adminUnlocked;
 
-                // 3. Correct secret admin code unlocks inbox & shows submitted idea
-                const rightUnlock = await g.unlockAdminFeedbackInbox('NEON-ADMIN-2026');
+                // 3. New secret admin code (3.162277) unlocks Admin Control Center & shows submitted idea
+                const rightUnlock = await g.unlockAdminFeedbackInbox('3.162277');
                 const inboxVisible = !document.getElementById('feedback-admin-inbox').classList.contains('hidden');
                 const inboxHtml = document.getElementById('admin-feedback-list').innerHTML;
 
                 // 3b. Admin replies to the player's idea -> player sees reply in My Ideas!
                 const replied = await g.sendAdminReply(submitted.id, 'Super Idee! Kommt im nächsten Update!');
                 const myFeedbackHtml = document.getElementById('my-feedback-list').innerHTML;
+
+                // 3c. Admin Power Tools: switch to tools tab, give resources + chest + direct message to self & claim!
+                g.switchAdminPanelTab('tools');
+                const toolsVisible = !document.getElementById('admin-pane-tools').classList.contains('hidden');
+                const goldBefore = g.gold;
+                const gemsBefore = g.gems;
+                const trophiesBefore = g.trophies;
+                const selfGift = await g.sendAdminGiftOrMessage({
+                    targetUid: '__self__',
+                    gold: 5000,
+                    gems: 250,
+                    trophies: 120,
+                    chestTier: 'magic',
+                    message: 'Viel Spaß mit deinem Admin-Geschenk!'
+                });
+                const popupOpen = !document.getElementById('admin-gift-popup').classList.contains('hidden');
+                const popupMsg = document.getElementById('admin-gift-popup-message').textContent;
+                await g.claimCurrentAdminGift();
+                const popupClosed = document.getElementById('admin-gift-popup').classList.contains('hidden');
+                const chestModalOpened = !document.getElementById('chest-open-modal').classList.contains('hidden');
+                // Close chest modal cleanly
+                document.getElementById('chest-open-modal').classList.add('hidden');
+                g.openingChest = null;
+
+                // 3d. Send resources & message to another real player UID
+                const otherGift = await g.sendAdminGiftOrMessage({
+                    targetUid: 'p_other_real_player_99',
+                    targetName: 'MaxPro',
+                    gold: 2500,
+                    gems: 100,
+                    message: 'Danke fürs Spielen, MaxPro!'
+                });
+                const sentHtml = document.getElementById('admin-sent-gifts-list').textContent;
 
                 // 4. Mark as done / toggle & then delete
                 const toggled = await g.toggleFeedbackStatus(submitted.id);
@@ -1563,6 +1596,17 @@ class CrownArenaTests(unittest.TestCase):
                     hasMessageInInbox: inboxHtml.includes('Evolution für den Ritter') && inboxHtml.includes('IdeenSpieler'),
                     replied,
                     playerSeesReply: myFeedbackHtml.includes('Super Idee! Kommt im nächsten Update!'),
+                    toolsVisible,
+                    selfGiftSent: Boolean(selfGift && selfGift.id),
+                    popupOpen,
+                    popupMsg,
+                    popupClosed,
+                    chestModalOpened,
+                    goldGain: g.gold - goldBefore,
+                    gemsGain: g.gems - gemsBefore,
+                    trophiesGain: g.trophies - trophiesBefore,
+                    otherGiftSent: Boolean(otherGift && otherGift.id),
+                    sentListsOther: sentHtml.includes('MaxPro'),
                     toggled,
                     statusAfterToggle,
                     deleted,
@@ -1579,6 +1623,17 @@ class CrownArenaTests(unittest.TestCase):
             self.assertTrue(res["hasMessageInInbox"])
             self.assertTrue(res["replied"])
             self.assertTrue(res["playerSeesReply"])
+            self.assertTrue(res["toolsVisible"])
+            self.assertTrue(res["selfGiftSent"])
+            self.assertTrue(res["popupOpen"])
+            self.assertIn("Admin-Geschenk", res["popupMsg"])
+            self.assertTrue(res["popupClosed"])
+            self.assertTrue(res["chestModalOpened"])
+            self.assertEqual(res["goldGain"], 5000)
+            self.assertEqual(res["gemsGain"], 250)
+            self.assertEqual(res["trophiesGain"], 120)
+            self.assertTrue(res["otherGiftSent"])
+            self.assertTrue(res["sentListsOther"])
             self.assertTrue(res["toggled"])
             self.assertEqual(res["statusAfterToggle"], "new")
             self.assertTrue(res["deleted"])

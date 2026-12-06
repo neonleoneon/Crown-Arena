@@ -69,12 +69,18 @@ export function attachCloudSyncMethods(ClashGame) {
             setTimeout(() => {
                 this.syncMyProfileToCloud(true);
                 this.fetchCloudPlayers(true);
+                if (typeof this.checkIncomingAdminGifts === 'function') {
+                    this.checkIncomingAdminGifts();
+                }
             }, 1400);
 
-            // Periodic background sync (players every 25s, clan chat every 6s when in a clan)
+            // Periodic background sync (players & admin gifts every 25s, clan chat every 6s when in a clan)
             this._cloudPlayersTimer = setInterval(() => {
                 if (this.running) return; // Don't interrupt active 3D match frames
                 this.fetchCloudPlayers(false);
+                if (typeof this.checkIncomingAdminGifts === 'function') {
+                    this.checkIncomingAdminGifts();
+                }
             }, 25000);
 
             this._cloudClanChatTimer = setInterval(() => {

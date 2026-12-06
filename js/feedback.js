@@ -1,9 +1,12 @@
 import { sfx } from './audio.js';
 import { APP_VERSION } from './version.js';
 import { FIREBASE_DB_URL } from './cloud-sync.js';
+import { CHEST_DEFS, renderChestSvg } from './chests.js';
 
 const FEEDBACK_LOCAL_KEY = 'crown_arena_feedback_local_v1';
-const ADMIN_CODE_HASH = '891f5cac';
+const ADMIN_SENT_GIFTS_KEY = 'crown_arena_admin_sent_v1';
+const CLAIMED_ADMIN_GIFTS_KEY = 'crown_arena_claimed_gifts_v1';
+const ADMIN_CODE_HASH = 'f0054a29'; // 3.162277 (sqrt(10))
 
 function hashAdminCode(raw) {
     const s = String(raw || '').trim().toLowerCase();
@@ -65,8 +68,11 @@ export function attachFeedbackMethods(ClashGame) {
         ensureFeedbackState() {
             if (!this.feedbackCategory) this.feedbackCategory = 'idea';
             if (!this.adminInboxFilter) this.adminInboxFilter = 'all';
+            if (!this.adminPanelTab) this.adminPanelTab = 'inbox';
             if (typeof this.adminUnlocked !== 'boolean') this.adminUnlocked = false;
             if (!Array.isArray(this.adminFeedbackItems)) this.adminFeedbackItems = [];
+            if (!Array.isArray(this.adminPlayersList)) this.adminPlayersList = [];
+            if (!Array.isArray(this.pendingAdminGifts)) this.pendingAdminGifts = [];
         },
 
         loadLocalFeedbackItems() {
@@ -98,7 +104,10 @@ export function attachFeedbackMethods(ClashGame) {
             if (this.adminUnlocked) {
                 if (adminGate) adminGate.classList.add('hidden');
                 if (adminInbox) adminInbox.classList.remove('hidden');
+                this.switchAdminPanelTab(this.adminPanelTab || 'inbox');
                 this.refreshAdminFeedbackInbox();
+                this.refreshAdminPlayersList();
+                this.renderAdminSentGifts();
             } else {
                 if (adminInbox) adminInbox.classList.add('hidden');
                 if (adminGate) {
@@ -305,9 +314,14 @@ export function attachFeedbackMethods(ClashGame) {
             const inbox = document.getElementById('feedback-admin-inbox');
             if (gate) gate.classList.add('hidden');
             if (inbox) inbox.classList.remove('hidden');
+            this.switchAdminPanelTab(this.adminPanelTab || 'inbox');
             sfx.playTowerDestroy();
-            this.showToast('Admin-Postfach entsperrt! 🔓👑');
-            await this.refreshAdminFeedbackInbox();
+            this.showToast('Admin-Zentrale entsperrt! 🔓👑');
+            await Promise.all([
+                this.refreshAdminFeedbackInbox(),
+                this.refreshAdminPlayersList()
+            ]);
+            this.renderAdminSentGifts();
             return true;
         },
 
@@ -530,6 +544,380 @@ export function attachFeedbackMethods(ClashGame) {
                     </div>
                 `;
             }).join('');
+        },
+
+        // ==================== ADMIN POWER TOOLS (GIVE RESOURCES & DIRECT MESSAGES) ====================
+        switchAdminPanelTab(tab) {
+            this.ensureFeedbackState();
+            this.adminPanelTab = tab === 'tools' ? 'tools' : 'inbox';
+            const inboxPane = document.getElementById('admin-pane-inbox');
+            const toolsPane = document.getElementById('admin-pane-tools');
+            const inboxBtn = document.getElementById('admin-tab-inbox-btn');
+            const toolsBtn = document.getElementById('admin-tab-tools-btn');
+
+            if (inboxPane) inboxPane.classList.toggle('hidden', this.adminPanelTab !== 'inbox');
+            if (toolsPane) toolsPane.classList.toggle('hidden', this.adminPanelTab !== 'tools');
+
+            if (inboxBtn) {
+                inboxBtn.className = this.adminPanelTab === 'inbox'
+                    ? 'flex-1 py-1.5 px-2 rounded-xl bg-emerald-500 text-white font-clash text-[11px] border-b-2 border-emerald-700 cursor-pointer shadow'
+                    : 'flex-1 py-1.5 px-2 rounded-xl bg-slate-800 text-slate-300 font-bold text-[11px] border border-white/10 cursor-pointer';
+            }
+            if (toolsBtn) {
+                toolsBtn.className = this.adminPanelTab === 'tools'
+                    ? 'flex-1 py-1.5 px-2 rounded-xl bg-amber-400 text-amber-950 font-clash text-[11px] border-b-2 border-amber-600 cursor-pointer shadow'
+                    : 'flex-1 py-1.5 px-2 rounded-xl bg-slate-800 text-slate-300 font-bold text-[11px] border border-white/10 cursor-pointer';
+            }
+            if (this.adminPanelTab === 'tools') {
+                this.refreshAdminPlayersList();
+                this.renderAdminSentGifts();
+            }
+        },
+
+        async refreshAdminPlayersList() {
+            this.ensureFeedbackState();
+            const myUid = this.cloudUid || 'local_player';
+            const byUid = new Map();
+
+            // Include cached real players from cloudSync
+            if (Array.isArray(this.cloudPlayers)) {
+                for (const p of this.cloudPlayers) {
+                    if (p && p.uid && p.uid !== myUid) {
+                        byUid.set(p.uid, p);
+                    }
+                }
+            }
+
+            // Fetch live real players from Firebase
+            const remote = await feedbackFetchJson(`${FIREBASE_DB_URL}/players.json`, { method: 'GET' });
+            if (remote && typeof remote === 'object') {
+                for (const [key, val] of Object.entries(remote)) {
+                    if (!val || typeof val !== 'object' || !val.name) continue;
+                    const uid = val.uid || key;
+                    if (uid === myUid) continue;
+                    byUid.set(uid, {
+                        uid,
+                        name: String(val.name).slice(0, 24),
+                        trophies: Number(val.trophies) || 0,
+                        clanName: val.clanName || 'Kein Clan',
+                        updatedAt: Number(val.updatedAt) || 0
+                    });
+                }
+            }
+
+            this.adminPlayersList = Array.from(byUid.values())
+                .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+            const select = document.getElementById('admin-target-player');
+            if (!select) return this.adminPlayersList;
+            const prevVal = select.value || '__self__';
+
+            const options = [
+                `<option value="__self__">👤 Ich selbst (${escapeHtml(this.playerName || '• NEON •')})</option>`
+            ];
+            for (const p of this.adminPlayersList) {
+                options.push(
+                    `<option value="${escapeHtml(p.uid)}">🟢 ${escapeHtml(p.name)} (${p.trophies} 🏆 • ${escapeHtml(p.clanName || 'Kein Clan')})</option>`
+                );
+            }
+            select.innerHTML = options.join('');
+            if (Array.from(select.options).some(o => o.value === prevVal)) {
+                select.value = prevVal;
+            }
+            const countBadge = document.getElementById('admin-real-players-count');
+            if (countBadge) {
+                countBadge.textContent = `${this.adminPlayersList.length + 1} echte Spieler`;
+            }
+            return this.adminPlayersList;
+        },
+
+        addAdminGiftPreset(field, delta) {
+            const idMap = {
+                gold: 'admin-gift-gold',
+                gems: 'admin-gift-gems',
+                trophies: 'admin-gift-trophies'
+            };
+            const el = document.getElementById(idMap[field]);
+            if (!el) return;
+            const cur = parseInt(el.value || '0', 10) || 0;
+            el.value = String(Math.max(0, cur + delta));
+        },
+
+        loadAdminSentGifts() {
+            try {
+                const raw = localStorage.getItem(ADMIN_SENT_GIFTS_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        },
+
+        saveAdminSentGifts(list) {
+            try {
+                localStorage.setItem(ADMIN_SENT_GIFTS_KEY, JSON.stringify((list || []).slice(0, 30)));
+            } catch (e) {}
+        },
+
+        loadClaimedAdminGiftIds() {
+            try {
+                const raw = localStorage.getItem(CLAIMED_ADMIN_GIFTS_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return new Set(Array.isArray(parsed) ? parsed : []);
+            } catch (e) {
+                return new Set();
+            }
+        },
+
+        saveClaimedAdminGiftIds(set) {
+            try {
+                localStorage.setItem(CLAIMED_ADMIN_GIFTS_KEY, JSON.stringify(Array.from(set).slice(-120)));
+            } catch (e) {}
+        },
+
+        async sendAdminGiftOrMessage(overrideOpts = null) {
+            this.ensureFeedbackState();
+            if (!this.adminUnlocked) {
+                sfx.playError();
+                this.showToast('Bitte zuerst mit Admin-Code entsperren! 🔒');
+                return null;
+            }
+
+            const select = document.getElementById('admin-target-player');
+            const goldEl = document.getElementById('admin-gift-gold');
+            const gemsEl = document.getElementById('admin-gift-gems');
+            const trophiesEl = document.getElementById('admin-gift-trophies');
+            const chestEl = document.getElementById('admin-gift-chest');
+            const msgEl = document.getElementById('admin-gift-message');
+
+            const targetUid = overrideOpts?.targetUid ?? (select ? select.value : '__self__');
+            const gold = Math.max(0, Math.min(9999999, parseInt(overrideOpts?.gold ?? (goldEl ? goldEl.value : '0'), 10) || 0));
+            const gems = Math.max(0, Math.min(999999, parseInt(overrideOpts?.gems ?? (gemsEl ? gemsEl.value : '0'), 10) || 0));
+            const trophies = Math.max(0, Math.min(50000, parseInt(overrideOpts?.trophies ?? (trophiesEl ? trophiesEl.value : '0'), 10) || 0));
+            const chestTier = String((overrideOpts?.chestTier ?? (chestEl ? chestEl.value : '')) || '');
+            const validChest = chestTier && CHEST_DEFS[chestTier] ? chestTier : '';
+            const message = String(overrideOpts?.message ?? (msgEl ? msgEl.value : '')).trim().slice(0, 350);
+
+            if (gold <= 0 && gems <= 0 && trophies <= 0 && !validChest && message.length < 2) {
+                sfx.playError();
+                this.showToast('Gib mindestens Ressourcen, eine Truhe oder eine Nachricht an! 🎁');
+                return null;
+            }
+
+            const myUid = this.cloudUid || 'local_player';
+            const isSelf = targetUid === '__self__' || targetUid === myUid;
+            const targetPlayer = isSelf
+                ? { uid: myUid, name: this.playerName || '• NEON •' }
+                : (this.adminPlayersList.find(p => p.uid === targetUid) || { uid: targetUid, name: overrideOpts?.targetName || targetUid });
+
+            const now = Date.now();
+            const gift = {
+                id: 'gift_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+                targetUid: targetPlayer.uid,
+                targetName: targetPlayer.name,
+                gold,
+                gems,
+                trophies,
+                chestTier: validChest,
+                message,
+                fromName: (this.playerName || 'Admin').trim().slice(0, 24),
+                timestamp: now,
+                claimed: false
+            };
+
+            // Save to Admin sent history
+            const sentList = this.loadAdminSentGifts();
+            sentList.unshift(gift);
+            this.saveAdminSentGifts(sentList);
+
+            if (isSelf) {
+                // Deliver immediately to self via the celebratory Admin Gift Popup
+                this.pendingAdminGifts.push(gift);
+                this.showNextAdminGiftPopup();
+            } else {
+                // Deliver live to target real player via Firebase Realtime Database
+                const url = `${FIREBASE_DB_URL}/adminGifts/${encodeURIComponent(gift.targetUid)}/${encodeURIComponent(gift.id)}.json`;
+                await feedbackFetchJson(url, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(gift)
+                });
+                sfx.playTowerDestroy();
+                this.showToast(`Geschenk & Nachricht an ${gift.targetName} gesendet! 🎁✉️`);
+            }
+
+            // Reset inputs
+            if (!overrideOpts) {
+                if (goldEl) goldEl.value = '';
+                if (gemsEl) gemsEl.value = '';
+                if (trophiesEl) trophiesEl.value = '';
+                if (chestEl) chestEl.value = '';
+                if (msgEl) msgEl.value = '';
+            }
+            this.renderAdminSentGifts();
+            return gift;
+        },
+
+        renderAdminSentGifts() {
+            const el = document.getElementById('admin-sent-gifts-list');
+            if (!el) return;
+            const list = this.loadAdminSentGifts();
+            if (list.length === 0) {
+                el.innerHTML = `<div class="text-[10px] text-slate-400 italic text-center py-1.5">Noch keine Admin-Geschenke gesendet.</div>`;
+                return;
+            }
+            el.innerHTML = list.slice(0, 8).map(g => {
+                const parts = [];
+                if (g.gold > 0) parts.push(`+${g.gold.toLocaleString('de-DE')} 🪙`);
+                if (g.gems > 0) parts.push(`+${g.gems.toLocaleString('de-DE')} 💎`);
+                if (g.trophies > 0) parts.push(`+${g.trophies} 🏆`);
+                if (g.chestTier && CHEST_DEFS[g.chestTier]) parts.push(`🎁 ${CHEST_DEFS[g.chestTier].name}`);
+                return `
+                    <div class="rounded-lg bg-slate-950/80 border border-white/10 p-2 text-[10px]">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="font-clash text-amber-300 truncate">→ ${escapeHtml(g.targetName)}</span>
+                            <span class="text-slate-400 shrink-0">${formatFeedbackTime(g.timestamp)}</span>
+                        </div>
+                        ${parts.length ? `<div class="text-emerald-300 font-bold mt-0.5">${parts.join(' • ')}</div>` : ''}
+                        ${g.message ? `<div class="text-slate-200 mt-0.5 break-words">„${escapeHtml(g.message)}“</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+        },
+
+        async checkIncomingAdminGifts() {
+            this.ensureFeedbackState();
+            const myUid = this.cloudUid;
+            if (!myUid || isAutomatedBrowser()) return [];
+
+            const data = await feedbackFetchJson(`${FIREBASE_DB_URL}/adminGifts/${encodeURIComponent(myUid)}.json`, { method: 'GET' });
+            if (!data || typeof data !== 'object') return [];
+
+            const claimedSet = this.loadClaimedAdminGiftIds();
+            const existingIds = new Set(this.pendingAdminGifts.map(g => g.id));
+            if (this.activeAdminGift && this.activeAdminGift.id) existingIds.add(this.activeAdminGift.id);
+
+            const newlyFound = [];
+            for (const [key, val] of Object.entries(data)) {
+                if (!val || typeof val !== 'object') continue;
+                const id = val.id || key;
+                if (val.claimed || claimedSet.has(id) || existingIds.has(id)) continue;
+                const gift = { ...val, id };
+                this.pendingAdminGifts.push(gift);
+                newlyFound.push(gift);
+            }
+
+            if (this.pendingAdminGifts.length > 0 && !this.running) {
+                const loadEl = document.getElementById('loading-screen');
+                const loadingVisible = loadEl && !loadEl.classList.contains('hidden');
+                if (!loadingVisible) {
+                    this.showNextAdminGiftPopup();
+                }
+            }
+            return newlyFound;
+        },
+
+        showNextAdminGiftPopup() {
+            this.ensureFeedbackState();
+            if (this.activeAdminGift) return;
+            const next = this.pendingAdminGifts.shift();
+            if (!next) return;
+            this.activeAdminGift = next;
+
+            const modal = document.getElementById('admin-gift-popup');
+            const msgBox = document.getElementById('admin-gift-popup-message');
+            const rewardsBox = document.getElementById('admin-gift-popup-rewards');
+            const fromEl = document.getElementById('admin-gift-popup-from');
+            const btnEl = document.getElementById('admin-gift-popup-claim-btn');
+            if (!modal) return;
+
+            if (fromEl) fromEl.textContent = `Von Admin • ${next.fromName || 'Crown Arena Team'}`;
+            if (msgBox) {
+                if (next.message) {
+                    msgBox.textContent = next.message;
+                    msgBox.classList.remove('hidden');
+                } else {
+                    msgBox.classList.add('hidden');
+                }
+            }
+
+            const cards = [];
+            if (next.gold > 0) {
+                cards.push(`<div class="rounded-xl bg-slate-900/90 border border-amber-400/60 p-2 flex flex-col items-center"><span class="text-2xl">🪙</span><span class="font-clash text-sm text-amber-300">+${next.gold.toLocaleString('de-DE')}</span><span class="text-[9px] text-slate-300 font-bold">Gold</span></div>`);
+            }
+            if (next.gems > 0) {
+                cards.push(`<div class="rounded-xl bg-slate-900/90 border border-emerald-400/60 p-2 flex flex-col items-center"><span class="text-2xl">💎</span><span class="font-clash text-sm text-emerald-300">+${next.gems.toLocaleString('de-DE')}</span><span class="text-[9px] text-slate-300 font-bold">Juwelen</span></div>`);
+            }
+            if (next.trophies > 0) {
+                cards.push(`<div class="rounded-xl bg-slate-900/90 border border-yellow-300/60 p-2 flex flex-col items-center"><span class="text-2xl">🏆</span><span class="font-clash text-sm text-yellow-300">+${next.trophies.toLocaleString('de-DE')}</span><span class="text-[9px] text-slate-300 font-bold">Trophäen</span></div>`);
+            }
+            if (next.chestTier && CHEST_DEFS[next.chestTier]) {
+                cards.push(`<div class="rounded-xl bg-slate-900/90 border border-purple-400/70 p-2 flex flex-col items-center">${renderChestSvg(next.chestTier, 'w-9 h-9')}<span class="font-clash text-[10px] text-purple-200 leading-tight mt-0.5">${escapeHtml(CHEST_DEFS[next.chestTier].name)}</span></div>`);
+            }
+
+            if (rewardsBox) {
+                if (cards.length > 0) {
+                    rewardsBox.innerHTML = cards.join('');
+                    rewardsBox.classList.remove('hidden');
+                } else {
+                    rewardsBox.innerHTML = '';
+                    rewardsBox.classList.add('hidden');
+                }
+            }
+            if (btnEl) {
+                btnEl.textContent = cards.length > 0 ? 'EINSAMMELN 🎁' : 'VERSTANDEN ✓';
+            }
+
+            sfx.playTowerDestroy();
+            modal.classList.remove('hidden');
+        },
+
+        async claimCurrentAdminGift() {
+            const gift = this.activeAdminGift;
+            const modal = document.getElementById('admin-gift-popup');
+            if (modal) modal.classList.add('hidden');
+            this.activeAdminGift = null;
+            if (!gift) return false;
+
+            const claimedSet = this.loadClaimedAdminGiftIds();
+            claimedSet.add(gift.id);
+            this.saveClaimedAdminGiftIds(claimedSet);
+
+            if (gift.gold > 0) this.gold = (this.gold || 0) + gift.gold;
+            if (gift.gems > 0) this.gems = (this.gems || 0) + gift.gems;
+            if (gift.trophies > 0) {
+                this.trophies = (this.trophies || 0) + gift.trophies;
+                this.bestTrophies = Math.max(this.bestTrophies || 0, this.trophies);
+            }
+
+            // Mark claimed in Firebase so it never pops up twice
+            if (this.cloudUid && gift.targetUid === this.cloudUid) {
+                const url = `${FIREBASE_DB_URL}/adminGifts/${encodeURIComponent(this.cloudUid)}/${encodeURIComponent(gift.id)}.json`;
+                feedbackFetchJson(url, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ claimed: true, claimedAt: Date.now() })
+                });
+            }
+
+            this.updateLobbyUI();
+            if (typeof window.saveGameData === 'function') window.saveGameData();
+            if (typeof this.syncMyProfileToCloud === 'function') this.syncMyProfileToCloud(true);
+
+            sfx.playTowerDestroy();
+            if (gift.gold > 0 || gift.gems > 0 || gift.trophies > 0) {
+                this.showToast('Admin-Geschenk eingesammelt! 🎁👑');
+            }
+
+            if (gift.chestTier && CHEST_DEFS[gift.chestTier]) {
+                this.triggerChestModal({
+                    name: CHEST_DEFS[gift.chestTier].name,
+                    tier: gift.chestTier
+                });
+            } else if (this.pendingAdminGifts.length > 0) {
+                setTimeout(() => this.showNextAdminGiftPopup(), 250);
+            }
+            return true;
         }
     });
 }
