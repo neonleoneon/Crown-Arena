@@ -1516,6 +1516,70 @@ class CrownArenaTests(unittest.TestCase):
             if owns:
                 ctx.close()
 
+    def test_player_feedback_and_admin_inbox(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            res = page.evaluate("""async () => {
+                const g = window.game;
+                g.dismissLoadingScreen(true);
+                g.playerName = 'IdeenSpieler';
+
+                // 1. Open Feedback modal, pick category, submit an idea
+                g.openFeedbackModal();
+                const modalOpen = !document.getElementById('feedback-modal').classList.contains('hidden');
+                g.selectFeedbackCategory('card');
+                const ta = document.getElementById('feedback-message-input');
+                ta.value = 'Bitte fügt eine Evolution für den Ritter hinzu!';
+                g.updateFeedbackCharCount();
+                const submitted = await g.submitPlayerFeedback();
+
+                // 2. Wrong admin code must stay locked
+                const wrongUnlock = await g.unlockAdminFeedbackInbox('WRONG-CODE');
+                const stillLocked = !g.adminUnlocked;
+
+                // 3. Correct secret admin code unlocks inbox & shows submitted idea
+                const rightUnlock = await g.unlockAdminFeedbackInbox('NEON-ADMIN-2026');
+                const inboxVisible = !document.getElementById('feedback-admin-inbox').classList.contains('hidden');
+                const inboxHtml = document.getElementById('admin-feedback-list').innerHTML;
+
+                // 4. Mark as done & then delete
+                const toggled = await g.toggleFeedbackStatus(submitted.id);
+                const statusAfterToggle = g.adminFeedbackItems.find(f => f.id === submitted.id)?.status;
+                const deleted = await g.deleteFeedbackMessage(submitted.id);
+                const remainingCount = g.adminFeedbackItems.length;
+
+                g.closeFeedbackModal();
+                return {
+                    modalOpen,
+                    submittedId: Boolean(submitted && submitted.id),
+                    wrongUnlock,
+                    stillLocked,
+                    rightUnlock,
+                    inboxVisible,
+                    hasMessageInInbox: inboxHtml.includes('Evolution für den Ritter') && inboxHtml.includes('IdeenSpieler'),
+                    toggled,
+                    statusAfterToggle,
+                    deleted,
+                    remainingCount,
+                };
+            }""")
+
+            self.assertTrue(res["modalOpen"])
+            self.assertTrue(res["submittedId"])
+            self.assertFalse(res["wrongUnlock"])
+            self.assertTrue(res["stillLocked"])
+            self.assertTrue(res["rightUnlock"])
+            self.assertTrue(res["inboxVisible"])
+            self.assertTrue(res["hasMessageInInbox"])
+            self.assertTrue(res["toggled"])
+            self.assertEqual(res["statusAfterToggle"], "done")
+            self.assertTrue(res["deleted"])
+            self.assertEqual(res["remainingCount"], 0)
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()
