@@ -1645,7 +1645,7 @@ class CrownArenaTests(unittest.TestCase):
                     musicAudioVol,
                     battleBtnEn,
                     settingsTitleEn,
-                    shopHasFreeBox: shopHtmlEn.includes('Free Box') && shopHtmlEn.includes('Legendary King Box'),
+                    shopHasFreeBox: shopHtmlEn.includes('Wooden Chest') && shopHtmlEn.includes('Legendary King Chest'),
                     arenaHasGoblinStadium: arenaNameEn.includes('Goblin Stadium'),
                     deckHasHogRider: deckHtmlEn.includes('Hog Rider') && deckHtmlEn.includes('Valkyrie'),
                     cardDetailNameEn,
@@ -1689,6 +1689,100 @@ class CrownArenaTests(unittest.TestCase):
             self.assertEqual(persisted["sfxVol"], 65)
             self.assertEqual(persisted["battleBtn"], "Battle")
 
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
+    def test_realistic_chest_gacha_and_economy(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            res = page.evaluate("""async () => {
+                const { CHEST_DEFS, SHOP_CHEST_ORDER, buildChestRewards } = await import('./js/chests.js');
+                const g = window.game;
+                g.dismissLoadingScreen(true);
+                g.switchTab('shop');
+
+                const shopCont = document.getElementById('shop-chests-container');
+                const svgCount = shopCont.querySelectorAll('svg').length;
+                const shopText = shopCont.textContent;
+
+                // Toggle odds info drawer
+                g.toggleChestOddsInfo();
+                const oddsVisible = !document.getElementById('shop-odds-info').classList.contains('hidden');
+                g.toggleChestOddsInfo();
+
+                // Verify economy anti-exploit across 30 simulations per tier at max stars (5★)
+                let goldExploit = false;
+                let gemExploit = false;
+                for (const tier of SHOP_CHEST_ORDER) {
+                    const def = CHEST_DEFS[tier];
+                    for (let i = 0; i < 30; i++) {
+                        const rewards = buildChestRewards(tier, 5, 6);
+                        const totalGold = rewards.filter(r => r.type === 'gold').reduce((s, r) => s + (r.val || 0), 0);
+                        const totalGems = rewards.filter(r => r.type === 'gems').reduce((s, r) => s + (r.val || 0), 0);
+                        if (def.currency === 'gold' && totalGold >= def.cost) goldExploit = true;
+                        if (def.currency !== 'free' && totalGems > 0) gemExploit = true;
+                    }
+                }
+
+                // Verify Legendary King Chest drops huge card counts & guaranteed Legendaries
+                const lkRewards = buildChestRewards('legendary_king', 4, 3);
+                const lkTotalCards = lkRewards.filter(r => r.type === 'card').reduce((s, r) => s + (r.val || 0), 0);
+                const lkHasLegendary = lkRewards.some(r => r.type === 'card' && r.rarity === 'legendary');
+
+                // End-to-end UI open of Legendary King Chest
+                g.gems = 5000;
+                const goldBefore = g.gold;
+                g.buyShopChest('Legendäre Königs-Truhe', 2500, 'gems', 'legendary_king');
+                const modalOpen = !document.getElementById('chest-open-modal').classList.contains('hidden');
+                const modalHasSvg = Boolean(document.getElementById('chest-visual').querySelector('svg'));
+
+                let sawSummary = false;
+                let taps = 0;
+                while (!document.getElementById('chest-open-modal').classList.contains('hidden') && taps < 25) {
+                    g.tapOpenChest();
+                    taps++;
+                    if (!document.getElementById('chest-summary-grid').classList.contains('hidden')) {
+                        sawSummary = true;
+                    }
+                }
+                const modalClosed = document.getElementById('chest-open-modal').classList.contains('hidden');
+                const goldIncreased = g.gold > goldBefore;
+                const gemsSpent = g.gems === 2500;
+
+                return {
+                    tierCount: SHOP_CHEST_ORDER.length,
+                    svgCount,
+                    hasAllNames: SHOP_CHEST_ORDER.every(t => shopText.includes(CHEST_DEFS[t].name)),
+                    oddsVisible,
+                    goldExploit,
+                    gemExploit,
+                    lkTotalCards,
+                    lkHasLegendary,
+                    modalOpen,
+                    modalHasSvg,
+                    sawSummary,
+                    modalClosed,
+                    goldIncreased,
+                    gemsSpent,
+                };
+            }""")
+
+            self.assertEqual(res["tierCount"], 9)
+            self.assertEqual(res["svgCount"], 9)
+            self.assertTrue(res["hasAllNames"])
+            self.assertTrue(res["oddsVisible"])
+            self.assertFalse(res["goldExploit"])
+            self.assertFalse(res["gemExploit"])
+            self.assertGreaterEqual(res["lkTotalCards"], 1000)
+            self.assertTrue(res["lkHasLegendary"])
+            self.assertTrue(res["modalOpen"])
+            self.assertTrue(res["modalHasSvg"])
+            self.assertTrue(res["sawSummary"])
+            self.assertTrue(res["modalClosed"])
+            self.assertTrue(res["goldIncreased"])
+            self.assertTrue(res["gemsSpent"])
             self._assert_clean(errors, failed_local)
         finally:
             if owns:

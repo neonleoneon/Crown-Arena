@@ -1,15 +1,26 @@
 import { sfx } from './audio.js';
 import { CARD_DEFS } from './cards.js';
+import {
+    CHEST_DEFS,
+    SHOP_CHEST_ORDER,
+    getChestUpgradeChance,
+    buildChestRewards,
+    renderChestSvg
+} from './chests.js';
 
 export function attachProgressionMethods(ClashGame) {
     Object.assign(ClashGame.prototype, {
     awardVictoryChest() {
         const emptyIdx = this.chestSlots.findIndex(slot => slot === null);
         if (emptyIdx === -1) return false;
-        const isGoldLucky = Math.random() < 0.35;
-        this.chestSlots[emptyIdx] = isGoldLucky
-            ? { name: 'Gold-Lucky-Box', icon: '✨', tier: 'gold_lucky' }
-            : { name: 'Silber-Lucky-Box', icon: '🎲', tier: 'lucky' };
+        const r = Math.random();
+        let tier = 'lucky';
+        if (r < 0.02) tier = 'lightning';
+        else if (r < 0.08) tier = 'magic';
+        else if (r < 0.17) tier = 'giant';
+        else if (r < 0.45) tier = 'gold_lucky';
+        const def = CHEST_DEFS[tier] || CHEST_DEFS.lucky;
+        this.chestSlots[emptyIdx] = { name: def.name, icon: '🎁', tier: def.tier };
         this.renderChestSlots();
         return true;
     },
@@ -26,14 +37,82 @@ export function attachProgressionMethods(ClashGame) {
                     </div>
                 `;
             }
+            const tier = chest.tier || 'lucky';
+            const def = CHEST_DEFS[tier] || CHEST_DEFS.lucky;
             return `
-                <div onclick="game.openChestSlot(${idx})" class="h-20 rounded-xl bg-gradient-to-b from-purple-700 to-indigo-950 border-2 border-amber-300 shadow-lg flex flex-col items-center justify-center text-center p-1 cursor-pointer active:scale-95 transition animate-pulse">
-                    <span class="text-2xl drop-shadow">${chest.icon}</span>
-                    <span class="text-[9px] font-clash text-white leading-tight truncate w-full">${chest.name}</span>
-                    <span class="mt-0.5 px-1.5 py-0.2 rounded bg-emerald-500 font-clash text-[8px] text-white">ÖFFNEN</span>
+                <div onclick="game.openChestSlot(${idx})" class="h-20 rounded-xl bg-gradient-to-b ${def.cardBg} border-2 ${def.accentBorder} shadow-lg flex flex-col items-center justify-between text-center p-1 cursor-pointer active:scale-95 transition">
+                    <div class="mt-0.5">${renderChestSvg(tier, 'w-9 h-9')}</div>
+                    <span class="text-[8px] font-clash text-white leading-tight truncate w-full">${def.name}</span>
+                    <span class="px-1.5 py-0.2 rounded bg-emerald-500 font-clash text-[7px] text-white">ÖFFNEN</span>
                 </div>
             `;
         }).join('');
+    },
+
+    toggleChestOddsInfo() {
+        const box = document.getElementById('shop-odds-info');
+        if (box) box.classList.toggle('hidden');
+    },
+
+    renderShopTab() {
+        const container = document.getElementById('shop-chests-container');
+        if (!container) return;
+
+        const goldChests = SHOP_CHEST_ORDER
+            .map(t => CHEST_DEFS[t])
+            .filter(d => d && (d.currency === 'free' || d.currency === 'gold'));
+        const gemChests = SHOP_CHEST_ORDER
+            .map(t => CHEST_DEFS[t])
+            .filter(d => d && d.currency === 'gems');
+
+        const renderGridCard = (d) => {
+            const isFree = d.currency === 'free';
+            const claimed = isFree && this.freeChestClaimed;
+            const priceLabel = isFree
+                ? (claimed ? 'ABGEHOLT' : 'GRATIS')
+                : `${d.cost.toLocaleString('de-DE')} 🪙`;
+            const btnCls = isFree
+                ? (claimed ? 'bg-slate-600 border-slate-800' : 'bg-emerald-500 border-emerald-700')
+                : 'bg-amber-500 border-amber-700';
+            return `
+                <div ${isFree ? 'id="shop-free-chest"' : ''} onclick="game.buyShopChest('${d.name}', ${d.cost}, '${d.currency}', '${d.tier}')" class="bg-gradient-to-b ${d.cardBg} border-2 ${d.accentBorder} rounded-2xl p-2.5 flex flex-col items-center text-center cursor-pointer active:scale-95 transition shadow-lg relative overflow-hidden">
+                    <span class="absolute top-1.5 right-1.5 text-[8px] font-black px-1.5 py-0.5 rounded-full bg-black/55 border border-white/15 text-amber-200">${d.badgeText}</span>
+                    <div class="my-1">${renderChestSvg(d.tier, 'w-14 h-14')}</div>
+                    <div class="font-clash text-sm text-white leading-tight">${d.name}</div>
+                    <div class="text-[9px] text-slate-300 font-bold mb-2 leading-tight">${d.subtitle}</div>
+                    <div ${isFree ? 'id="shop-free-btn"' : ''} class="w-full py-1.5 rounded-xl ${btnCls} font-clash text-xs text-white border-b-2 mt-auto">${priceLabel}</div>
+                </div>
+            `;
+        };
+
+        const renderBannerCard = (d) => `
+            <div onclick="game.buyShopChest('${d.name}', ${d.cost}, '${d.currency}', '${d.tier}')" class="bg-gradient-to-r ${d.cardBg} rounded-2xl p-2.5 border-2 ${d.accentBorder} flex items-center justify-between gap-2.5 cursor-pointer active:scale-95 transition shadow-xl">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    ${renderChestSvg(d.tier, 'w-14 h-14')}
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-clash text-sm text-white truncate">${d.name}</span>
+                            <span class="text-[8px] font-black px-1.5 py-0.5 rounded-full bg-black/45 border border-white/20 text-amber-200 shrink-0">${d.badgeText}</span>
+                        </div>
+                        <div class="text-[10px] text-sky-100/90 font-bold leading-snug mt-0.5">${d.subtitle}</div>
+                        <div class="text-[9px] text-amber-200/85 font-bold mt-0.5">🪙 ${d.goldRange[0].toLocaleString('de-DE')}–${d.goldRange[1].toLocaleString('de-DE')} • 🃏 ${d.cardStacks} Stapel</div>
+                    </div>
+                </div>
+                <div class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 font-clash text-xs text-white border-b-4 border-emerald-700 shrink-0">${d.cost.toLocaleString('de-DE')} 💎</div>
+            </div>
+        `;
+
+        container.innerHTML = `
+            <div class="text-[10px] font-clash text-amber-200 uppercase tracking-wider mb-1.5 px-0.5">🪙 Gold- & Gratis-Truhen</div>
+            <div class="grid grid-cols-2 gap-2.5 mb-3">
+                ${goldChests.map(renderGridCard).join('')}
+            </div>
+
+            <div class="text-[10px] font-clash text-emerald-300 uppercase tracking-wider mb-1.5 px-0.5">💎 Premium- & Legendäre Truhen</div>
+            <div class="flex flex-col gap-2.5 pb-4">
+                ${gemChests.map(renderBannerCard).join('')}
+            </div>
+        `;
     },
 
     openChestSlot(idx) {
@@ -46,65 +125,56 @@ export function attachProgressionMethods(ClashGame) {
 
     getStarLevelMeta(stars) {
         const map = {
-            1: { label: '1-STERN STUFE • GEWÖHNLICH', emblem: '❓', cubeBg: 'linear-gradient(135deg, #64748b 0%, #334155 100%)', border: '#94a3b8' },
-            2: { label: '2-STERNE STUFE • SELTEN', emblem: '💠', cubeBg: 'linear-gradient(135deg, #f97316 0%, #9a3412 100%)', border: '#fdba74' },
-            3: { label: '3-STERNE STUFE • EPISCH', emblem: '🔮', cubeBg: 'linear-gradient(135deg, #c084fc 0%, #6b21a8 100%)', border: '#f0abfc' },
-            4: { label: '4-STERNE STUFE • LEGENDÄR', emblem: '🌟', cubeBg: 'linear-gradient(135deg, #2dd4bf 0%, #0f766e 100%)', border: '#99f6e4' },
-            5: { label: '5-STERNE STUFE • CHAMPION JACKPOT!', emblem: '👑', cubeBg: 'linear-gradient(135deg, #fde047 0%, #e11d48 55%, #7e22ce 100%)', border: '#fef08a' }
+            1: { label: '1-STERN STUFE • GEWÖHNLICH', emblem: '⭐', cubeBg: 'radial-gradient(circle, rgba(148,163,184,0.45) 0%, rgba(15,23,42,0.1) 70%)', border: '#94a3b8' },
+            2: { label: '2-STERNE STUFE • SELTEN (1.35×)', emblem: '💠', cubeBg: 'radial-gradient(circle, rgba(251,146,60,0.55) 0%, rgba(15,23,42,0.1) 70%)', border: '#fdba74' },
+            3: { label: '3-STERNE STUFE • EPISCH (1.85×)', emblem: '🔮', cubeBg: 'radial-gradient(circle, rgba(192,132,252,0.6) 0%, rgba(15,23,42,0.1) 70%)', border: '#f0abfc' },
+            4: { label: '4-STERNE STUFE • LEGENDÄR (2.5×)', emblem: '🌟', cubeBg: 'radial-gradient(circle, rgba(45,212,191,0.65) 0%, rgba(15,23,42,0.1) 70%)', border: '#99f6e4' },
+            5: { label: '5-STERNE STUFE • JACKPOT! (3.8×)', emblem: '👑', cubeBg: 'radial-gradient(circle, rgba(253,224,71,0.75) 0%, rgba(225,29,72,0.35) 55%, rgba(15,23,42,0.1) 75%)', border: '#fef08a' }
         };
         return map[stars] || map[1];
     },
 
-    buildSingleLuckyReward(stars) {
-        const roll = Math.random();
-        const randomCard = CARD_DEFS[Math.floor(Math.random() * CARD_DEFS.length)];
-
-        if (stars === 1) {
-            if (roll < 0.5) return { icon: '🪙', amount: '+120 Gold', name: '1⭐ Gold-Beutel', type: 'gold', val: 120 };
-            return { icon: randomCard.icon, amount: `x5 ${randomCard.name}`, name: '1⭐ Karten-Paket', type: 'card', cardId: randomCard.id, val: 5 };
-        }
-        if (stars === 2) {
-            if (roll < 0.45) return { icon: '🪙', amount: '+350 Gold', name: '2⭐ Schatzkiste', type: 'gold', val: 350 };
-            if (roll < 0.7) return { icon: '💎', amount: '+8 Juwelen', name: '2⭐ Edelstein-Beutel', type: 'gems', val: 8 };
-            return { icon: randomCard.icon, amount: `x15 ${randomCard.name}`, name: '2⭐ Karten-Stapel', type: 'card', cardId: randomCard.id, val: 15 };
-        }
-        if (stars === 3) {
-            if (roll < 0.4) return { icon: '🪙', amount: '+1.000 Gold', name: '3⭐ Epischer Goldschatz', type: 'gold', val: 1000 };
-            if (roll < 0.7) return { icon: '💎', amount: '+22 Juwelen', name: '3⭐ Epische Juwelen', type: 'gems', val: 22 };
-            return { icon: randomCard.icon, amount: `x40 ${randomCard.name}`, name: '3⭐ Episches Kartenpaket', type: 'card', cardId: randomCard.id, val: 40 };
-        }
-        if (stars === 4) {
-            if (roll < 0.4) return { icon: '🪙', amount: '+2.800 Gold', name: '4⭐ Legendärer Tresor', type: 'gold', val: 2800 };
-            if (roll < 0.7) return { icon: '💎', amount: '+55 Juwelen', name: '4⭐ Legendäre Juwelen', type: 'gems', val: 55 };
-            return { icon: randomCard.icon, amount: `x100 ${randomCard.name}`, name: '4⭐ Legendäres Kartenpaket', type: 'card', cardId: randomCard.id, val: 100 };
-        }
-        if (roll < 0.35) return { icon: '🪙', amount: '+7.500 Gold', name: '5⭐ CHAMPION JACKPOT!', type: 'gold', val: 7500 };
-        if (roll < 0.7) return { icon: '💎', amount: '+150 Juwelen', name: '5⭐ CHAMPION JUWELEN!', type: 'gems', val: 150 };
-        return { icon: randomCard.icon, amount: `x250 ${randomCard.name}`, name: '5⭐ CHAMPION MEGA-KARTEN!', type: 'card', cardId: randomCard.id, val: 250 };
+    buildSingleLuckyReward(stars, tier = 'lucky') {
+        const arenaNum = 1 + Math.floor((this.trophies || 0) / 300);
+        const list = buildChestRewards(tier, stars, arenaNum);
+        return list[list.length - 1] || list[0];
     },
 
     triggerChestModal(chest) {
-        let initialStars = 1;
-        if (chest.tier === 'giant') initialStars = 2;
-        if (chest.tier === 'magic') initialStars = 3;
-        if (chest.tier === 'legendary_king') initialStars = 4;
+        const tier = (chest && chest.tier && CHEST_DEFS[chest.tier]) ? chest.tier : 'lucky';
+        const def = CHEST_DEFS[tier];
+        const initialStars = def.startStars || 1;
 
         this.openingChest = {
-            name: chest.name,
-            tier: chest.tier || 'lucky',
+            name: (chest && chest.name) || def.name,
+            tier,
             tapsLeft: 4,
             stars: initialStars,
             revealed: false,
+            rewards: [],
+            revealIndex: -1,
+            showingSummary: false,
             reward: null
         };
 
-        document.getElementById('chest-modal-title').textContent = chest.name.toUpperCase();
-        document.getElementById('chest-reward-display').classList.add('hidden');
-        document.getElementById('chest-reward-display').classList.remove('flex');
-        document.getElementById('chest-visual').classList.remove('hidden');
-        document.getElementById('chest-remaining-badge').classList.remove('hidden');
-        this.renderChestUpgradeState();
+        document.getElementById('chest-modal-title').textContent = this.openingChest.name.toUpperCase();
+        const rewardBox = document.getElementById('chest-reward-display');
+        if (rewardBox) {
+            rewardBox.classList.add('hidden');
+            rewardBox.classList.remove('flex');
+        }
+        const summaryBox = document.getElementById('chest-summary-grid');
+        if (summaryBox) summaryBox.classList.add('hidden');
 
+        const visual = document.getElementById('chest-visual');
+        if (visual) {
+            visual.classList.remove('hidden');
+            visual.innerHTML = renderChestSvg(tier, 'w-32 h-32');
+        }
+        const badge = document.getElementById('chest-remaining-badge');
+        if (badge) badge.classList.remove('hidden');
+
+        this.renderChestUpgradeState();
         document.getElementById('chest-open-modal').classList.remove('hidden');
     },
 
@@ -114,71 +184,155 @@ export function attachProgressionMethods(ClashGame) {
         const meta = this.getStarLevelMeta(oc.stars);
 
         const starsRow = document.getElementById('chest-stars-row');
-        starsRow.innerHTML = [1, 2, 3, 4, 5].map(s =>
-            `<span class="${s <= oc.stars ? 'scale-110 drop-shadow-[0_0_8px_#fde047]' : 'opacity-25'} transition-all">⭐</span>`
-        ).join('');
+        if (starsRow) {
+            starsRow.innerHTML = [1, 2, 3, 4, 5].map(s =>
+                `<span class="${s <= oc.stars ? 'scale-110 drop-shadow-[0_0_8px_#fde047]' : 'opacity-25'} transition-all">⭐</span>`
+            ).join('');
+        }
 
         const banner = document.getElementById('chest-rarity-banner');
-        banner.textContent = meta.label;
-        banner.style.borderColor = meta.border;
+        if (banner) {
+            banner.textContent = meta.label;
+            banner.style.borderColor = meta.border;
+        }
 
         const cube = document.getElementById('chest-visual');
-        cube.style.background = meta.cubeBg;
-        cube.style.borderColor = meta.border;
-        document.getElementById('chest-cube-emblem').textContent = meta.emblem;
+        if (cube) {
+            cube.style.background = meta.cubeBg;
+            cube.style.borderColor = meta.border;
+        }
 
-        document.getElementById('chest-remaining-badge').textContent = oc.tapsLeft;
-        document.getElementById('chest-modal-hint').textContent = oc.tapsLeft > 0
-            ? `TIPPE ${oc.tapsLeft}x ZUM VERBESSERN!`
-            : 'TIPPE ZUM EINSAMMELN!';
+        const badge = document.getElementById('chest-remaining-badge');
+        if (badge) {
+            if (!oc.revealed) {
+                badge.textContent = oc.tapsLeft;
+                badge.classList.remove('hidden');
+            } else if (!oc.showingSummary) {
+                const rem = Math.max(0, oc.rewards.length - 1 - oc.revealIndex);
+                badge.textContent = rem;
+                if (rem > 0) badge.classList.remove('hidden');
+                else badge.classList.add('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        const hint = document.getElementById('chest-modal-hint');
+        if (hint) {
+            if (!oc.revealed) {
+                hint.textContent = `TIPPE ${oc.tapsLeft}x ZUM VERBESSERN!`;
+            } else if (!oc.showingSummary) {
+                const rem = oc.rewards.length - 1 - oc.revealIndex;
+                hint.textContent = rem > 0 ? `TIPPE FÜR NÄCHSTE KARTE (${rem} ÜBRIG)!` : 'TIPPE FÜR ÜBERSICHT!';
+            } else {
+                hint.textContent = 'TIPPE ZUM SCHLIESSEN!';
+            }
+        }
+    },
+
+    _renderCurrentChestRewardCard() {
+        const oc = this.openingChest;
+        if (!oc || !oc.rewards[oc.revealIndex]) return;
+        const item = oc.rewards[oc.revealIndex];
+        const rarityBorder = {
+            common: 'border-slate-300 bg-slate-900/95',
+            rare: 'border-orange-400 bg-gradient-to-b from-orange-950/90 to-slate-950',
+            epic: 'border-fuchsia-400 bg-gradient-to-b from-fuchsia-950/90 to-slate-950',
+            legendary: 'border-teal-300 bg-gradient-to-b from-teal-900/90 via-purple-950 to-slate-950 shadow-[0_0_24px_rgba(45,212,191,0.55)]'
+        };
+        const rewardBox = document.getElementById('chest-reward-display');
+        if (rewardBox) {
+            rewardBox.className = `flex flex-col items-center justify-center border-2 rounded-2xl p-4 my-3 ${rarityBorder[item.rarity] || rarityBorder.common}`;
+        }
+        const iconEl = document.getElementById('reward-item-icon');
+        const amtEl = document.getElementById('reward-item-amount');
+        const nameEl = document.getElementById('reward-item-name');
+        if (iconEl) iconEl.textContent = item.icon;
+        if (amtEl) amtEl.textContent = item.amount;
+        if (nameEl) nameEl.textContent = item.name;
     },
 
     tapOpenChest() {
         if (!this.openingChest) return;
         const oc = this.openingChest;
         const visual = document.getElementById('chest-visual');
-        visual.classList.remove('animate-chest-shake');
-        void visual.offsetWidth;
-        visual.classList.add('animate-chest-shake');
 
+        // Phase 1: 4 Lucky Star Upgrade Taps
         if (oc.tapsLeft > 0) {
+            if (visual) {
+                visual.classList.remove('animate-chest-shake');
+                void visual.offsetWidth;
+                visual.classList.add('animate-chest-shake');
+            }
             oc.tapsLeft--;
-            let upgradeChance = 0.42;
-            if (oc.tier === 'gold_lucky') upgradeChance = 0.55;
-            if (oc.tier === 'giant') upgradeChance = 0.62;
-            if (oc.tier === 'magic') upgradeChance = 0.68;
-            if (oc.tier === 'legendary_king') upgradeChance = 0.78;
-
+            const upgradeChance = getChestUpgradeChance(oc.tier, oc.stars);
             if (oc.stars < 5 && Math.random() < upgradeChance) {
                 oc.stars++;
                 sfx.playTowerDestroy();
             } else {
                 sfx.playDeploy();
             }
-            this.renderChestUpgradeState();
 
             if (oc.tapsLeft === 0) {
                 oc.revealed = true;
-                oc.reward = this.buildSingleLuckyReward(oc.stars);
-                if (oc.reward.type === 'gold') this.gold += oc.reward.val;
-                if (oc.reward.type === 'gems') this.gems += oc.reward.val;
-                if (oc.reward.type === 'card' && oc.reward.cardId) {
-                    const prog = this.getCardProg(oc.reward.cardId);
-                    prog.count += oc.reward.val;
+                const arenaNum = 1 + Math.floor((this.trophies || 0) / 300);
+                oc.rewards = buildChestRewards(oc.tier, oc.stars, arenaNum);
+                oc.reward = oc.rewards[0] || null;
+                oc.revealIndex = 0;
+
+                // Grant ALL rewards immediately so closing/reloading never loses loot
+                for (const r of oc.rewards) {
+                    if (r.type === 'gold') this.gold += r.val;
+                    else if (r.type === 'gems') this.gems += r.val;
+                    else if (r.type === 'card' && r.cardId) {
+                        this.getCardProg(r.cardId).count += r.val;
+                    }
                 }
 
-                visual.classList.add('hidden');
-                document.getElementById('chest-remaining-badge').classList.add('hidden');
-                const rewardBox = document.getElementById('chest-reward-display');
-                rewardBox.classList.remove('hidden');
-                rewardBox.classList.add('flex');
-                document.getElementById('reward-item-icon').textContent = oc.reward.icon;
-                document.getElementById('reward-item-amount').textContent = oc.reward.amount;
-                document.getElementById('reward-item-name').textContent = oc.reward.name;
+                if (visual) visual.classList.add('hidden');
+                this._renderCurrentChestRewardCard();
             }
+            this.renderChestUpgradeState();
             return;
         }
 
+        // Phase 2: Reveal each reward card one by one (Common -> Rare -> Epic -> Legendary!)
+        if (!oc.showingSummary && oc.revealIndex < oc.rewards.length - 1) {
+            oc.revealIndex++;
+            const cur = oc.rewards[oc.revealIndex];
+            if (cur && (cur.rarity === 'legendary' || cur.rarity === 'epic')) {
+                sfx.playTowerDestroy();
+            } else {
+                sfx.playDeploy();
+            }
+            this._renderCurrentChestRewardCard();
+            this.renderChestUpgradeState();
+            return;
+        }
+
+        // Phase 3: Show Summary Grid of everything received from the chest
+        if (!oc.showingSummary && oc.rewards.length > 1) {
+            oc.showingSummary = true;
+            const rewardBox = document.getElementById('chest-reward-display');
+            if (rewardBox) {
+                rewardBox.classList.add('hidden');
+                rewardBox.classList.remove('flex');
+            }
+            const summaryBox = document.getElementById('chest-summary-grid');
+            if (summaryBox) {
+                summaryBox.innerHTML = oc.rewards.map(r => `
+                    <div class="rounded-xl bg-slate-900/90 border rarity-${r.rarity || 'common'} p-2 flex flex-col items-center text-center">
+                        <span class="text-2xl leading-none mb-1">${r.icon}</span>
+                        <span class="font-clash text-[10px] text-amber-200 leading-tight">${r.amount}</span>
+                    </div>
+                `).join('');
+                summaryBox.classList.remove('hidden');
+            }
+            this.renderChestUpgradeState();
+            return;
+        }
+
+        // Phase 4: Close modal & refresh lobby
         document.getElementById('chest-open-modal').classList.add('hidden');
         this.openingChest = null;
         this.renderLobbyDeckBuilder();
@@ -379,6 +533,10 @@ export function attachProgressionMethods(ClashGame) {
         }
 
         this.renderChestSlots();
+        const shopCont = document.getElementById('shop-chests-container');
+        if (shopCont && !shopCont.children.length && typeof this.renderShopTab === 'function') {
+            this.renderShopTab();
+        }
     },
 
     getTrophyRoadMilestones() {

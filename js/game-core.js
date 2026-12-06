@@ -382,6 +382,8 @@ export class ClashGame {
 
         if (tabName === 'cards') {
             this.renderLobbyDeckBuilder();
+        } else if (tabName === 'shop' && typeof this.renderShopTab === 'function') {
+            this.renderShopTab();
         } else if (tabName === 'clan' && this.clanName) {
             this.renderClanFeed();
         } else if (tabName === 'events' && typeof this.renderEventsTab === 'function') {
@@ -511,31 +513,28 @@ export class ClashGame {
     buyShopChest(name, cost, currency, tier = 'lucky') {
         if (currency === 'free') {
             if (this.freeChestClaimed) {
-                this.showToast('Gratis-Box wurde bereits abgeholt!');
+                this.showToast('Gratis-Truhe wurde bereits abgeholt!');
                 return;
             }
             this.freeChestClaimed = true;
-            const btn = document.getElementById('shop-free-btn');
-            if (btn) {
-                btn.textContent = 'ABGEHOLT';
-                btn.classList.replace('bg-emerald-500', 'bg-slate-600');
-            }
-            this.triggerChestModal({ name: 'Gratis-Glücksbox', icon: '🎲', tier: 'free' });
+            if (typeof this.renderShopTab === 'function') this.renderShopTab();
+            this.updateLobbyUI();
+            this.triggerChestModal({ name: name || 'Holz-Truhe', icon: '🎁', tier: 'free' });
             return;
         }
         if (currency === 'gold') {
             if (this.gold < cost) {
-                this.showToast('Nicht genug Gold! Gewinne Kämpfe für Boxen.');
+                this.showToast(`Nicht genug Gold (${cost.toLocaleString('de-DE')} 🪙 benötigt)!`);
                 return;
             }
             this.gold -= cost;
             this.updateLobbyUI();
-            this.triggerChestModal({ name, icon: '🎲', tier });
+            this.triggerChestModal({ name, icon: '🎁', tier });
             return;
         }
         if (currency === 'gems') {
             if (this.gems < cost) {
-                this.showToast('Nicht genug Juwelen!');
+                this.showToast(`Nicht genug Juwelen (${cost.toLocaleString('de-DE')} 💎 benötigt)!`);
                 return;
             }
             this.gems -= cost;
