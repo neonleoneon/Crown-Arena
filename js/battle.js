@@ -2978,11 +2978,12 @@ export function attachBattleMethods(ClashGame) {
             if (!card) return '';
             const disabled = this.playerElixir < card.cost ? 'disabled' : '';
             const selected = this.selectedCardIndex === idx ? 'selected' : '';
+            const displayName = typeof this.getCardName === 'function' ? this.getCardName(card) : card.name;
             return `
                 <div data-hand-idx="${idx}" class="card-slot ${disabled} ${selected} h-20 rounded-xl border-2 rarity-${card.rarity} flex flex-col items-center justify-between p-1 relative shadow-lg">
                     <span class="absolute -top-2 -left-2 w-5 h-5 rounded-full bg-fuchsia-600 border-2 border-white font-clash text-[11px] text-white flex items-center justify-center shadow">${card.cost}</span>
                     <span class="text-3xl my-auto drop-shadow">${card.icon}</span>
-                    <span class="text-[9px] font-black text-white truncate w-full text-center bg-black/50 rounded px-0.5">${card.name}</span>
+                    <span class="text-[9px] font-black text-white truncate w-full text-center bg-black/50 rounded px-0.5">${displayName}</span>
                 </div>
             `;
         }).join('');

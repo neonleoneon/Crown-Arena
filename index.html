@@ -8,7 +8,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles/main.css?v=1.0.27">
+    <link rel="stylesheet" href="styles/main.css?v=1.0.28">
 </head>
 <body>
 
@@ -25,7 +25,7 @@
         <!-- Top Subtle Version Header -->
         <div class="relative z-10 flex items-center justify-between text-[10px] font-black tracking-wider uppercase text-sky-200/80">
             <span class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-white/15">👑 CROWN ARENA</span>
-            <span id="loading-version-badge" class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-amber-300/35 text-amber-300">v1.0.27</span>
+            <span id="loading-version-badge" class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-amber-300/35 text-amber-300">v1.0.28</span>
         </div>
 
         <!-- Center Royal Key Art Crest & Title -->
@@ -287,10 +287,6 @@
                 <span class="text-sm">💎</span>
                 <span id="hud-gems" class="font-clash text-xs text-emerald-300">0</span>
             </div>
-
-            <button id="lobby-settings-btn" onclick="game.openSettingsModal()" title="Einstellungen / Settings" class="w-7 h-6 rounded-full bg-slate-800/90 hover:bg-slate-700 border border-white/25 flex items-center justify-center text-xs shadow cursor-pointer active:scale-95 transition shrink-0">
-                ⚙️
-            </button>
         </div>
 
         <!-- 2. PROFILE BANNER & PASS ROYALE ROW -->
@@ -307,14 +303,14 @@
                         <span class="text-xs">🏆</span>
                         <span id="hud-trophies" class="font-clash text-xs text-amber-300">0</span>
                     </div>
-                    <span id="lobby-version-badge" class="text-[9px] font-bold text-sky-200/75 bg-black/30 px-1.5 py-0.5 rounded-full border border-white/10">v1.0.27</span>
+                    <span id="lobby-version-badge" class="text-[9px] font-bold text-sky-200/75 bg-black/30 px-1.5 py-0.5 rounded-full border border-white/10">v1.0.28</span>
                 </div>
             </div>
 
             <div class="flex flex-col justify-between gap-1.5 w-[47%]">
                 <div class="flex justify-end gap-1">
-                    <button id="lobby-music-btn" onclick="game.toggleLobbyMusic()" title="Hauptmenü-Musik" class="w-7 h-7 rounded-lg bg-slate-700/90 hover:bg-slate-600 border border-slate-400/50 flex items-center justify-center text-xs shadow relative cursor-pointer">
-                        🎵
+                    <button id="lobby-settings-btn" onclick="game.openSettingsModal()" title="Einstellungen / Settings" class="w-7 h-7 rounded-lg bg-slate-700/95 hover:bg-slate-600 border border-slate-400/60 flex items-center justify-center text-xs shadow relative cursor-pointer">
+                        ⚙️
                     </button>
                     <button onclick="game.openMultiplayerModal()" title="Online 1v1 Lobby" class="w-7 h-7 rounded-lg bg-emerald-600/95 hover:bg-emerald-500 border border-emerald-300/70 flex items-center justify-center text-xs shadow relative cursor-pointer">
                         🌐
@@ -881,7 +877,7 @@
                 <!-- Build Version, Voice Toggle & Mobile Refresh -->
                 <div class="mt-3 flex items-center justify-between gap-2 bg-slate-900/70 border border-white/10 rounded-2xl px-3 py-2">
                     <div class="text-[11px] font-bold text-slate-300">
-                        Build: <span id="profile-version-label" class="font-mono text-sky-300">v1.0.27</span>
+                        Build: <span id="profile-version-label" class="font-mono text-sky-300">v1.0.28</span>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <button id="profile-voice-btn" onclick="game.toggleVoiceLines()" class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 border-b-2 border-amber-800 font-clash text-[10px] text-white cursor-pointer">
@@ -1323,13 +1319,13 @@
                     <button type="button" onclick="game.forceReloadApp()" class="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 border-b-2 border-indigo-800 font-clash text-xs text-white cursor-pointer" data-i18n="btn_update_app">
                         🔄 App aktualisieren
                     </button>
-                    <div id="settings-version-info" class="text-center text-[10px] font-mono text-slate-400 pt-1">Crown Arena Royale v1.0.27 • 70 Karten</div>
+                    <div id="settings-version-info" class="text-center text-[10px] font-mono text-slate-400 pt-1">Crown Arena Royale v1.0.28 • 70 Karten</div>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<script type="module" src="js/main.js?v=1.0.27"></script>
+<script type="module" src="js/main.js?v=1.0.28"></script>
 </body>
 </html>

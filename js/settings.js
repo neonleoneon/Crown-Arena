@@ -1,7 +1,54 @@
 import { sfx } from './audio.js';
 import { APP_VERSION } from './version.js';
+import { CARD_I18N_ROWS, PHRASE_I18N_ROWS } from './i18n-data.js';
 
 const SETTINGS_STORAGE_KEY = 'crown_arena_settings_v1';
+const LANG_INDEX = { de: 0, en: 1, es: 2, fr: 3, tr: 4 };
+const ORIG_TEXT_MAP = new WeakMap();
+
+// Pre-build longest-first phrase tables per language for fast, accurate full-game translation
+const COMPILED_TABLES = {};
+function getCompiledTable(lang) {
+    if (lang === 'de' || !LANG_INDEX[lang]) return null;
+    if (COMPILED_TABLES[lang]) return COMPILED_TABLES[lang];
+    const col = LANG_INDEX[lang];
+    const seen = new Set();
+    const pairs = [];
+    for (const row of [...PHRASE_I18N_ROWS, ...CARD_I18N_ROWS]) {
+        const src = row[0];
+        const dst = row[col];
+        if (!src || !dst || src === dst || seen.has(src)) continue;
+        seen.add(src);
+        const isShortWord = src.length <= 8 && /^[A-Za-zÄÖÜäöüß]+$/.test(src);
+        pairs.push({
+            src,
+            dst,
+            regex: isShortWord
+                ? new RegExp(`(?<![A-Za-zÄÖÜäöüß])${src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-zÄÖÜäöüß])`, 'g')
+                : null
+        });
+    }
+    pairs.sort((a, b) => b.src.length - a.src.length);
+    COMPILED_TABLES[lang] = pairs;
+    return pairs;
+}
+
+export function translateGameText(text, lang) {
+    if (!text || lang === 'de') return text;
+    const table = getCompiledTable(lang);
+    if (!table) return text;
+    let out = String(text);
+    for (let i = 0; i < table.length; i++) {
+        const entry = table[i];
+        if (!out.includes(entry.src)) continue;
+        if (entry.regex) {
+            out = out.replace(entry.regex, entry.dst);
+        } else {
+            out = out.split(entry.src).join(entry.dst);
+        }
+    }
+    return out;
+}
 
 export const SUPPORTED_LANGUAGES = [
     { code: 'de', flag: '🇩🇪', name: 'Deutsch' },
@@ -272,6 +319,72 @@ export function attachSettingsMethods(ClashGame) {
             return (I18N_DICT[lang] && I18N_DICT[lang][key]) || I18N_DICT.de[key] || key;
         },
 
+        getCardName(cardOrName) {
+            const deName = typeof cardOrName === 'string' ? cardOrName : (cardOrName && cardOrName.name ? cardOrName.name : '');
+            const lang = (this.settings && this.settings.language) || 'de';
+            return translateGameText(deName, lang);
+        },
+
+        translateDomTree(rootEl, lang) {
+            if (!rootEl || typeof document === 'undefined') return;
+            const skipIds = new Set(['hud-player-name', 'final-player-name', 'friends-my-tag', 'admin-feedback-list']);
+            const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT);
+            let node;
+            while ((node = walker.nextNode())) {
+                const parent = node.parentElement;
+                if (!parent) continue;
+                const tag = parent.tagName;
+                if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'INPUT') continue;
+                if (parent.hasAttribute('data-i18n')) continue;
+                if (parent.id && skipIds.has(parent.id)) continue;
+
+                const cur = node.nodeValue;
+                if (!cur || !cur.trim()) continue;
+
+                if (!ORIG_TEXT_MAP.has(node)) {
+                    ORIG_TEXT_MAP.set(node, cur);
+                }
+                const orig = ORIG_TEXT_MAP.get(node);
+                const nextVal = lang === 'de' ? orig : translateGameText(orig, lang);
+                if (node.nodeValue !== nextVal) {
+                    node.nodeValue = nextVal;
+                }
+            }
+        },
+
+        ensureI18nObserver() {
+            if (this._i18nObserver || typeof MutationObserver === 'undefined') return;
+            const root = document.getElementById('game-container');
+            if (!root) return;
+            this._i18nTranslating = false;
+            this._i18nObserver = new MutationObserver((mutations) => {
+                if (this._i18nTranslating) return;
+                const lang = (this.settings && this.settings.language) || 'de';
+                if (lang === 'de') return;
+                this._i18nTranslating = true;
+                try {
+                    for (const m of mutations) {
+                        if (m.type === 'childList') {
+                            m.addedNodes.forEach(n => {
+                                if (n.nodeType === Node.ELEMENT_NODE) {
+                                    this.translateDomTree(n, lang);
+                                } else if (n.nodeType === Node.TEXT_NODE && n.parentElement) {
+                                    this.translateDomTree(n.parentElement, lang);
+                                }
+                            });
+                        } else if (m.type === 'characterData' && m.target && m.target.parentElement) {
+                            // Dynamic JS updated a text node (e.g. arena name or deck title) -> update original snapshot and translate
+                            ORIG_TEXT_MAP.set(m.target, m.target.nodeValue);
+                            this.translateDomTree(m.target.parentElement, lang);
+                        }
+                    }
+                } finally {
+                    this._i18nTranslating = false;
+                }
+            });
+            this._i18nObserver.observe(root, { childList: true, subtree: true, characterData: true });
+        },
+
         applyLanguage(langCode, showNotice = true) {
             if (!I18N_DICT[langCode]) return false;
             if (!this.settings) this.initSettings();
@@ -280,13 +393,24 @@ export function attachSettingsMethods(ClashGame) {
                 document.documentElement.lang = langCode;
             } catch (e) {}
 
-            document.querySelectorAll('[data-i18n]').forEach(el => {
-                const key = el.getAttribute('data-i18n');
-                if (key) {
-                    const translated = this.t(key);
-                    if (translated) el.textContent = translated;
+            this.ensureI18nObserver();
+            this._i18nTranslating = true;
+            try {
+                document.querySelectorAll('[data-i18n]').forEach(el => {
+                    const key = el.getAttribute('data-i18n');
+                    if (key) {
+                        const translated = this.t(key);
+                        if (translated) el.textContent = translated;
+                    }
+                });
+
+                const root = document.getElementById('game-container');
+                if (root) {
+                    this.translateDomTree(root, langCode);
                 }
-            });
+            } finally {
+                this._i18nTranslating = false;
+            }
 
             this.saveSettings();
             this.renderSettingsUI();

@@ -1608,10 +1608,29 @@ class CrownArenaTests(unittest.TestCase):
                 const sfxAudioVol = Math.round(sfx.sfxVolume * 100);
                 const musicAudioVol = Math.round(sfx.musicVolume * 100);
 
-                // Switch language to English and verify live DOM translation
+                // Switch language to English and verify full-game live DOM translation (cards, boxes, card detail, arena)
                 g.setLanguage('en');
                 const battleBtnEn = document.querySelector('[data-i18n="btn_battle"]').textContent;
                 const settingsTitleEn = document.querySelector('[data-i18n="settings_title"]').textContent;
+
+                // Check Shop boxes & Arena name
+                const shopHtmlEn = document.getElementById('tab-shop').textContent;
+                const arenaNameEn = document.getElementById('lobby-arena-name').textContent;
+
+                // Check Cards tab & Card Detail modal
+                g.switchTab('cards');
+                const deckHtmlEn = document.getElementById('active-deck-grid').textContent;
+                g.openCardDetail('hogrider');
+                // Allow MutationObserver microtask to translate dynamically opened modal
+                await new Promise(r => setTimeout(r, 20));
+                const cardDetailNameEn = document.getElementById('cd-name').textContent;
+                const cardDetailRarityEn = document.getElementById('cd-rarity').textContent;
+                const cardDetailUseEn = document.getElementById('cd-use-label').textContent;
+                g.closeCardDetail();
+
+                // Verify Settings button replaced Music button
+                const hasSettingsBtn = Boolean(document.getElementById('lobby-settings-btn'));
+                const hasOldMusicBtn = Boolean(document.getElementById('lobby-music-btn'));
 
                 // Toggle haptics
                 const hapticsAfter = g.toggleHaptics();
@@ -1626,6 +1645,14 @@ class CrownArenaTests(unittest.TestCase):
                     musicAudioVol,
                     battleBtnEn,
                     settingsTitleEn,
+                    shopHasFreeBox: shopHtmlEn.includes('Free Box') && shopHtmlEn.includes('Legendary King Box'),
+                    arenaHasGoblinStadium: arenaNameEn.includes('Goblin Stadium'),
+                    deckHasHogRider: deckHtmlEn.includes('Hog Rider') && deckHtmlEn.includes('Valkyrie'),
+                    cardDetailNameEn,
+                    cardDetailRarityEn,
+                    cardDetailUseEn,
+                    hasSettingsBtn,
+                    hasOldMusicBtn,
                     hapticsAfter,
                 };
             }""")
@@ -1638,6 +1665,14 @@ class CrownArenaTests(unittest.TestCase):
             self.assertEqual(res["musicAudioVol"], 40)
             self.assertEqual(res["battleBtnEn"], "Battle")
             self.assertEqual(res["settingsTitleEn"], "SETTINGS")
+            self.assertTrue(res["shopHasFreeBox"])
+            self.assertTrue(res["arenaHasGoblinStadium"])
+            self.assertTrue(res["deckHasHogRider"])
+            self.assertEqual(res["cardDetailNameEn"], "Hog Rider")
+            self.assertEqual(res["cardDetailRarityEn"], "Rare")
+            self.assertIn("REMOVE", res["cardDetailUseEn"])
+            self.assertTrue(res["hasSettingsBtn"])
+            self.assertFalse(res["hasOldMusicBtn"])
             self.assertFalse(res["hapticsAfter"])
 
             # Reload and verify language + volumes persisted

@@ -693,12 +693,13 @@ export function attachProgressionMethods(ClashGame) {
             const pct = Math.min(100, Math.round((prog.count / req.cardsNeeded) * 100));
             const highlightClass = isDeckSlot && this.pendingEquipCardId ? 'ring-4 ring-emerald-400 animate-pulse' : '';
 
+            const displayName = typeof this.getCardName === 'function' ? this.getCardName(c) : c.name;
             return `
                 <div onclick="${onClickFn}" class="cursor-pointer rounded-xl border-2 rarity-${c.rarity} p-1.5 flex flex-col items-center relative shadow-md hover:scale-105 transition ${highlightClass}">
                     <span class="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-fuchsia-600 border border-white font-clash text-[10px] flex items-center justify-center">${c.cost}</span>
                     ${canUpgrade ? `<span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-emerald-500 border border-white font-clash text-[10px] text-white flex items-center justify-center animate-bounce">⬆</span>` : ''}
                     <span class="text-2xl my-0.5">${c.icon}</span>
-                    <span class="text-[9px] font-black text-white truncate w-full text-center">${c.name}</span>
+                    <span class="text-[9px] font-black text-white truncate w-full text-center">${displayName}</span>
                     <span class="text-[8px] font-bold text-amber-300">Lvl ${prog.level}</span>
                     <div class="w-full h-2.5 bg-slate-950/90 rounded-full border border-white/20 mt-0.5 overflow-hidden relative flex items-center justify-center">
                         <div class="absolute left-0 top-0 bottom-0 ${canUpgrade ? 'bg-emerald-500' : 'bg-sky-500'}" style="width: ${pct}%;"></div>
