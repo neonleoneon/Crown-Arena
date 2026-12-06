@@ -37,8 +37,30 @@ export class SoundFX {
         this._cachedDeVoice = null;
         this._iosBufferUnlocked = false;
         this._noiseBuffers = null;
+        this.sfxVolume = 1.0;
+        this.musicVolume = 0.85;
         this._rawFxBus = null;
+        this._rawFxMasterGain = null;
         this._rawReverbSend = null;
+    }
+
+    setSfxVolume(vol) {
+        const clamped = Math.max(0, Math.min(1, Number(vol)));
+        this.sfxVolume = Number.isFinite(clamped) ? clamped : 1.0;
+        try {
+            if (this._rawFxMasterGain) this._rawFxMasterGain.gain.value = this.sfxVolume;
+            if (this.sfxBus && this.sfxBus.gain) this.sfxBus.gain.value = this.sfxVolume;
+        } catch (e) {}
+        return this.sfxVolume;
+    }
+
+    setMusicVolume(vol) {
+        const clamped = Math.max(0, Math.min(1, Number(vol)));
+        this.musicVolume = Number.isFinite(clamped) ? clamped : 0.85;
+        try {
+            if (this.musicBus && this.musicBus.gain) this.musicBus.gain.value = this.musicVolume;
+        } catch (e) {}
+        return this.musicVolume;
     }
 
     isAudioUnlocked() {
@@ -118,7 +140,11 @@ export class SoundFX {
             comp.ratio.value = 6;
             comp.attack.value = 0.003;
             comp.release.value = 0.14;
-            comp.connect(raw.destination);
+            const fxMaster = raw.createGain();
+            fxMaster.gain.value = this.sfxVolume;
+            comp.connect(fxMaster);
+            fxMaster.connect(raw.destination);
+            this._rawFxMasterGain = fxMaster;
             this._rawFxBus = comp;
 
             // Procedural warm stadium/castle room impulse response for subtle spatial depth
@@ -162,11 +188,14 @@ export class SoundFX {
             this.hallReverb = this.masterLimiter;
         }
 
+        this.sfxBus = new Tone.Gain(this.sfxVolume).connect(this.masterLimiter);
+        this.musicBus = new Tone.Gain(this.musicVolume).connect(this.hallReverb);
+
         this.synth = new Tone.PolySynth(Tone.Synth, {
             maxPolyphony: 16,
             oscillator: { type: 'triangle' },
             envelope: { attack: 0.008, decay: 0.14, sustain: 0.05, release: 0.18 }
-        }).connect(this.masterLimiter);
+        }).connect(this.sfxBus);
         this.synth.volume.value = -9;
 
         this.brassFilter = new Tone.Filter(1850, 'lowpass').connect(this.hallReverb);
@@ -180,7 +209,7 @@ export class SoundFX {
 
         // === REAL-GAME-STYLE ORCHESTRAL MAIN MENU INSTRUMENTS ===
         // 1. Warm expressive flute/clarinet woodwind lead
-        this.woodwindFilter = new Tone.Filter(2150, 'lowpass').connect(this.hallReverb);
+        this.woodwindFilter = new Tone.Filter(2150, 'lowpass').connect(this.musicBus);
         this.menuWoodwind = new Tone.PolySynth(Tone.Synth, {
             maxPolyphony: 6,
             oscillator: { type: 'triangle' },
@@ -189,7 +218,7 @@ export class SoundFX {
         this.menuWoodwind.volume.value = -9;
 
         // 2. Bouncy orchestral pizzicato strings (classic Clash Royale menu groove!)
-        this.pizzFilter = new Tone.Filter(1650, 'lowpass').connect(this.hallReverb);
+        this.pizzFilter = new Tone.Filter(1650, 'lowpass').connect(this.musicBus);
         this.menuPizz = new Tone.PolySynth(Tone.Synth, {
             maxPolyphony: 10,
             oscillator: { type: 'triangle' },
@@ -198,7 +227,7 @@ export class SoundFX {
         this.menuPizz.volume.value = -11;
 
         // 3. Lush warm French Horn harmony & counter-melody
-        this.hornFilter = new Tone.Filter(980, 'lowpass').connect(this.hallReverb);
+        this.hornFilter = new Tone.Filter(980, 'lowpass').connect(this.musicBus);
         this.menuHorn = new Tone.PolySynth(Tone.Synth, {
             maxPolyphony: 8,
             oscillator: { type: 'sawtooth' },
@@ -211,14 +240,14 @@ export class SoundFX {
             maxPolyphony: 6,
             oscillator: { type: 'sine' },
             envelope: { attack: 0.004, decay: 0.32, sustain: 0.02, release: 0.45 }
-        }).connect(this.hallReverb);
+        }).connect(this.musicBus);
         this.menuCelesta.volume.value = -17;
 
         // 5. Warm orchestral contrabass / cello pizzicato bass
         this.musicBass = new Tone.Synth({
             oscillator: { type: 'triangle' },
             envelope: { attack: 0.014, decay: 0.22, sustain: 0.2, release: 0.32 }
-        }).connect(this.hallReverb);
+        }).connect(this.musicBus);
         this.musicBass.volume.value = -11;
 
         this.timpani = new Tone.MembraneSynth({

@@ -1542,7 +1542,11 @@ class CrownArenaTests(unittest.TestCase):
                 const inboxVisible = !document.getElementById('feedback-admin-inbox').classList.contains('hidden');
                 const inboxHtml = document.getElementById('admin-feedback-list').innerHTML;
 
-                // 4. Mark as done & then delete
+                // 3b. Admin replies to the player's idea -> player sees reply in My Ideas!
+                const replied = await g.sendAdminReply(submitted.id, 'Super Idee! Kommt im nächsten Update!');
+                const myFeedbackHtml = document.getElementById('my-feedback-list').innerHTML;
+
+                // 4. Mark as done / toggle & then delete
                 const toggled = await g.toggleFeedbackStatus(submitted.id);
                 const statusAfterToggle = g.adminFeedbackItems.find(f => f.id === submitted.id)?.status;
                 const deleted = await g.deleteFeedbackMessage(submitted.id);
@@ -1557,6 +1561,8 @@ class CrownArenaTests(unittest.TestCase):
                     rightUnlock,
                     inboxVisible,
                     hasMessageInInbox: inboxHtml.includes('Evolution für den Ritter') && inboxHtml.includes('IdeenSpieler'),
+                    replied,
+                    playerSeesReply: myFeedbackHtml.includes('Super Idee! Kommt im nächsten Update!'),
                     toggled,
                     statusAfterToggle,
                     deleted,
@@ -1571,10 +1577,83 @@ class CrownArenaTests(unittest.TestCase):
             self.assertTrue(res["rightUnlock"])
             self.assertTrue(res["inboxVisible"])
             self.assertTrue(res["hasMessageInInbox"])
+            self.assertTrue(res["replied"])
+            self.assertTrue(res["playerSeesReply"])
             self.assertTrue(res["toggled"])
-            self.assertEqual(res["statusAfterToggle"], "done")
+            self.assertEqual(res["statusAfterToggle"], "new")
             self.assertTrue(res["deleted"])
             self.assertEqual(res["remainingCount"], 0)
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
+    def test_settings_volume_and_languages(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            res = page.evaluate("""async () => {
+                const { sfx } = await import('./js/audio.js');
+                const g = window.game;
+                g.dismissLoadingScreen(true);
+
+                g.openSettingsModal();
+                const modalOpen = !document.getElementById('settings-modal').classList.contains('hidden');
+                const langButtons = document.querySelectorAll('#settings-lang-grid button').length;
+
+                // Adjust music & sfx volume sliders
+                g.setMusicVolumePercent(40);
+                g.setSfxVolumePercent(65);
+                const musicPct = g.settings.musicVolume;
+                const sfxPct = g.settings.sfxVolume;
+                const sfxAudioVol = Math.round(sfx.sfxVolume * 100);
+                const musicAudioVol = Math.round(sfx.musicVolume * 100);
+
+                // Switch language to English and verify live DOM translation
+                g.setLanguage('en');
+                const battleBtnEn = document.querySelector('[data-i18n="btn_battle"]').textContent;
+                const settingsTitleEn = document.querySelector('[data-i18n="settings_title"]').textContent;
+
+                // Toggle haptics
+                const hapticsAfter = g.toggleHaptics();
+                g.closeSettingsModal();
+
+                return {
+                    modalOpen,
+                    langButtons,
+                    musicPct,
+                    sfxPct,
+                    sfxAudioVol,
+                    musicAudioVol,
+                    battleBtnEn,
+                    settingsTitleEn,
+                    hapticsAfter,
+                };
+            }""")
+
+            self.assertTrue(res["modalOpen"])
+            self.assertEqual(res["langButtons"], 5)
+            self.assertEqual(res["musicPct"], 40)
+            self.assertEqual(res["sfxPct"], 65)
+            self.assertEqual(res["sfxAudioVol"], 65)
+            self.assertEqual(res["musicAudioVol"], 40)
+            self.assertEqual(res["battleBtnEn"], "Battle")
+            self.assertEqual(res["settingsTitleEn"], "SETTINGS")
+            self.assertFalse(res["hapticsAfter"])
+
+            # Reload and verify language + volumes persisted
+            page.reload(wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_function("() => window.game != null", timeout=20000)
+            persisted = page.evaluate("""() => ({
+                lang: window.game.settings.language,
+                musicVol: window.game.settings.musicVolume,
+                sfxVol: window.game.settings.sfxVolume,
+                battleBtn: document.querySelector('[data-i18n="btn_battle"]').textContent,
+            })""")
+            self.assertEqual(persisted["lang"], "en")
+            self.assertEqual(persisted["musicVol"], 40)
+            self.assertEqual(persisted["sfxVol"], 65)
+            self.assertEqual(persisted["battleBtn"], "Battle")
+
             self._assert_clean(errors, failed_local)
         finally:
             if owns:

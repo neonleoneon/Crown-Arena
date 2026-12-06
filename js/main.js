@@ -7,6 +7,7 @@ import { attachEventsMethods } from './events.js';
 import { attachBattleLogMethods } from './battle-log.js';
 import { attachEmoteMethods } from './emotes.js';
 import { attachFeedbackMethods } from './feedback.js';
+import { attachSettingsMethods } from './settings.js';
 import { attachProgressionMethods } from './progression.js';
 import { attachBattleMethods } from './battle.js';
 import { attachRendererMethods } from './renderer.js';
@@ -20,6 +21,7 @@ attachEventsMethods(ClashGame);
 attachBattleLogMethods(ClashGame);
 attachEmoteMethods(ClashGame);
 attachFeedbackMethods(ClashGame);
+attachSettingsMethods(ClashGame);
 attachProgressionMethods(ClashGame);
 attachBattleMethods(ClashGame);
 attachRendererMethods(ClashGame);
@@ -33,6 +35,9 @@ try {
     }
 }
 
+if (window.game && typeof window.game.initSettings === 'function') {
+    window.game.initSettings();
+}
 if (window.game && typeof window.game.checkIncomingFriendInviteFromUrl === 'function') {
     window.game.checkIncomingFriendInviteFromUrl();
 }

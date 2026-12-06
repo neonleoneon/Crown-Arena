@@ -106,6 +106,7 @@ export function attachFeedbackMethods(ClashGame) {
                     else adminGate.classList.add('hidden');
                 }
             }
+            this.refreshMyFeedbackReplies();
             modal.classList.remove('hidden');
         },
 
@@ -180,13 +181,16 @@ export function attachFeedbackMethods(ClashGame) {
                 category: this.feedbackCategory || 'idea',
                 message: raw.slice(0, 400),
                 timestamp: now,
-                status: 'new'
+                status: 'new',
+                adminReply: null,
+                adminReplyAt: null
             };
 
             // Save locally first so it never gets lost & works offline / in tests
             const localList = this.loadLocalFeedbackItems();
             localList.unshift(item);
             this.saveLocalFeedbackItems(localList);
+            this.myFeedbackItems = localList;
 
             // Upload live to Firebase Realtime Database so the admin sees messages from ALL real players
             const url = `${FIREBASE_DB_URL}/feedback/${encodeURIComponent(item.id)}.json`;
@@ -201,10 +205,89 @@ export function attachFeedbackMethods(ClashGame) {
             sfx.playTowerDestroy();
             this.showToast('Danke! Deine Idee wurde gesendet! 💡👑');
 
+            this.renderMyFeedbackList();
             if (this.adminUnlocked) {
                 await this.refreshAdminFeedbackInbox();
             }
             return item;
+        },
+
+        async refreshMyFeedbackReplies() {
+            this.ensureFeedbackState();
+            const myUid = this.cloudUid || 'local_player';
+            const remoteData = await feedbackFetchJson(`${FIREBASE_DB_URL}/feedback.json`, { method: 'GET' });
+
+            // Re-read local list AFTER async fetch so newly submitted items are never lost!
+            const localList = this.loadLocalFeedbackItems();
+            const byId = new Map();
+            for (const it of localList) {
+                if (it && it.id) byId.set(it.id, it);
+            }
+
+            if (remoteData && typeof remoteData === 'object') {
+                for (const [key, val] of Object.entries(remoteData)) {
+                    if (!val || typeof val !== 'object' || !val.message) continue;
+                    const id = val.id || key;
+                    if (val.uid === myUid || byId.has(id)) {
+                        byId.set(id, { ...val, id });
+                    }
+                }
+            }
+
+            const myItems = Array.from(byId.values())
+                .filter(it => it.uid === myUid || localList.some(l => l.id === it.id))
+                .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+            this.myFeedbackItems = myItems;
+            this.saveLocalFeedbackItems(myItems);
+            this.renderMyFeedbackList();
+            return myItems;
+        },
+
+        renderMyFeedbackList() {
+            const el = document.getElementById('my-feedback-list');
+            const badgeEl = document.getElementById('my-feedback-replies-badge');
+            if (!el) return;
+
+            const items = Array.isArray(this.myFeedbackItems) ? this.myFeedbackItems : this.loadLocalFeedbackItems();
+            const replyCount = items.filter(it => it && it.adminReply).length;
+            if (badgeEl) {
+                if (replyCount > 0) {
+                    badgeEl.textContent = `${replyCount} Antwort${replyCount === 1 ? '' : 'en'}`;
+                    badgeEl.classList.remove('hidden');
+                } else {
+                    badgeEl.classList.add('hidden');
+                }
+            }
+
+            if (items.length === 0) {
+                el.innerHTML = `<div class="text-[11px] text-slate-400 italic text-center py-2">Du hast noch keine Ideen gesendet.</div>`;
+                return;
+            }
+
+            el.innerHTML = items.slice(0, 10).map(item => {
+                const meta = CATEGORY_META[item.category] || CATEGORY_META.idea;
+                const hasReply = Boolean(item.adminReply);
+                return `
+                    <div class="rounded-xl bg-slate-950/80 border ${hasReply ? 'border-emerald-400/60' : 'border-white/10'} p-2.5 flex flex-col gap-1.5">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <span class="px-1.5 py-0.5 rounded-md border text-[9px] font-black ${meta.cls}">${meta.label}</span>
+                            <span class="text-[9px] font-bold ${hasReply ? 'text-emerald-300' : 'text-slate-400'}">
+                                ${hasReply ? '✅ Beantwortet' : (item.status === 'done' ? '✅ Umgesetzt' : '⏳ Gesendet')} • ${formatFeedbackTime(item.timestamp)}
+                            </span>
+                        </div>
+                        <div class="text-xs text-slate-100 leading-snug break-words">${escapeHtml(item.message)}</div>
+                        ${hasReply ? `
+                            <div class="rounded-lg bg-emerald-950/75 border border-emerald-400/50 p-2 mt-0.5">
+                                <div class="flex items-center justify-between text-[9px] font-black text-emerald-300 mb-0.5">
+                                    <span>👑 ADMIN-ANTWORT</span>
+                                    <span class="text-emerald-200/75">${formatFeedbackTime(item.adminReplyAt || item.timestamp)}</span>
+                                </div>
+                                <div class="text-xs text-white font-bold leading-snug break-words">${escapeHtml(item.adminReply)}</div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
         },
 
         async unlockAdminFeedbackInbox(explicitCode = null) {
@@ -258,6 +341,68 @@ export function attachFeedbackMethods(ClashGame) {
             return this.adminFeedbackItems;
         },
 
+        openAdminReplyBox(id) {
+            const box = document.getElementById(`admin-reply-box-${id}`);
+            if (!box) return;
+            box.classList.toggle('hidden');
+            if (!box.classList.contains('hidden')) {
+                const input = document.getElementById(`admin-reply-input-${id}`);
+                if (input) setTimeout(() => { try { input.focus(); } catch (e) {} }, 40);
+            }
+        },
+
+        async sendAdminReply(id, explicitReply = null) {
+            this.ensureFeedbackState();
+            const item = this.adminFeedbackItems.find(f => f.id === id);
+            if (!item) return false;
+            const input = document.getElementById(`admin-reply-input-${id}`);
+            const text = (explicitReply !== null ? String(explicitReply) : (input ? input.value : '')).trim();
+            if (text.length < 2) {
+                sfx.playError();
+                this.showToast('Bitte gib eine Antwort ein! ✍️');
+                return false;
+            }
+            const now = Date.now();
+            item.adminReply = text.slice(0, 350);
+            item.adminReplyAt = now;
+            item.status = 'done';
+
+            const localList = this.loadLocalFeedbackItems();
+            const localItem = localList.find(f => f.id === id);
+            if (localItem) {
+                localItem.adminReply = item.adminReply;
+                localItem.adminReplyAt = item.adminReplyAt;
+                localItem.status = 'done';
+                this.saveLocalFeedbackItems(localList);
+            }
+
+            const url = `${FIREBASE_DB_URL}/feedback/${encodeURIComponent(id)}.json`;
+            await feedbackFetchJson(url, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    adminReply: item.adminReply,
+                    adminReplyAt: item.adminReplyAt,
+                    status: 'done'
+                })
+            });
+
+            if (Array.isArray(this.myFeedbackItems)) {
+                const mine = this.myFeedbackItems.find(f => f.id === id);
+                if (mine) {
+                    mine.adminReply = item.adminReply;
+                    mine.adminReplyAt = item.adminReplyAt;
+                    mine.status = 'done';
+                }
+            }
+
+            this.renderAdminFeedbackInbox();
+            this.renderMyFeedbackList();
+            sfx.playTowerDestroy();
+            this.showToast(`Antwort an ${item.playerName} gesendet! ✉️👑`);
+            return true;
+        },
+
         async toggleFeedbackStatus(id) {
             this.ensureFeedbackState();
             const item = this.adminFeedbackItems.find(f => f.id === id);
@@ -287,11 +432,15 @@ export function attachFeedbackMethods(ClashGame) {
             this.adminFeedbackItems = this.adminFeedbackItems.filter(f => f.id !== id);
             const localList = this.loadLocalFeedbackItems().filter(f => f.id !== id);
             this.saveLocalFeedbackItems(localList);
+            if (Array.isArray(this.myFeedbackItems)) {
+                this.myFeedbackItems = this.myFeedbackItems.filter(f => f.id !== id);
+            }
 
             const url = `${FIREBASE_DB_URL}/feedback/${encodeURIComponent(id)}.json`;
             await feedbackFetchJson(url, { method: 'DELETE' });
 
             this.renderAdminFeedbackInbox();
+            this.renderMyFeedbackList();
             this.showToast('Nachricht gelöscht! 🗑️');
             return true;
         },
@@ -345,8 +494,9 @@ export function attachFeedbackMethods(ClashGame) {
             listEl.innerHTML = filtered.map(item => {
                 const meta = CATEGORY_META[item.category] || CATEGORY_META.idea;
                 const isDone = item.status === 'done';
+                const hasReply = Boolean(item.adminReply);
                 return `
-                    <div class="rounded-xl bg-slate-950/85 border ${isDone ? 'border-emerald-500/40 opacity-75' : 'border-amber-400/40'} p-2.5 flex flex-col gap-1.5">
+                    <div class="rounded-xl bg-slate-950/85 border ${isDone ? 'border-emerald-500/40' : 'border-amber-400/40'} p-2.5 flex flex-col gap-1.5">
                         <div class="flex items-center justify-between gap-1.5">
                             <div class="flex items-center gap-1.5 min-w-0">
                                 <span class="px-1.5 py-0.5 rounded-md border text-[9px] font-black shrink-0 ${meta.cls}">${meta.label}</span>
@@ -358,13 +508,24 @@ export function attachFeedbackMethods(ClashGame) {
                         <div class="text-xs text-white leading-snug break-words bg-slate-900/90 rounded-lg p-2 border border-white/10">
                             ${escapeHtml(item.message)}
                         </div>
+                        ${hasReply ? `
+                            <div class="rounded-lg bg-emerald-950/70 border border-emerald-400/40 px-2 py-1.5 text-[11px] text-emerald-100">
+                                <span class="font-clash text-[9px] text-emerald-300">👑 Deine Antwort:</span> ${escapeHtml(item.adminReply)}
+                            </div>
+                        ` : ''}
                         <div class="flex items-center justify-between gap-1.5">
                             <span class="text-[9px] text-slate-400 truncate">${escapeHtml(item.clanName || 'Kein Clan')} • ${escapeHtml(item.appVersion || '')}</span>
                             <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" onclick="game.openAdminReplyBox('${item.id}')" class="px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-[9px] font-clash text-amber-950 cursor-pointer" style="text-shadow:none;">💬 Antworten</button>
                                 <button type="button" onclick="game.copyFeedbackText('${item.id}')" class="px-2 py-1 rounded-lg bg-sky-700 hover:bg-sky-600 text-[9px] font-clash text-white cursor-pointer">📋</button>
-                                <button type="button" onclick="game.toggleFeedbackStatus('${item.id}')" class="px-2 py-1 rounded-lg ${isDone ? 'bg-slate-700 text-slate-200' : 'bg-emerald-600 hover:bg-emerald-500 text-white'} text-[9px] font-clash cursor-pointer">${isDone ? '↩️ Neu' : '✅ Fertig'}</button>
+                                <button type="button" onclick="game.toggleFeedbackStatus('${item.id}')" class="px-2 py-1 rounded-lg ${isDone ? 'bg-slate-700 text-slate-200' : 'bg-emerald-600 hover:bg-emerald-500 text-white'} text-[9px] font-clash cursor-pointer">${isDone ? '↩️' : '✅'}</button>
                                 <button type="button" onclick="game.deleteFeedbackMessage('${item.id}')" class="px-2 py-1 rounded-lg bg-rose-700 hover:bg-rose-600 text-[9px] font-clash text-white cursor-pointer">🗑️</button>
                             </div>
+                        </div>
+                        <!-- Inline Admin Reply Box -->
+                        <div id="admin-reply-box-${item.id}" class="hidden flex gap-1.5 pt-1 border-t border-white/10">
+                            <input id="admin-reply-input-${item.id}" type="text" maxlength="350" value="${escapeHtml(item.adminReply || '')}" placeholder="Antwort an ${escapeHtml(item.playerName)} schreiben (z.B. Wir haben es eingebaut!)..." onkeydown="if(event.key==='Enter') game.sendAdminReply('${item.id}')" class="flex-1 bg-slate-900 border border-amber-400/50 rounded-lg px-2.5 py-1.5 text-[11px] text-white font-bold focus:outline-none focus:border-emerald-400">
+                            <button type="button" onclick="game.sendAdminReply('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 font-clash text-[10px] text-white cursor-pointer shrink-0">SENDEN ✉️</button>
                         </div>
                     </div>
                 `;

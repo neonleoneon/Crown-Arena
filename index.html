@@ -8,7 +8,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles/main.css?v=1.0.26">
+    <link rel="stylesheet" href="styles/main.css?v=1.0.27">
 </head>
 <body>
 
@@ -25,7 +25,7 @@
         <!-- Top Subtle Version Header -->
         <div class="relative z-10 flex items-center justify-between text-[10px] font-black tracking-wider uppercase text-sky-200/80">
             <span class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-white/15">👑 CROWN ARENA</span>
-            <span id="loading-version-badge" class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-amber-300/35 text-amber-300">v1.0.26</span>
+            <span id="loading-version-badge" class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-amber-300/35 text-amber-300">v1.0.27</span>
         </div>
 
         <!-- Center Royal Key Art Crest & Title -->
@@ -287,6 +287,10 @@
                 <span class="text-sm">💎</span>
                 <span id="hud-gems" class="font-clash text-xs text-emerald-300">0</span>
             </div>
+
+            <button id="lobby-settings-btn" onclick="game.openSettingsModal()" title="Einstellungen / Settings" class="w-7 h-6 rounded-full bg-slate-800/90 hover:bg-slate-700 border border-white/25 flex items-center justify-center text-xs shadow cursor-pointer active:scale-95 transition shrink-0">
+                ⚙️
+            </button>
         </div>
 
         <!-- 2. PROFILE BANNER & PASS ROYALE ROW -->
@@ -303,7 +307,7 @@
                         <span class="text-xs">🏆</span>
                         <span id="hud-trophies" class="font-clash text-xs text-amber-300">0</span>
                     </div>
-                    <span id="lobby-version-badge" class="text-[9px] font-bold text-sky-200/75 bg-black/30 px-1.5 py-0.5 rounded-full border border-white/10">v1.0.26</span>
+                    <span id="lobby-version-badge" class="text-[9px] font-bold text-sky-200/75 bg-black/30 px-1.5 py-0.5 rounded-full border border-white/10">v1.0.27</span>
                 </div>
             </div>
 
@@ -370,8 +374,8 @@
                 <!-- 4 CHEST SLOTS -->
                 <div class="mb-2">
                     <div class="text-[10px] font-clash text-sky-200 uppercase tracking-wider mb-1 px-1 flex justify-between">
-                        <span>Truhen-Plätze</span>
-                        <span class="text-amber-300">Tippe auf eine Truhe zum Öffnen!</span>
+                        <span data-i18n="chest_slots_title">Truhen-Plätze</span>
+                        <span class="text-amber-300" data-i18n="chest_slots_hint">Tippe auf eine Truhe zum Öffnen!</span>
                     </div>
                     <div id="chest-slots-grid" class="grid grid-cols-4 gap-2">
                         <!-- 4 Chest Slots rendered via JS -->
@@ -383,20 +387,20 @@
                     <!-- Quick Deck Button -->
                     <button onclick="game.switchTab('cards')" class="w-16 rounded-2xl bg-gradient-to-b from-sky-500 to-blue-700 border-2 border-sky-300 shadow-lg flex flex-col items-center justify-center relative cursor-pointer active:translate-y-0.5 shrink-0">
                         <span class="text-xl" id="lobby-deck-lead-icon">🐗</span>
-                        <span class="text-[9px] font-clash text-white">Deck</span>
+                        <span class="text-[9px] font-clash text-white" data-i18n="btn_deck">Deck</span>
                         <span class="absolute bottom-1 right-1 bg-slate-900/90 border border-sky-300 text-[9px] font-clash px-1 rounded">8</span>
                     </button>
 
                     <!-- MAIN KÄMPFEN BUTTON (1v1 Solo) -->
                     <button id="start-btn" class="flex-1 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 hover:from-amber-200 hover:to-orange-400 border-2 border-yellow-100 border-b-4 border-b-orange-700 shadow-xl flex flex-col items-center justify-center cursor-pointer active:translate-y-1 transition">
-                        <span class="font-clash text-xl text-white tracking-wide">Kämpfen</span>
+                        <span class="font-clash text-xl text-white tracking-wide" data-i18n="btn_battle">Kämpfen</span>
                         <span class="text-[9px] font-bold text-amber-950">🏆 1v1 Arena</span>
                     </button>
 
                     <!-- ONLINE 1v1 LOBBY BUTTON -->
                     <button onclick="game.openMultiplayerModal()" class="w-20 rounded-2xl bg-gradient-to-b from-emerald-400 via-emerald-500 to-teal-700 hover:from-emerald-300 hover:to-teal-600 border-2 border-emerald-200 border-b-4 border-b-teal-900 shadow-xl flex flex-col items-center justify-center cursor-pointer active:translate-y-1 transition shrink-0">
                         <span class="text-lg leading-none">🌐</span>
-                        <span class="font-clash text-[11px] text-white leading-tight mt-0.5">Online 1v1</span>
+                        <span class="font-clash text-[11px] text-white leading-tight mt-0.5" data-i18n="btn_online_1v1">Online 1v1</span>
                         <span class="text-[8px] font-black text-emerald-950" style="text-shadow:none;">Lobby-Code</span>
                     </button>
 
@@ -627,24 +631,24 @@
         <div class="h-16 bg-slate-900 border-t-2 border-slate-700 flex items-stretch z-20 shrink-0 shadow-[0_-6px_20px_rgba(0,0,0,0.65)]">
             <button id="nav-shop" onclick="game.switchTab('shop')" class="nav-tab flex-1 flex flex-col items-center justify-center border-r border-slate-800 cursor-pointer">
                 <span class="text-xl">🛒</span>
-                <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5">Shop</span>
+                <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5" data-i18n="nav_shop">Shop</span>
             </button>
             <button id="nav-cards" onclick="game.switchTab('cards')" class="nav-tab flex-1 flex-col flex items-center justify-center border-r border-slate-800 cursor-pointer relative">
                 <span class="text-xl">🃏</span>
-                <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5">Karten</span>
+                <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5" data-i18n="nav_cards">Karten</span>
                 <span class="absolute top-1.5 right-2 bg-rose-600 text-white font-clash text-[9px] px-1 rounded">70</span>
             </button>
             <button id="nav-battle" onclick="game.switchTab('battle')" class="nav-tab active flex-1 flex flex-col items-center justify-center border-r border-slate-800 cursor-pointer">
                 <span class="text-2xl">⚔️</span>
-                <span class="nav-label text-[10px] font-clash text-white mt-0.5">Kampf</span>
+                <span class="nav-label text-[10px] font-clash text-white mt-0.5" data-i18n="nav_battle">Kampf</span>
             </button>
             <button id="nav-clan" onclick="game.switchTab('clan')" class="nav-tab flex-1 flex flex-col items-center justify-center border-r border-slate-800 cursor-pointer relative">
                 <span class="text-xl">🛡️</span>
-                <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5">Clan</span>
+                <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5" data-i18n="nav_clan">Clan</span>
             </button>
             <button id="nav-events" onclick="game.switchTab('events')" class="nav-tab flex-1 flex flex-col items-center justify-center cursor-pointer relative">
                 <span class="text-xl">🏆</span>
-                <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5">Events</span>
+                <span class="nav-label hidden text-[10px] font-clash text-sky-300 mt-0.5" data-i18n="nav_events">Events</span>
                 <span id="events-nav-badge" class="hidden absolute top-1.5 right-2 bg-emerald-500 text-white font-clash text-[9px] px-1.5 rounded-full border border-white shadow">1</span>
             </button>
         </div>
@@ -877,7 +881,7 @@
                 <!-- Build Version, Voice Toggle & Mobile Refresh -->
                 <div class="mt-3 flex items-center justify-between gap-2 bg-slate-900/70 border border-white/10 rounded-2xl px-3 py-2">
                     <div class="text-[11px] font-bold text-slate-300">
-                        Build: <span id="profile-version-label" class="font-mono text-sky-300">v1.0.26</span>
+                        Build: <span id="profile-version-label" class="font-mono text-sky-300">v1.0.27</span>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <button id="profile-voice-btn" onclick="game.toggleVoiceLines()" class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 border-b-2 border-amber-800 font-clash text-[10px] text-white cursor-pointer">
@@ -1184,9 +1188,21 @@
                     </div>
                     <textarea id="feedback-message-input" rows="4" maxlength="400" oninput="game.updateFeedbackCharCount()" placeholder="Was sollen wir als Nächstes ins Spiel einbauen oder verbessern?" class="w-full bg-slate-950 border-2 border-slate-700 focus:border-amber-300 rounded-xl p-2.5 text-xs text-white font-bold focus:outline-none resize-none mb-2.5"></textarea>
 
-                    <button type="button" onclick="game.submitPlayerFeedback()" class="w-full py-2.5 rounded-xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-300 hover:to-green-500 border-b-4 border-green-800 font-clash text-sm text-white cursor-pointer active:translate-y-0.5 shadow">
+                    <button type="button" onclick="game.submitPlayerFeedback()" class="w-full py-2.5 rounded-xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-300 hover:to-green-500 border-b-4 border-green-800 font-clash text-sm text-white cursor-pointer active:translate-y-0.5 shadow" data-i18n="feedback_submit">
                         IDEE ABSENDEN 🚀
                     </button>
+                </div>
+
+                <!-- Player's Sent Ideas & Admin Replies -->
+                <div class="rounded-2xl bg-slate-900/90 border border-sky-400/40 p-3 shadow-lg flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-clash text-xs text-sky-300" data-i18n="my_ideas_title">📬 MEINE IDEEN & ANTWORTEN</span>
+                            <span id="my-feedback-replies-badge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500 text-white font-clash text-[9px]">1 Antwort</span>
+                        </div>
+                        <button type="button" onclick="game.refreshMyFeedbackReplies()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 font-clash text-[9px] text-slate-200 cursor-pointer">🔄</button>
+                    </div>
+                    <div id="my-feedback-list" class="flex flex-col gap-2"></div>
                 </div>
 
                 <!-- Secret Admin Code Gate (Hidden until 🔐 tapped) -->
@@ -1220,9 +1236,100 @@
                 </div>
             </div>
         </div>
+
+        <!-- ==================== FULL SETTINGS (EINSTELLUNGEN) MODAL ==================== -->
+        <div id="settings-modal" class="hidden absolute inset-0 z-[70] bg-slate-950/95 backdrop-blur-md flex flex-col text-white">
+            <!-- Header -->
+            <div class="bg-gradient-to-r from-slate-700 via-sky-800 to-indigo-900 px-3.5 py-2.5 border-b-2 border-sky-300/70 flex items-center justify-between shadow-lg shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-slate-950/50 border-2 border-sky-200 flex items-center justify-center text-xl shadow">⚙️</div>
+                    <div>
+                        <div class="font-clash text-lg text-white leading-none" data-i18n="settings_title">EINSTELLUNGEN</div>
+                        <div class="text-[10px] font-bold text-sky-200 mt-0.5" data-i18n="settings_sub">Audio, Sprache, Grafik & Hilfe</div>
+                    </div>
+                </div>
+                <button type="button" onclick="game.closeSettingsModal()" class="w-9 h-9 rounded-full bg-rose-600 hover:bg-rose-500 border-2 border-white font-clash text-white flex items-center justify-center shadow cursor-pointer">✕</button>
+            </div>
+
+            <!-- Scrollable Settings Sections -->
+            <div class="flex-1 overflow-y-auto no-scrollbar p-3.5 flex flex-col gap-3">
+                <!-- 1. Audio & Volume Sliders -->
+                <div class="rounded-2xl bg-slate-900/90 border border-sky-400/40 p-3 flex flex-col gap-2.5 shadow-lg">
+                    <div class="font-clash text-xs text-sky-300 uppercase" data-i18n="sec_audio">🔊 Audio & Lautstärke</div>
+
+                    <div>
+                        <div class="flex items-center justify-between text-xs font-bold mb-1">
+                            <span data-i18n="lbl_music_vol">🎵 Musik-Lautstärke</span>
+                            <span id="settings-music-val" class="font-clash text-amber-300">85%</span>
+                        </div>
+                        <input id="settings-music-slider" type="range" min="0" max="100" value="85" oninput="game.setMusicVolumePercent(this.value)" class="w-full accent-amber-400 cursor-pointer">
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between text-xs font-bold mb-1">
+                            <span data-i18n="lbl_sfx_vol">💥 Sound-Effekte (SFX)</span>
+                            <span id="settings-sfx-val" class="font-clash text-emerald-300">100%</span>
+                        </div>
+                        <input id="settings-sfx-slider" type="range" min="0" max="100" value="100" oninput="game.setSfxVolumePercent(this.value)" class="w-full accent-emerald-400 cursor-pointer">
+                    </div>
+
+                    <div class="flex items-center justify-between pt-1 border-t border-white/10">
+                        <span class="text-xs font-bold text-slate-200" data-i18n="lbl_voices">🗣️ Karten-Stimmen</span>
+                        <button type="button" id="settings-voice-btn" onclick="game.toggleVoiceLinesFromSettings()" class="px-3 py-1 rounded-xl bg-emerald-500 border-b-2 border-emerald-700 font-clash text-[11px] text-white cursor-pointer min-w-[54px]">AN</button>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-200" data-i18n="lbl_enemy_emotes">💬 Gegner-Emotes</span>
+                        <button type="button" id="settings-emotes-btn" onclick="game.toggleEmotesMuteFromSettings()" class="px-3 py-1 rounded-xl bg-emerald-500 border-b-2 border-emerald-700 font-clash text-[11px] text-white cursor-pointer min-w-[54px]">AN</button>
+                    </div>
+                </div>
+
+                <!-- 2. Language Selector (DE, EN, ES, FR, TR) -->
+                <div class="rounded-2xl bg-slate-900/90 border border-amber-400/40 p-3 flex flex-col gap-2 shadow-lg">
+                    <div class="font-clash text-xs text-amber-300 uppercase" data-i18n="sec_language">🌍 Sprache / Language</div>
+                    <div id="settings-lang-grid" class="grid grid-cols-3 gap-1.5"></div>
+                </div>
+
+                <!-- 3. Graphics & Controls -->
+                <div class="rounded-2xl bg-slate-900/90 border border-purple-400/40 p-3 flex flex-col gap-2 shadow-lg">
+                    <div class="font-clash text-xs text-purple-300 uppercase" data-i18n="sec_graphics">🎮 Grafik & Steuerung</div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-200" data-i18n="lbl_3d_graphics">🧊 3D Arena-Grafik</span>
+                        <button type="button" id="settings-3d-btn" onclick="game.toggle3DFromSettings()" class="px-3 py-1 rounded-xl bg-emerald-500 border-b-2 border-emerald-700 font-clash text-[11px] text-white cursor-pointer min-w-[54px]">AN</button>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-200" data-i18n="lbl_haptics">📳 Vibration / Haptik</span>
+                        <button type="button" id="settings-haptics-btn" onclick="game.toggleHaptics()" class="px-3 py-1 rounded-xl bg-emerald-500 border-b-2 border-emerald-700 font-clash text-[11px] text-white cursor-pointer min-w-[54px]">AN</button>
+                    </div>
+                </div>
+
+                <!-- 4. Help, Ideas & Bugs -->
+                <div class="rounded-2xl bg-slate-900/90 border border-emerald-400/40 p-3 flex flex-col gap-2 shadow-lg">
+                    <div class="font-clash text-xs text-emerald-300 uppercase" data-i18n="sec_help">💡 Hilfe, Ideen & Bugs</div>
+                    <button type="button" onclick="game.closeSettingsModal(); game.openFeedbackModal();" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 border-b-4 border-orange-700 font-clash text-xs text-amber-950 cursor-pointer active:translate-y-0.5" style="text-shadow:none;" data-i18n="btn_open_feedback">
+                        💡 Ideen & Bugs senden / Meine Antworten
+                    </button>
+                </div>
+
+                <!-- 5. Account, Save & App Info -->
+                <div class="rounded-2xl bg-slate-900/90 border border-white/15 p-3 flex flex-col gap-2 shadow-lg">
+                    <div class="font-clash text-xs text-slate-300 uppercase" data-i18n="sec_account">👤 Konto, Speicher & App</div>
+                    <button type="button" onclick="game.closeSettingsModal(); game.openProfileModal();" class="w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 border-b-2 border-sky-800 font-clash text-xs text-white cursor-pointer" data-i18n="btn_open_profile">
+                        ✏️ Spielername & Backup-Code
+                    </button>
+                    <button type="button" onclick="game.closeSettingsModal(); game.openBattleLogModal();" class="w-full py-2 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 border-b-2 border-purple-800 font-clash text-xs text-white cursor-pointer" data-i18n="btn_open_battlelog">
+                        📜 Kampfprotokoll öffnen
+                    </button>
+                    <button type="button" onclick="game.forceReloadApp()" class="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 border-b-2 border-indigo-800 font-clash text-xs text-white cursor-pointer" data-i18n="btn_update_app">
+                        🔄 App aktualisieren
+                    </button>
+                    <div id="settings-version-info" class="text-center text-[10px] font-mono text-slate-400 pt-1">Crown Arena Royale v1.0.27 • 70 Karten</div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
-<script type="module" src="js/main.js?v=1.0.26"></script>
+<script type="module" src="js/main.js?v=1.0.27"></script>
 </body>
 </html>

@@ -129,7 +129,8 @@ export function playEmoteSound(emoteId, isText = false) {
 
     // Loud, clear master bus with gentle limiter so emotes cut cleanly over battle SFX without clipping
     const master = ctx.createGain();
-    master.gain.setValueAtTime(0.92, now);
+    const volScale = typeof sfx.sfxVolume === 'number' ? Math.max(0, Math.min(1, sfx.sfxVolume)) : 1.0;
+    master.gain.setValueAtTime(0.92 * volScale, now);
 
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.setValueAtTime(-4, now);
