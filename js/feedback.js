@@ -918,6 +918,179 @@ export function attachFeedbackMethods(ClashGame) {
                 setTimeout(() => this.showNextAdminGiftPopup(), 250);
             }
             return true;
+        },
+
+        // ==================== ACCOUNT DELETION (SELF & ADMIN, WITH SECOND CONFIRM MODAL) ====================
+        requestDeleteMyAccount() {
+            const name = this.playerName || '• NEON •';
+            const uid = this.cloudUid || 'local_player';
+            this.pendingDeleteTarget = { mode: 'self', uid, name };
+            this._openDeleteAccountConfirmModal(
+                'DEINEN ACCOUNT LÖSCHEN?',
+                `Möchtest du deinen Account „${name}“ wirklich endgültig löschen? Alle Karten, Trophäen, Gold, Juwelen, dein Clan und dein Bestenlisten-Eintrag werden überall gelöscht!`
+            );
+        },
+
+        requestAdminDeleteSelectedAccount(explicitUid = null, explicitName = null) {
+            this.ensureFeedbackState();
+            if (!this.adminUnlocked) {
+                sfx.playError();
+                this.showToast('Bitte zuerst mit Admin-Code entsperren! 🔒');
+                return false;
+            }
+            const select = document.getElementById('admin-target-player');
+            const targetUid = explicitUid !== null ? String(explicitUid) : (select ? select.value : '__self__');
+            const myUid = this.cloudUid || 'local_player';
+            const isSelf = targetUid === '__self__' || targetUid === myUid;
+
+            if (isSelf) {
+                this.requestDeleteMyAccount();
+                return true;
+            }
+
+            const found = this.adminPlayersList.find(p => p.uid === targetUid);
+            const targetName = explicitName || (found && found.name) || targetUid;
+            const trophiesTxt = found ? ` (${found.trophies} 🏆)` : '';
+            this.pendingDeleteTarget = { mode: 'other', uid: targetUid, name: targetName };
+            this._openDeleteAccountConfirmModal(
+                'SPIELER-ACCOUNT LÖSCHEN?',
+                `Möchtest du den Account von „${targetName}“${trophiesTxt} wirklich überall löschen? Der Spieler verschwindet sofort aus allen Bestenlisten und sein Cloud-Konto wird endgültig gelöscht!`
+            );
+            return true;
+        },
+
+        _openDeleteAccountConfirmModal(title, bodyText) {
+            const modal = document.getElementById('delete-account-confirm-modal');
+            const titleEl = document.getElementById('delete-account-confirm-title');
+            const bodyEl = document.getElementById('delete-account-confirm-body');
+            if (titleEl) titleEl.textContent = title;
+            if (bodyEl) bodyEl.textContent = bodyText;
+            if (modal) modal.classList.remove('hidden');
+            sfx.playError();
+        },
+
+        closeDeleteAccountConfirmModal() {
+            this.pendingDeleteTarget = null;
+            const modal = document.getElementById('delete-account-confirm-modal');
+            if (modal) modal.classList.add('hidden');
+        },
+
+        async confirmDeleteAccount() {
+            const target = this.pendingDeleteTarget;
+            this.closeDeleteAccountConfirmModal();
+            if (!target) return false;
+
+            if (target.mode === 'self') {
+                await this.executeSelfAccountDeletion({ fromAdminRemote: false });
+                return true;
+            }
+            if (target.mode === 'other') {
+                await this.executeAdminDeleteOtherAccount(target.uid, target.name);
+                return true;
+            }
+            return false;
+        },
+
+        async executeAdminDeleteOtherAccount(targetUid, targetName) {
+            if (!targetUid) return false;
+            // 1. Delete from Firebase (/players/<uid>, /adminGifts/<uid>, and mark in /deletedAccounts/<uid>)
+            if (typeof this.deleteCloudPlayerAccount === 'function') {
+                await this.deleteCloudPlayerAccount(targetUid, true);
+            }
+            // 2. Remove from Admin Players list, Leaderboards, Friends, and Local caches everywhere
+            this.adminPlayersList = (this.adminPlayersList || []).filter(p => p && p.uid !== targetUid);
+            if (typeof this.removePlayerFromLocalLeaderboards === 'function') {
+                this.removePlayerFromLocalLeaderboards(targetUid, targetName);
+            }
+
+            // Refresh dropdown & UI
+            const select = document.getElementById('admin-target-player');
+            if (select) {
+                const options = [
+                    `<option value="__self__">👤 Ich selbst (${escapeHtml(this.playerName || '• NEON •')})</option>`
+                ];
+                for (const p of this.adminPlayersList) {
+                    options.push(
+                        `<option value="${escapeHtml(p.uid)}">🟢 ${escapeHtml(p.name)} (${p.trophies} 🏆 • ${escapeHtml(p.clanName || 'Kein Clan')})</option>`
+                    );
+                }
+                select.innerHTML = options.join('');
+            }
+            const countBadge = document.getElementById('admin-real-players-count');
+            if (countBadge) {
+                countBadge.textContent = `${this.adminPlayersList.length + 1} echte Spieler`;
+            }
+
+            sfx.playTowerDestroy();
+            this.showToast(`Account „${targetName}“ überall & aus allen Bestenlisten gelöscht! 🗑️`);
+            return true;
+        },
+
+        async executeSelfAccountDeletion({ fromAdminRemote = false } = {}) {
+            const oldUid = this.cloudUid;
+            const oldName = this.playerName;
+            this._accountDeleted = true;
+
+            // 1. Delete from Firebase cloud (/players/<oldUid> & /adminGifts/<oldUid>)
+            if (oldUid && typeof this.deleteCloudPlayerAccount === 'function') {
+                await this.deleteCloudPlayerAccount(oldUid, false);
+            }
+            if (typeof this.removePlayerFromLocalLeaderboards === 'function') {
+                this.removePlayerFromLocalLeaderboards(oldUid, oldName);
+            }
+
+            // 2. Wipe all local persistence layers (localStorage, sessionStorage, window.name, IndexedDB)
+            if (typeof window.wipeAllLocalSaveData === 'function') {
+                window.wipeAllLocalSaveData();
+            }
+
+            // 3. Reset in-memory player state cleanly to a blank slate
+            this.playerName = '• NEON •';
+            this.hasCompletedNameSetup = false;
+            this.gold = 0;
+            this.gems = 0;
+            this.trophies = 0;
+            this.bestTrophies = 0;
+            this.totalWins = 0;
+            this.kingXp = 0;
+            this.passCrowns = 0;
+            this.claimedPassTiers = [];
+            this.claimedTrophyMilestones = [];
+            this.freeChestClaimed = false;
+            this.chestSlots = [null, null, null, null];
+            this.cardProgress = {};
+            this.cardMastery = {};
+            this.dailyShopState = null;
+            this.eventState = null;
+            this.battleLog = [];
+            this.clanName = null;
+            this.clanDesc = '';
+            this.clanMembers = [];
+            this.clanFeed = [];
+            this.friendsList = [];
+            this.adminUnlocked = false;
+            this.cloudUid = 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+
+            // Close open modals
+            ['profile-modal', 'settings-modal', 'feedback-modal', 'leaderboard-modal', 'friends-modal', 'delete-account-confirm-modal'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+
+            this.updateLobbyUI();
+            if (typeof this.renderLobbyDeckBuilder === 'function') this.renderLobbyDeckBuilder();
+            sfx.playTowerDestroy();
+            this.showToast(
+                fromAdminRemote
+                    ? 'Dein Account wurde vom Admin gelöscht. 🗑️'
+                    : 'Dein Account wurde überall endgültig gelöscht! 🗑️'
+            );
+
+            // Prompt Welcome Name Setup so they can create a fresh new account if desired
+            if (typeof this.maybeShowWelcomeNameModal === 'function') {
+                this.maybeShowWelcomeNameModal();
+            }
+            return true;
         }
     });
 }

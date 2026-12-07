@@ -66,7 +66,9 @@ export function attachCloudSyncMethods(ClashGame) {
             if (isAutomatedBrowser()) return;
 
             // Initial upload + fetch shortly after boot so persisted save has loaded first
-            setTimeout(() => {
+            setTimeout(async () => {
+                const wiped = await this.checkIfMyAccountWasDeleted();
+                if (wiped) return;
                 this.syncMyProfileToCloud(true);
                 this.fetchCloudPlayers(true);
                 if (typeof this.checkIncomingAdminGifts === 'function') {
@@ -75,8 +77,10 @@ export function attachCloudSyncMethods(ClashGame) {
             }, 1400);
 
             // Periodic background sync (players & admin gifts every 25s, clan chat every 6s when in a clan)
-            this._cloudPlayersTimer = setInterval(() => {
+            this._cloudPlayersTimer = setInterval(async () => {
                 if (this.running) return; // Don't interrupt active 3D match frames
+                const wiped = await this.checkIfMyAccountWasDeleted();
+                if (wiped) return;
                 this.fetchCloudPlayers(false);
                 if (typeof this.checkIncomingAdminGifts === 'function') {
                     this.checkIncomingAdminGifts();
@@ -87,6 +91,41 @@ export function attachCloudSyncMethods(ClashGame) {
                 if (!this.clanName || this.running) return;
                 this.pollCloudClanChat();
             }, 6000);
+        },
+
+        async checkIfMyAccountWasDeleted() {
+            if (isAutomatedBrowser() || !this.cloudUid || this._accountDeleted) return false;
+            const rec = await fetchJsonWithTimeout(`${FIREBASE_DB_URL}/deletedAccounts/${encodeURIComponent(this.cloudUid)}.json`);
+            if (rec && typeof rec === 'object' && rec.deletedAt) {
+                if (typeof this.executeSelfAccountDeletion === 'function') {
+                    await this.executeSelfAccountDeletion({ fromAdminRemote: true });
+                }
+                return true;
+            }
+            return false;
+        },
+
+        async deleteCloudPlayerAccount(uid, markDeleted = false) {
+            if (!uid) return false;
+            // Remove from local cloudPlayers cache immediately
+            if (Array.isArray(this.cloudPlayers)) {
+                this.cloudPlayers = this.cloudPlayers.filter(p => p && p.uid !== uid);
+                this.saveCachedCloudPlayers(this.cloudPlayers);
+            }
+            if (isAutomatedBrowser()) return true;
+
+            await Promise.all([
+                fetchJsonWithTimeout(`${FIREBASE_DB_URL}/players/${encodeURIComponent(uid)}.json`, { method: 'DELETE' }),
+                fetchJsonWithTimeout(`${FIREBASE_DB_URL}/adminGifts/${encodeURIComponent(uid)}.json`, { method: 'DELETE' }),
+                markDeleted
+                    ? fetchJsonWithTimeout(`${FIREBASE_DB_URL}/deletedAccounts/${encodeURIComponent(uid)}.json`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ deletedAt: Date.now(), deletedBy: 'admin' })
+                    })
+                    : Promise.resolve(null)
+            ]);
+            return true;
         },
 
         loadCachedCloudPlayers() {
@@ -130,7 +169,7 @@ export function attachCloudSyncMethods(ClashGame) {
         },
 
         async syncMyProfileToCloud(force = false) {
-            if (isAutomatedBrowser()) return false;
+            if (isAutomatedBrowser() || this._accountDeleted) return false;
             const now = Date.now();
             if (!force && now - (this._lastCloudUploadTs || 0) < 4000) return false;
             this._lastCloudUploadTs = now;

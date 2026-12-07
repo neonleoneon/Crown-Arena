@@ -55,7 +55,7 @@
 | `js/renderer.js` | `attachRendererMethods(ClashGame)`: drives `Arena3DRenderer` + `render3DHudOverlay()` (projected HP bars, shields, deploy clocks, placement rings & floating text) with themed 2D Canvas fallback |
 | `js/multiplayer.js` | `setupMultiplayer(game)`: zero-setup PeerJS WebRTC P2P 1v1 lobby engine (4-digit room codes, `?join=XXXX` invite links, STUN config, mirrored deploys, live emote sync, periodic tower/clock sync, authoritative match-end, live rematch, keep-alive & disconnect handling, plus `BroadcastChannel` local fallback and real-player Leaderboard capture) |
 | `js/persistence.js` | `setupCloudAndMultiplayer()`: `localStorage`, `sessionStorage`, `IndexedDB`, `window.name` save persistence (including `deckSlots`, `activeDeckSlot`, `eventState`, `dailyShopState`, `cardMastery`, `battleLog`, `hasCompletedNameSetup`); delegates multiplayer to `js/multiplayer.js` |
-| `tests/test_game.py` | Automated Playwright (headless Chromium) + Node ESM syntax test suite (20 tests) |
+| `tests/test_game.py` | Automated Playwright (headless Chromium) + Node ESM syntax test suite (21 tests) |
 | `.github/workflows/test.yml` | GitHub Actions CI workflow running `tests/test_game.py` on every push & PR to `main` |
 
 ---
@@ -76,14 +76,13 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-07 — `v1.0.33`)
+## 4. Current Status (Last Updated: 2026-12-07 — `v1.0.34`)
 - **Completed**:
-  - All core systems (`v1.0.0`–`v1.0.32`) live and verified with 20/20 Playwright + Node syntax tests passing.
-  - **Rebranded to `Temu Royale` & Added Full Home Screen App (PWA) Support** (`v1.0.33`, `manifest.json`, `icons/`, `index.html`, `js/`):
-    - Cropped the user's custom Blue vs. Red King lightning crest icon cleanly with zero green/tan edges into `icons/icon-512.png`, `icons/icon-192.png`, `icons/apple-touch-icon.png`, and `icons/favicon.png`.
-    - Added `manifest.json` (`Temu Royale`, standalone fullscreen) and iOS/Android Home Screen meta tags in `index.html`.
-    - Replaced all user-facing `Crown Arena` / `Crown Arena Royale` labels across the game with **`Temu Royale`** while preserving internal save keys & Firebase DB URL so existing players keep all progress.
-    - Renamed the GitHub repository to `neonleoneon/Temu-Royale`.
+  - All core systems (`v1.0.0`–`v1.0.33`, including Temu Royale rebrand & PWA icons) live and verified with 21/21 Playwright + Node syntax tests passing.
+  - **Self & Admin Account Deletion with Confirmation Popup** (`v1.0.34`, `js/feedback.js`, `js/cloud-sync.js`, `js/persistence.js`, `js/leaderboard.js`, `js/game-core.js`, `js/i18n-data.js`, `index.html`):
+    - Added **`🗑️ Account löschen`** in both **Profile** and **Settings**, plus **`🗑️ AUSGEWÄHLTEN ACCOUNT LÖSCHEN`** in **`👑 ADMIN-ZENTRALE` → `🎁 Geschenke & Chat`**.
+    - Both trigger a mandatory second confirmation popup (`#delete-account-confirm-modal`) with **`ABBRECHEN`** and **`ENDGÜLTIG LÖSCHEN 🗑️`**.
+    - Deletes the account everywhere: removes from Firebase (`/players/<uid>.json`, `/adminGifts/<uid>.json`), marks admin-deleted accounts in `/deletedAccounts/<uid>.json` so the target's device auto-wipes on sync instead of re-uploading, removes from all Leaderboards/Friends/local caches, and wipes `localStorage`, `sessionStorage`, `window.name`, and `IndexedDB`.
 
 ---
 

@@ -1948,6 +1948,101 @@ class CrownArenaTests(unittest.TestCase):
             if owns:
                 ctx.close()
 
+    def test_account_deletion_self_and_admin(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            res = page.evaluate("""async () => {
+                const g = window.game;
+                g.dismissLoadingScreen(true);
+                g.playerName = 'DeleteMeHero';
+                g.gold = 9999;
+                g.gems = 777;
+                g.trophies = 1200;
+                g.hasCompletedNameSetup = true;
+                g.updateLobbyUI();
+
+                // Inject a fake real player into cloudPlayers + adminPlayersList to test Admin deletion
+                const victim = {
+                    uid: 'p_victim_999',
+                    name: 'ToxicBot99',
+                    trophies: 1450,
+                    wins: 50,
+                    kingLevel: 6,
+                    clanName: 'TestClan',
+                    deckIds: ['hogrider', 'valkyrie', 'wizard', 'thelog', 'zap', 'minionhorde', 'knight', 'cannon'],
+                    region: 'DE',
+                    flag: '🇩🇪',
+                    isRealPlayer: true,
+                    updatedAt: Date.now()
+                };
+                g.cloudPlayers = [victim];
+                const victimOnLbBefore = g.buildLeaderboardPlayers('global').some(p => p.name === 'ToxicBot99');
+
+                // 1. Unlock Admin Panel with 3.162277 & request deleting victim
+                g.openFeedbackModal();
+                await g.unlockAdminFeedbackInbox('3.162277');
+                g.switchAdminPanelTab('tools');
+                g.requestAdminDeleteSelectedAccount('p_victim_999', 'ToxicBot99');
+                const confirmOpenForVictim = !document.getElementById('delete-account-confirm-modal').classList.contains('hidden');
+                const confirmBodyVictim = document.getElementById('delete-account-confirm-body').textContent;
+
+                // Cancel first -> victim must STILL be on leaderboard!
+                g.closeDeleteAccountConfirmModal();
+                const victimStillThereAfterCancel = g.buildLeaderboardPlayers('global').some(p => p.name === 'ToxicBot99');
+
+                // Request again & confirm -> victim MUST vanish from leaderboards & cloudPlayers!
+                g.requestAdminDeleteSelectedAccount('p_victim_999', 'ToxicBot99');
+                await g.confirmDeleteAccount();
+                const victimOnLbAfter = g.buildLeaderboardPlayers('global').some(p => p.name === 'ToxicBot99');
+                const victimInCloudAfter = g.cloudPlayers.some(p => p.uid === 'p_victim_999');
+
+                // 2. Self account deletion with second confirmation popup
+                const selfOnLbBefore = g.buildLeaderboardPlayers('global').some(p => p.name === 'DeleteMeHero');
+                g.requestDeleteMyAccount();
+                const confirmOpenForSelf = !document.getElementById('delete-account-confirm-modal').classList.contains('hidden');
+                await g.confirmDeleteAccount();
+
+                const selfOnLbAfter = g.buildLeaderboardPlayers('global').some(p => p.name === 'DeleteMeHero');
+                const localSaveAfter = localStorage.getItem('crown_arena_royale_save_v2');
+                const welcomeOpenAfter = !document.getElementById('welcome-name-modal').classList.contains('hidden');
+
+                return {
+                    victimOnLbBefore,
+                    confirmOpenForVictim,
+                    confirmMentionsVictim: confirmBodyVictim.includes('ToxicBot99'),
+                    victimStillThereAfterCancel,
+                    victimOnLbAfter,
+                    victimInCloudAfter,
+                    selfOnLbBefore,
+                    confirmOpenForSelf,
+                    selfOnLbAfter,
+                    goldAfter: g.gold,
+                    gemsAfter: g.gems,
+                    trophiesAfter: g.trophies,
+                    localSaveCleared: localSaveAfter === null,
+                    welcomeOpenAfter,
+                };
+            }""")
+
+            self.assertTrue(res["victimOnLbBefore"])
+            self.assertTrue(res["confirmOpenForVictim"])
+            self.assertTrue(res["confirmMentionsVictim"])
+            self.assertTrue(res["victimStillThereAfterCancel"])
+            self.assertFalse(res["victimOnLbAfter"])
+            self.assertFalse(res["victimInCloudAfter"])
+            self.assertTrue(res["selfOnLbBefore"])
+            self.assertTrue(res["confirmOpenForSelf"])
+            self.assertFalse(res["selfOnLbAfter"])
+            self.assertEqual(res["goldAfter"], 0)
+            self.assertEqual(res["gemsAfter"], 0)
+            self.assertEqual(res["trophiesAfter"], 0)
+            self.assertTrue(res["localSaveCleared"])
+            self.assertTrue(res["welcomeOpenAfter"])
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()

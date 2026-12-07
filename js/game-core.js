@@ -342,6 +342,7 @@ export class ClashGame {
         const oldName = this.playerName;
         this.playerName = raw.slice(0, 16);
         this.hasCompletedNameSetup = true;
+        this._accountDeleted = false;
 
         const me = this.getMyClanMember ? this.getMyClanMember() : null;
         if (me) me.name = this.playerName;

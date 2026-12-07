@@ -186,10 +186,35 @@ export function setupCloudAndMultiplayer() {
         return null;
     };
 
+    window.wipeAllLocalSaveData = () => {
+        const keysToRemove = [
+            STORAGE_KEY,
+            STORAGE_KEY_V2,
+            'crown_arena_player_uid_v1',
+            'crown_arena_cloud_players_cache_v1',
+            'crown_arena_real_players_v1',
+            'crown_arena_friends_v1',
+            'crown_arena_feedback_local_v1',
+            'crown_arena_claimed_gifts_v1'
+        ];
+        for (const k of keysToRemove) {
+            try { localStorage.removeItem(k); } catch (e) {}
+        }
+        try { sessionStorage.removeItem(STORAGE_KEY_V2); } catch (e) {}
+        try { window.name = ''; } catch (e) {}
+        try {
+            if (typeof indexedDB !== 'undefined') {
+                indexedDB.deleteDatabase(IDB_NAME);
+            }
+        } catch (e) {}
+    };
+
     const origUpdateLobbyUI = window.game.updateLobbyUI.bind(window.game);
     window.game.updateLobbyUI = function () {
         origUpdateLobbyUI();
-        writeSavedState(buildPayload());
+        if (!window.game._accountDeleted) {
+            writeSavedState(buildPayload());
+        }
     };
 
     const syncData = readSyncState();
@@ -212,10 +237,14 @@ export function setupCloudAndMultiplayer() {
         });
     }
 
-    setInterval(() => window.game.updateLobbyUI(), 5000);
-    window.addEventListener('beforeunload', () => window.game.updateLobbyUI());
+    setInterval(() => {
+        if (!window.game._accountDeleted) window.game.updateLobbyUI();
+    }, 5000);
+    window.addEventListener('beforeunload', () => {
+        if (!window.game._accountDeleted) window.game.updateLobbyUI();
+    });
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') window.game.updateLobbyUI();
+        if (document.visibilityState === 'hidden' && !window.game._accountDeleted) window.game.updateLobbyUI();
     });
 
     // --- REAL-TIME ONLINE 1v1 MULTIPLAYER ENGINE (PeerJS WebRTC + BroadcastChannel) ---

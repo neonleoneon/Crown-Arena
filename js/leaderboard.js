@@ -499,7 +499,9 @@ export function attachLeaderboardMethods(ClashGame) {
                     byName.set(key, { ...r, deckIds: sanitizeDeck(r.deckIds), isRealPlayer: true, isMe: false });
                 }
             }
-            byName.set(pName.toLowerCase(), meEntry);
+            if (!this._accountDeleted) {
+                byName.set(pName.toLowerCase(), meEntry);
+            }
 
             let list = Array.from(byName.values());
             if (scope === 'local') {
@@ -507,6 +509,53 @@ export function attachLeaderboardMethods(ClashGame) {
             }
             list.sort((a, b) => (b.trophies - a.trophies) || (b.wins - a.wins));
             return list.map((p, idx) => ({ ...p, rank: idx + 1 }));
+        },
+
+        removePlayerFromLocalLeaderboards(uid, name) {
+            const lowerName = String(name || '').trim().toLowerCase();
+            // 1. Remove from recorded local real players
+            try {
+                const recorded = this.loadRecordedRealPlayers().filter(p => {
+                    if (!p) return false;
+                    if (uid && p.uid === uid) return false;
+                    if (lowerName && String(p.name || '').trim().toLowerCase() === lowerName) return false;
+                    return true;
+                });
+                this.saveRecordedRealPlayers(recorded);
+            } catch (e) {}
+
+            // 2. Remove from cloudPlayers cache
+            if (Array.isArray(this.cloudPlayers)) {
+                this.cloudPlayers = this.cloudPlayers.filter(p => {
+                    if (!p) return false;
+                    if (uid && p.uid === uid) return false;
+                    if (lowerName && String(p.name || '').trim().toLowerCase() === lowerName) return false;
+                    return true;
+                });
+                if (typeof this.saveCachedCloudPlayers === 'function') {
+                    this.saveCachedCloudPlayers(this.cloudPlayers);
+                }
+            }
+
+            // 3. Remove from friendsList if present
+            if (Array.isArray(this.friendsList)) {
+                this.friendsList = this.friendsList.filter(f => {
+                    if (!f) return false;
+                    if (uid && f.uid === uid) return false;
+                    if (lowerName && String(f.name || '').trim().toLowerCase() === lowerName) return false;
+                    return true;
+                });
+                if (typeof this.saveFriendsList === 'function') {
+                    this.saveFriendsList();
+                }
+            }
+
+            if (typeof this.renderLeaderboardModal === 'function') {
+                const lbModal = document.getElementById('leaderboard-modal');
+                if (lbModal && !lbModal.classList.contains('hidden')) {
+                    this.renderLeaderboardModal();
+                }
+            }
         },
 
         buildLeaderboardClans(scope = 'global') {
