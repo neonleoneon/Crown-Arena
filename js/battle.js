@@ -209,6 +209,13 @@ export function attachBattleMethods(ClashGame) {
     },
 
     deployCard(team, card, gx, gy, explicitLevel = null) {
+        if (team === 'player' && card && card.id) {
+            if (!this._matchPlayedCardIds) this._matchPlayedCardIds = new Set();
+            this._matchPlayedCardIds.add(card.id);
+            if (typeof this.recordCardMasteryPlay === 'function') {
+                this.recordCardMasteryPlay(card.id);
+            }
+        }
         if (team === 'enemy' && this.matchMode === 'online_mp' && card && card.id) {
             if (!Array.isArray(this.currentMatchEnemyDeckIds)) this.currentMatchEnemyDeckIds = [];
             if (!this.currentMatchEnemyDeckIds.includes(card.id) && this.currentMatchEnemyDeckIds.length < 8) {
@@ -2817,6 +2824,12 @@ export function attachBattleMethods(ClashGame) {
 
         if (winner === 'player') {
             sfx.playVictory();
+            if (typeof this.recordCardMasteryWin === 'function') {
+                const playedIds = this._matchPlayedCardIds && this._matchPlayedCardIds.size > 0
+                    ? Array.from(this._matchPlayedCardIds)
+                    : (Array.isArray(this.selectedDeckIds) ? this.selectedDeckIds.filter(Boolean) : []);
+                this.recordCardMasteryWin(playedIds);
+            }
             titleEl.textContent = 'SIEG! 🏆';
             titleEl.className = 'font-clash text-4xl text-amber-400 mb-2';
             if (options.reason === 'disconnect') {

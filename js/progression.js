@@ -102,7 +102,39 @@ export function attachProgressionMethods(ClashGame) {
             </div>
         `;
 
+        const dailyDeals = this.getDailyDeals();
+        const purchased = (this.dailyShopState && Array.isArray(this.dailyShopState.purchasedSlots))
+            ? this.dailyShopState.purchasedSlots
+            : [];
+
+        const renderDealCard = (deal, idx) => {
+            const bought = purchased.includes(idx);
+            const rarCls = deal.rarity ? `rarity-${deal.rarity}` : 'border-emerald-400 bg-gradient-to-b from-emerald-900/70 to-slate-950';
+            const priceLabel = bought
+                ? '✓ GEKAUFT'
+                : (deal.cost === 0 ? 'GRATIS' : `${deal.cost.toLocaleString('de-DE')} 🪙`);
+            const btnCls = bought
+                ? 'bg-slate-700 border-slate-900 text-emerald-300'
+                : (deal.cost === 0 ? 'bg-emerald-500 border-emerald-700 text-white' : 'bg-amber-500 border-amber-700 text-white');
+            return `
+                <div onclick="game.buyDailyDeal(${idx})" class="rounded-2xl border-2 ${rarCls} p-2 flex flex-col items-center text-center cursor-pointer active:scale-95 transition shadow-md relative ${bought ? 'opacity-65' : ''}">
+                    <span class="absolute top-1 right-1 text-[8px] font-black px-1.5 py-0.5 rounded-full bg-black/60 text-amber-200">${deal.qtyLabel}</span>
+                    <div class="text-2xl my-1">${deal.icon}</div>
+                    <div class="font-clash text-[11px] text-white leading-tight truncate w-full">${deal.title}</div>
+                    <div class="w-full py-1 mt-1.5 rounded-lg ${btnCls} font-clash text-[10px] border-b-2">${priceLabel}</div>
+                </div>
+            `;
+        };
+
         container.innerHTML = `
+            <div class="flex items-center justify-between mb-1.5 px-0.5">
+                <span class="text-[10px] font-clash text-sky-300 uppercase tracking-wider">🛒 Tagesangebote (Karten-Shop)</span>
+                <span class="text-[9px] font-bold text-slate-400">Täglich neu</span>
+            </div>
+            <div id="shop-daily-deals-grid" class="grid grid-cols-3 gap-2 mb-3.5">
+                ${dailyDeals.map((d, i) => renderDealCard(d, i)).join('')}
+            </div>
+
             <div class="text-[10px] font-clash text-amber-200 uppercase tracking-wider mb-1.5 px-0.5">🪙 Gold- & Gratis-Truhen</div>
             <div class="grid grid-cols-2 gap-2.5 mb-3">
                 ${goldChests.map(renderGridCard).join('')}
@@ -113,6 +145,106 @@ export function attachProgressionMethods(ClashGame) {
                 ${gemChests.map(renderBannerCard).join('')}
             </div>
         `;
+    },
+
+    getDailyShopDayKey() {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    },
+
+    ensureDailyShopState() {
+        const key = this.getDailyShopDayKey();
+        if (!this.dailyShopState || this.dailyShopState.dayKey !== key) {
+            this.dailyShopState = { dayKey: key, purchasedSlots: [] };
+        }
+        if (!Array.isArray(this.dailyShopState.purchasedSlots)) {
+            this.dailyShopState.purchasedSlots = [];
+        }
+        return this.dailyShopState;
+    },
+
+    getDailyDeals() {
+        const st = this.ensureDailyShopState();
+        // Deterministic daily seed from YYYY-MM-DD
+        let seed = 0;
+        for (let i = 0; i < st.dayKey.length; i++) {
+            seed = ((seed * 31) + st.dayKey.charCodeAt(i)) >>> 0;
+        }
+        const pickFrom = (arr, salt, excludeIds) => {
+            const filtered = arr.filter(c => !excludeIds.has(c.id));
+            const pool = filtered.length ? filtered : arr;
+            const chosen = pool[(seed + salt * 7919) % pool.length];
+            if (chosen) excludeIds.add(chosen.id);
+            return chosen;
+        };
+
+        const used = new Set();
+        const commons = CARD_DEFS.filter(c => c.rarity === 'common');
+        const rares = CARD_DEFS.filter(c => c.rarity === 'rare');
+        const epics = CARD_DEFS.filter(c => c.rarity === 'epic');
+        const legendaries = CARD_DEFS.filter(c => c.rarity === 'legendary');
+
+        const c1 = pickFrom(commons, 1, used);
+        const c2 = pickFrom(commons, 2, used);
+        const r1 = pickFrom(rares, 3, used);
+        const e1 = pickFrom(epics, 4, used);
+        const l1 = pickFrom(legendaries, 5, used);
+
+        const freeMode = seed % 3;
+        const freeDeal = freeMode === 0
+            ? { type: 'gold', title: 'Gratis Gold', icon: '🪙', amount: 350, qtyLabel: '+350', cost: 0, rarity: null }
+            : freeMode === 1
+                ? { type: 'gems', title: 'Gratis Juwelen', icon: '💎', amount: 25, qtyLabel: '+25', cost: 0, rarity: null }
+                : { type: 'card', cardId: c1.id, title: c1.name, icon: c1.icon, amount: 35, qtyLabel: 'x35', cost: 0, rarity: c1.rarity };
+
+        return [
+            freeDeal,
+            { type: 'card', cardId: c1.id, title: c1.name, icon: c1.icon, amount: 60, qtyLabel: 'x60', cost: 480, rarity: c1.rarity },
+            { type: 'card', cardId: c2.id, title: c2.name, icon: c2.icon, amount: 100, qtyLabel: 'x100', cost: 750, rarity: c2.rarity },
+            { type: 'card', cardId: r1.id, title: r1.name, icon: r1.icon, amount: 25, qtyLabel: 'x25', cost: 950, rarity: r1.rarity },
+            { type: 'card', cardId: e1.id, title: e1.name, icon: e1.icon, amount: 8, qtyLabel: 'x8', cost: 1800, rarity: e1.rarity },
+            { type: 'card', cardId: l1.id, title: l1.name, icon: l1.icon, amount: 2, qtyLabel: 'x2', cost: 3800, rarity: l1.rarity }
+        ];
+    },
+
+    buyDailyDeal(slotIdx) {
+        const st = this.ensureDailyShopState();
+        const deals = this.getDailyDeals();
+        const deal = deals[slotIdx];
+        if (!deal) return false;
+
+        if (st.purchasedSlots.includes(slotIdx)) {
+            sfx.playError();
+            this.showToast('Dieses Tagesangebot hast du heute schon gekauft! ✅');
+            return false;
+        }
+        if (deal.cost > 0 && this.gold < deal.cost) {
+            sfx.playError();
+            this.showToast(`Nicht genug Gold (${deal.cost.toLocaleString('de-DE')} 🪙 benötigt)!`);
+            return false;
+        }
+
+        if (deal.cost > 0) this.gold -= deal.cost;
+        st.purchasedSlots.push(slotIdx);
+
+        if (deal.type === 'gold') {
+            this.gold += deal.amount;
+            this.showToast(`+${deal.amount} Gold aus den Tagesangeboten! 🪙`);
+        } else if (deal.type === 'gems') {
+            this.gems += deal.amount;
+            this.showToast(`+${deal.amount} Juwelen aus den Tagesangeboten! 💎`);
+        } else if (deal.type === 'card' && deal.cardId) {
+            const prog = this.getCardProg(deal.cardId);
+            prog.count += deal.amount;
+            this.showToast(`+${deal.amount}x ${deal.title} gekauft! ${deal.icon}`);
+            this.renderLobbyDeckBuilder();
+        }
+
+        sfx.playTowerDestroy();
+        this.renderShopTab();
+        this.updateLobbyUI();
+        if (typeof window.saveGameData === 'function') window.saveGameData();
+        return true;
     },
 
     openChestSlot(idx) {
@@ -1054,7 +1186,119 @@ export function attachProgressionMethods(ClashGame) {
             useBtn.className = 'py-2.5 px-3 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 hover:from-sky-300 hover:to-blue-500 border-b-4 border-blue-800 font-clash text-sm text-white flex flex-col items-center justify-center cursor-pointer active:translate-y-0.5 transition';
         }
 
+        this.renderCardMasteryBox(cardId);
         document.getElementById('card-detail-modal').classList.remove('hidden');
+    },
+
+    getCardMasteryTiers() {
+        return [
+            { tier: 1, badge: '🥉', title: 'Bronze-Meister', playsReq: 5, winsReq: 0, gold: 500, gems: 0, rewardText: '+500 🪙' },
+            { tier: 2, badge: '🥈', title: 'Silber-Meister', playsReq: 15, winsReq: 3, gold: 0, gems: 50, rewardText: '+50 💎' },
+            { tier: 3, badge: '🥇', title: 'Gold-Meister', playsReq: 35, winsReq: 10, gold: 1500, gems: 150, rewardText: '+1.500 🪙 & +150 💎' }
+        ];
+    },
+
+    getCardMastery(cardId) {
+        if (!this.cardMastery || typeof this.cardMastery !== 'object') {
+            this.cardMastery = {};
+        }
+        if (!this.cardMastery[cardId]) {
+            this.cardMastery[cardId] = { plays: 0, wins: 0, claimedTier: 0 };
+        }
+        return this.cardMastery[cardId];
+    },
+
+    recordCardMasteryPlay(cardId) {
+        if (!cardId) return;
+        const m = this.getCardMastery(cardId);
+        m.plays = (m.plays || 0) + 1;
+    },
+
+    recordCardMasteryWin(cardIds = []) {
+        const unique = new Set(Array.isArray(cardIds) ? cardIds : []);
+        for (const id of unique) {
+            if (!id) continue;
+            const m = this.getCardMastery(id);
+            m.wins = (m.wins || 0) + 1;
+        }
+    },
+
+    renderCardMasteryBox(cardId) {
+        const box = document.getElementById('cd-mastery-box');
+        if (!box) return;
+        const m = this.getCardMastery(cardId);
+        const tiers = this.getCardMasteryTiers();
+        const nextTier = tiers.find(t => t.tier === (m.claimedTier || 0) + 1) || null;
+
+        if (!nextTier) {
+            box.innerHTML = `
+                <div class="rounded-2xl bg-gradient-to-r from-amber-900/70 via-yellow-800/50 to-amber-900/70 border border-yellow-300/70 px-3 py-2 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">🥇</span>
+                        <div>
+                            <div class="font-clash text-xs text-yellow-200">KARTEN-MEISTERUNG MAX!</div>
+                            <div class="text-[10px] font-bold text-amber-100">${m.plays}× gespielt • ${m.wins} Siege</div>
+                        </div>
+                    </div>
+                    <span class="px-2 py-1 rounded-lg bg-emerald-600/80 font-clash text-[10px] text-white">✓ MAX</span>
+                </div>
+            `;
+            return;
+        }
+
+        const playsPct = Math.min(1, (m.plays || 0) / nextTier.playsReq);
+        const winsPct = nextTier.winsReq > 0 ? Math.min(1, (m.wins || 0) / nextTier.winsReq) : 1;
+        const overallPct = Math.round(((playsPct + winsPct) / 2) * 100);
+        const ready = (m.plays || 0) >= nextTier.playsReq && (m.wins || 0) >= nextTier.winsReq;
+
+        box.innerHTML = `
+            <div class="rounded-2xl bg-slate-900/90 border ${ready ? 'border-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.3)]' : 'border-purple-400/40'} p-2.5 flex flex-col gap-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-base">${nextTier.badge}</span>
+                        <span class="font-clash text-xs text-purple-200">MEISTERUNG • ${nextTier.title}</span>
+                    </div>
+                    <span class="text-[10px] font-black text-amber-300">${nextTier.rewardText}</span>
+                </div>
+                <div class="flex items-center justify-between text-[10px] font-bold text-slate-300">
+                    <span>Gespielt: ${Math.min(m.plays || 0, nextTier.playsReq)}/${nextTier.playsReq}${nextTier.winsReq > 0 ? ` • Siege: ${Math.min(m.wins || 0, nextTier.winsReq)}/${nextTier.winsReq}` : ''}</span>
+                    <span>${overallPct}%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-white/10">
+                    <div class="h-full ${ready ? 'bg-gradient-to-r from-emerald-400 to-amber-300' : 'bg-gradient-to-r from-purple-500 to-sky-400'}" style="width:${overallPct}%"></div>
+                </div>
+                ${ready ? `
+                    <button type="button" onclick="game.claimCardMasteryReward('${cardId}')" class="w-full py-1.5 mt-0.5 rounded-xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-300 hover:to-green-500 border-b-2 border-green-800 font-clash text-xs text-white cursor-pointer animate-pulse">
+                        MEISTERUNG ABHOLEN (${nextTier.rewardText}) 🎁
+                    </button>
+                ` : ''}
+            </div>
+        `;
+    },
+
+    claimCardMasteryReward(cardId) {
+        const m = this.getCardMastery(cardId);
+        const tiers = this.getCardMasteryTiers();
+        const nextTier = tiers.find(t => t.tier === (m.claimedTier || 0) + 1);
+        if (!nextTier) return false;
+        if ((m.plays || 0) < nextTier.playsReq || (m.wins || 0) < nextTier.winsReq) {
+            sfx.playError();
+            return false;
+        }
+
+        m.claimedTier = nextTier.tier;
+        if (nextTier.gold > 0) this.gold += nextTier.gold;
+        if (nextTier.gems > 0) this.gems += nextTier.gems;
+        this.kingXp += nextTier.tier * 20;
+
+        sfx.playTowerDestroy();
+        const card = CARD_DEFS.find(c => c.id === cardId);
+        this.showToast(`${nextTier.badge} ${card ? card.name : 'Karte'} ${nextTier.title}: ${nextTier.rewardText}! 🎉`);
+        this.renderCardMasteryBox(cardId);
+        this.renderLobbyDeckBuilder();
+        this.updateLobbyUI();
+        if (typeof window.saveGameData === 'function') window.saveGameData();
+        return true;
     },
 
     closeCardDetail() {

@@ -93,6 +93,12 @@ export function setupCloudAndMultiplayer() {
         if (data.eventState && typeof data.eventState === 'object') {
             window.game.eventState = data.eventState;
         }
+        if (data.dailyShopState && typeof data.dailyShopState === 'object') {
+            window.game.dailyShopState = data.dailyShopState;
+        }
+        if (data.cardMastery && typeof data.cardMastery === 'object') {
+            window.game.cardMastery = data.cardMastery;
+        }
         if (Array.isArray(data.battleLog)) {
             window.game.battleLog = data.battleLog.slice(0, 30);
         }
@@ -126,6 +132,8 @@ export function setupCloudAndMultiplayer() {
         deckSlots: Array.isArray(window.game.deckSlots) ? window.game.deckSlots : null,
         selectedDeckIds: window.game.selectedDeckIds,
         cardProgress: window.game.cardProgress,
+        cardMastery: window.game.cardMastery || {},
+        dailyShopState: window.game.dailyShopState || null,
         clanName: window.game.clanName,
         clanDesc: window.game.clanDesc,
         clanMembers: window.game.clanMembers,

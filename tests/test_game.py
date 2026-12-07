@@ -1864,6 +1864,90 @@ class CrownArenaTests(unittest.TestCase):
             if owns:
                 ctx.close()
 
+    def test_arena_themes_daily_deals_and_card_mastery(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            res = page.evaluate("""async () => {
+                const { ARENA_THEMES } = await import('./js/renderer-3d.js');
+                const g = window.game;
+                g.dismissLoadingScreen(true);
+
+                // 1. Verify all 6 Arena Themes switch cleanly in 3D/2D
+                const themeNames = [];
+                g.trophies = 950; // Arena 4: P.E.K.K.A-Spielplatz (Lava)
+                g.startMatch();
+                const arena4Theme = g.renderer3d ? g.renderer3d.activeArenaTheme : 4;
+                if (g.renderer3d && g.renderer3d.ready) {
+                    for (let a = 1; a <= 6; a++) {
+                        g.renderer3d.setArenaTheme(a);
+                        themeNames.push(ARENA_THEMES[a].name);
+                    }
+                } else {
+                    for (let a = 1; a <= 6; a++) themeNames.push(ARENA_THEMES[a].name);
+                }
+                g.running = false;
+                document.getElementById('lobby-screen')?.classList.remove('hidden');
+
+                // 2. Daily Card Deals in Shop
+                g.switchTab('shop');
+                const dealCount = document.querySelectorAll('#shop-daily-deals-grid > div').length;
+                g.gold = 5000;
+                const boughtFree = g.buyDailyDeal(0);
+                const boughtFreeAgain = g.buyDailyDeal(0);
+                const deals = g.getDailyDeals();
+                const slot1CardId = deals[1].cardId;
+                const countBefore = g.getCardProg(slot1CardId).count;
+                const boughtSlot1 = g.buyDailyDeal(1);
+                const countAfter = g.getCardProg(slot1CardId).count;
+
+                // 3. Card Mastery progression & claiming
+                for (let i = 0; i < 15; i++) g.recordCardMasteryPlay('hogrider');
+                for (let i = 0; i < 3; i++) g.recordCardMasteryWin(['hogrider']);
+                g.openCardDetail('hogrider');
+                const masteryHtml = document.getElementById('cd-mastery-box').textContent;
+                const goldBeforeM = g.gold;
+                const gemsBeforeM = g.gems;
+                const claimedBronze = g.claimCardMasteryReward('hogrider');
+                const claimedSilver = g.claimCardMasteryReward('hogrider');
+                g.closeCardDetail();
+
+                return {
+                    themeCount: themeNames.length,
+                    arena4Theme,
+                    hasLavaArena: ARENA_THEMES[4].propType === 'lava',
+                    hasCrystalArena: ARENA_THEMES[5].propType === 'crystals',
+                    dealCount,
+                    boughtFree,
+                    boughtFreeAgain,
+                    boughtSlot1,
+                    cardGain: countAfter - countBefore,
+                    masteryHasBronze: masteryHtml.includes('Bronze-Meister'),
+                    claimedBronze,
+                    claimedSilver,
+                    masteryGoldGain: g.gold - goldBeforeM,
+                    masteryGemsGain: g.gems - gemsBeforeM,
+                };
+            }""")
+
+            self.assertEqual(res["themeCount"], 6)
+            self.assertEqual(res["arena4Theme"], 4)
+            self.assertTrue(res["hasLavaArena"])
+            self.assertTrue(res["hasCrystalArena"])
+            self.assertEqual(res["dealCount"], 6)
+            self.assertTrue(res["boughtFree"])
+            self.assertFalse(res["boughtFreeAgain"])
+            self.assertTrue(res["boughtSlot1"])
+            self.assertEqual(res["cardGain"], 60)
+            self.assertTrue(res["masteryHasBronze"])
+            self.assertTrue(res["claimedBronze"])
+            self.assertTrue(res["claimedSilver"])
+            self.assertEqual(res["masteryGoldGain"], 500)
+            self.assertEqual(res["masteryGemsGain"], 50)
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()

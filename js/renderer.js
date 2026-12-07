@@ -1,4 +1,5 @@
 import { GRID_W, GRID_H, RIVER_Y, BRIDGE_LEFT_X, BRIDGE_RIGHT_X } from './cards.js';
+import { ARENA_THEMES } from './renderer-3d.js';
 
 export function attachRendererMethods(ClashGame) {
     Object.assign(ClashGame.prototype, {
@@ -23,11 +24,13 @@ export function attachRendererMethods(ClashGame) {
 
         const arenaW = GRID_W * ts;
         const arenaH = GRID_H * ts;
+        const arenaNum = Math.min(6, Math.max(1, 1 + Math.floor((this.trophies || 0) / 300)));
+        const theme = ARENA_THEMES[arenaNum] || ARENA_THEMES[1];
 
-        // 1. Arena Grass Checkerboard Stripes
+        // 1. Themed Arena Checkerboard Floor
         for (let r = 0; r < GRID_H; r++) {
             for (let c = 0; c < GRID_W; c++) {
-                ctx.fillStyle = (r + c) % 2 === 0 ? '#559e3e' : '#4d9338';
+                ctx.fillStyle = (r + c) % 2 === 0 ? theme.grassA : theme.grassB;
                 ctx.fillRect(c * ts, r * ts, ts + 0.5, ts + 0.5);
             }
         }
@@ -37,17 +40,19 @@ export function attachRendererMethods(ClashGame) {
         ctx.lineWidth = 2;
         ctx.strokeRect(1, 1, arenaW - 2, arenaH - 2);
 
-        ctx.fillStyle = 'rgba(217, 179, 124, 0.35)';
+        ctx.fillStyle = theme.pathColor;
+        ctx.globalAlpha = 0.42;
         ctx.fillRect((BRIDGE_LEFT_X - 0.85) * ts, 5.5 * ts, 1.7 * ts, 21 * ts);
         ctx.fillRect((BRIDGE_RIGHT_X - 0.85) * ts, 5.5 * ts, 1.7 * ts, 21 * ts);
+        ctx.globalAlpha = 1;
 
-        // 2. Animated River & 3D Wooden Bridges
+        // 2. Animated Themed River / Lava / Arcane Moat & Bridges
         const riverTop = (RIVER_Y - 1.0) * ts;
         const riverH = 2.0 * ts;
         const riverGrad = ctx.createLinearGradient(0, riverTop, 0, riverTop + riverH);
-        riverGrad.addColorStop(0, '#0284c7');
-        riverGrad.addColorStop(0.5, '#38bdf8');
-        riverGrad.addColorStop(1, '#0369a1');
+        riverGrad.addColorStop(0, theme.river2d[0]);
+        riverGrad.addColorStop(0.5, theme.river2d[1]);
+        riverGrad.addColorStop(1, theme.river2d[2]);
         ctx.fillStyle = riverGrad;
         ctx.fillRect(0, riverTop, arenaW, riverH);
 
@@ -68,7 +73,7 @@ export function attachRendererMethods(ClashGame) {
             const h = 2.4 * ts;
             ctx.fillStyle = 'rgba(0,0,0,0.35)';
             ctx.fillRect(left + 3, top + 4, w, h);
-            ctx.fillStyle = '#92400e';
+            ctx.fillStyle = theme.bridge2d;
             ctx.fillRect(left, top, w, h);
             ctx.strokeStyle = '#451a03';
             ctx.lineWidth = 2;

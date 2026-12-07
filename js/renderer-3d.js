@@ -2,6 +2,184 @@
 import { GRID_W, GRID_H, RIVER_Y, BRIDGE_LEFT_X, BRIDGE_RIGHT_X } from './cards.js';
 import { buildTower3D, buildBuilding3D, buildTroop3D, buildProjectile3D, getMat, parseHexColor } from './models-3d.js';
 
+// --- 6 UNIQUE 3D ARENA THEMES (Arenas 1–6) ---
+export const ARENA_THEMES = {
+    1: {
+        id: 1,
+        name: 'Koboldstadion',
+        skyColor: 0x111f36,
+        fogColor: 0x111f36,
+        hemiSky: 0xa8c5e8,
+        hemiGround: 0x1b3016,
+        sunColor: 0xffe8c6,
+        rimColor: 0x4f86c6,
+        outerFloor: 0x1b331d,
+        grassA: '#417b2f',
+        grassB: '#386d28',
+        pathColor: '#9c8660',
+        pathLine: 'rgba(65, 48, 28, 0.35)',
+        riverBed: 0x082f49,
+        waterColor: 0x0284c7,
+        waterEmissive: 0x075985,
+        waterEmissiveIntensity: 0.22,
+        river2d: ['#0284c7', '#38bdf8', '#0369a1'],
+        bankColor: 0x64748b,
+        plankColor: 0x92400e,
+        railColor: 0x5c2808,
+        bridge2d: '#92400e',
+        wallColor: 0x64748b,
+        wallCap: 0x94a3b8,
+        flameColor: 0xfef08a,
+        flameEmissive: 0xf97316,
+        propType: 'torches'
+    },
+    2: {
+        id: 2,
+        name: 'Knochengrube',
+        skyColor: 0x2b1d12,
+        fogColor: 0x2b1d12,
+        hemiSky: 0xfde68a,
+        hemiGround: 0x451a03,
+        sunColor: 0xffedd5,
+        rimColor: 0xd97706,
+        outerFloor: 0x4a321d,
+        grassA: '#c29b61',
+        grassB: '#b0884f',
+        pathColor: '#dfd3bc',
+        pathLine: 'rgba(92, 69, 41, 0.36)',
+        riverBed: 0x3b2314,
+        waterColor: 0x0d9488,
+        waterEmissive: 0x115e59,
+        waterEmissiveIntensity: 0.26,
+        river2d: ['#0f766e', '#2dd4bf', '#115e59'],
+        bankColor: 0xa89274,
+        plankColor: 0xd6cfc2,
+        railColor: 0x8c7b65,
+        bridge2d: '#b8a890',
+        wallColor: 0x8b6b4a,
+        wallCap: 0xd6cbb8,
+        flameColor: 0xfef3c7,
+        flameEmissive: 0xea580c,
+        propType: 'bones'
+    },
+    3: {
+        id: 3,
+        name: 'Barbarenschüssel',
+        skyColor: 0x1f2419,
+        fogColor: 0x1f2419,
+        hemiSky: 0xfef08a,
+        hemiGround: 0x2a3614,
+        sunColor: 0xffe4b5,
+        rimColor: 0xf59e0b,
+        outerFloor: 0x2e2a1b,
+        grassA: '#6c8a30',
+        grassB: '#5c7826',
+        pathColor: '#b59457',
+        pathLine: 'rgba(72, 52, 20, 0.38)',
+        riverBed: 0x0c4a6e,
+        waterColor: 0x0369a1,
+        waterEmissive: 0x0284c7,
+        waterEmissiveIntensity: 0.24,
+        river2d: ['#0369a1', '#38bdf8', '#075985'],
+        bankColor: 0x92704a,
+        plankColor: 0xb45309,
+        railColor: 0x78350f,
+        bridge2d: '#b45309',
+        wallColor: 0x856845,
+        wallCap: 0xd4a359,
+        flameColor: 0xfde047,
+        flameEmissive: 0xdc2626,
+        propType: 'banners'
+    },
+    4: {
+        id: 4,
+        name: 'P.E.K.K.A-Spielplatz',
+        skyColor: 0x1c0b12,
+        fogColor: 0x1c0b12,
+        hemiSky: 0xfb923c,
+        hemiGround: 0x2b0a0a,
+        sunColor: 0xffba85,
+        rimColor: 0xef4444,
+        outerFloor: 0x1f1116,
+        grassA: '#3d2c33',
+        grassB: '#302128',
+        pathColor: '#5c4b51',
+        pathLine: 'rgba(249, 115, 22, 0.25)',
+        riverBed: 0x7c2d12,
+        waterColor: 0xea580c,
+        waterEmissive: 0xf97316,
+        waterEmissiveIntensity: 1.35,
+        river2d: ['#dc2626', '#fb923c', '#b91c1c'],
+        bankColor: 0x292524,
+        plankColor: 0x44403c,
+        railColor: 0x1c1917,
+        bridge2d: '#57534e',
+        wallColor: 0x27272a,
+        wallCap: 0x52525b,
+        flameColor: 0xfef08a,
+        flameEmissive: 0xef4444,
+        propType: 'lava'
+    },
+    5: {
+        id: 5,
+        name: 'Zaubertal',
+        skyColor: 0x150e2e,
+        fogColor: 0x150e2e,
+        hemiSky: 0xd8b4fe,
+        hemiGround: 0x1e1b4b,
+        sunColor: 0xe9d5ff,
+        rimColor: 0xa855f7,
+        outerFloor: 0x1c1638,
+        grassA: '#3b3970',
+        grassB: '#302e5e',
+        pathColor: '#7a73a8',
+        pathLine: 'rgba(216, 180, 254, 0.28)',
+        riverBed: 0x3b0764,
+        waterColor: 0x9333ea,
+        waterEmissive: 0xc084fc,
+        waterEmissiveIntensity: 0.95,
+        river2d: ['#7e22ce', '#c084fc', '#6b21a8'],
+        bankColor: 0x4c1d95,
+        plankColor: 0x6d28d9,
+        railColor: 0x3b0764,
+        bridge2d: '#6d28d9',
+        wallColor: 0x3730a3,
+        wallCap: 0x818cf8,
+        flameColor: 0xf5d0fe,
+        flameEmissive: 0xc026d3,
+        propType: 'crystals'
+    },
+    6: {
+        id: 6,
+        name: 'Königliche Arena',
+        skyColor: 0x0f1f3d,
+        fogColor: 0x0f1f3d,
+        hemiSky: 0xe0f2fe,
+        hemiGround: 0x143324,
+        sunColor: 0xfff7ed,
+        rimColor: 0xfbbf24,
+        outerFloor: 0x162d22,
+        grassA: '#2f7d4f',
+        grassB: '#266b43',
+        pathColor: '#e2e8f0',
+        pathLine: 'rgba(217, 119, 6, 0.42)',
+        riverBed: 0x0c4a6e,
+        waterColor: 0x0ea5e9,
+        waterEmissive: 0x38bdf8,
+        waterEmissiveIntensity: 0.35,
+        river2d: ['#0284c7', '#7dd3fc', '#0369a1'],
+        bankColor: 0xcbd5e1,
+        plankColor: 0xd97706,
+        railColor: 0xfbbf24,
+        bridge2d: '#d97706',
+        wallColor: 0xcbd5e1,
+        wallCap: 0xfbbf24,
+        flameColor: 0xbae6fd,
+        flameEmissive: 0x38bdf8,
+        propType: 'royal'
+    }
+};
+
 export class Arena3DRenderer {
     constructor(canvasEl) {
         this.canvas = canvasEl;
@@ -15,8 +193,15 @@ export class Arena3DRenderer {
         this.raycaster = null;
         this.groundPlane = null;
 
+        this.arenaEnvGroup = null;
+        this.arenaGrassTex = null;
+        this.activeArenaTheme = null;
+        this.hemiLight = null;
+        this.sunLight = null;
+        this.rimLight = null;
         this.waterMesh = null;
         this.torches = [];
+        this.floatingProps = [];
 
         this.towerMeshes = new Map();
         this.unitMeshes = new Map();
@@ -63,7 +248,7 @@ export class Arena3DRenderer {
             this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
             this._setupLighting();
-            this._buildArenaEnvironment();
+            this.setArenaTheme(1);
 
             this.dynamicFxGroup = new THREE.Group();
             this.scene.add(this.dynamicFxGroup);
@@ -77,6 +262,7 @@ export class Arena3DRenderer {
 
     dispose() {
         try {
+            if (this.arenaGrassTex) this.arenaGrassTex.dispose();
             if (this.renderer) {
                 this.renderer.dispose();
                 this.renderer.forceContextLoss();
@@ -88,11 +274,9 @@ export class Arena3DRenderer {
     _setupLighting() {
         const THREE = window.THREE;
 
-        // Balanced royal twilight sky + deep grass bounce (matches rich 2D contrast without washing out)
-        const hemi = new THREE.HemisphereLight(0xa8c5e8, 0x1b3016, 0.48);
-        this.scene.add(hemi);
+        this.hemiLight = new THREE.HemisphereLight(0xa8c5e8, 0x1b3016, 0.48);
+        this.scene.add(this.hemiLight);
 
-        // Warm directional sunlight casting crisp 3D shadows across the arena
         const sun = new THREE.DirectionalLight(0xffe8c6, 0.88);
         sun.position.set(22, 34, 24);
         sun.castShadow = true;
@@ -109,14 +293,44 @@ export class Arena3DRenderer {
         sun.target.position.set(GRID_W / 2, 0, GRID_H / 2);
         this.scene.add(sun);
         this.scene.add(sun.target);
+        this.sunLight = sun;
 
-        // Subtle cool rim light from opposite side for metallic armor edges
-        const rim = new THREE.DirectionalLight(0x4f86c6, 0.24);
-        rim.position.set(-10, 18, 4);
-        this.scene.add(rim);
+        this.rimLight = new THREE.DirectionalLight(0x4f86c6, 0.24);
+        this.rimLight.position.set(-10, 18, 4);
+        this.scene.add(this.rimLight);
     }
 
-    _createArenaGrassTexture() {
+    setArenaTheme(arenaNum) {
+        const num = Math.min(6, Math.max(1, Number(arenaNum) || 1));
+        if (this.activeArenaTheme === num && this.arenaEnvGroup) return;
+        this.activeArenaTheme = num;
+        const theme = ARENA_THEMES[num] || ARENA_THEMES[1];
+        const THREE = window.THREE;
+        if (!THREE || !this.scene) return;
+
+        // Update sky, fog & lighting tints
+        this.scene.background = new THREE.Color(theme.skyColor);
+        this.scene.fog = new THREE.Fog(theme.fogColor, 46, 82);
+        if (this.hemiLight) {
+            this.hemiLight.color.setHex(theme.hemiSky);
+            this.hemiLight.groundColor.setHex(theme.hemiGround);
+        }
+        if (this.sunLight) this.sunLight.color.setHex(theme.sunColor);
+        if (this.rimLight) this.rimLight.color.setHex(theme.rimColor);
+
+        if (this.arenaEnvGroup) {
+            this.scene.remove(this.arenaEnvGroup);
+            this.arenaEnvGroup = null;
+        }
+        if (this.arenaGrassTex) {
+            try { this.arenaGrassTex.dispose(); } catch (e) {}
+            this.arenaGrassTex = null;
+        }
+
+        this._buildArenaEnvironment(theme);
+    }
+
+    _createArenaGrassTexture(theme) {
         const THREE = window.THREE;
         const c = document.createElement('canvas');
         c.width = 512;
@@ -126,26 +340,22 @@ export class Arena3DRenderer {
         const tw = c.width / GRID_W;
         const th = c.height / GRID_H;
 
-        // Rich 2D-matched emerald checkerboard turf with subtle organic grass grain
         for (let gx = 0; gx < GRID_W; gx++) {
             for (let gy = 0; gy < GRID_H; gy++) {
                 const alt = (gx + gy) % 2 === 0;
-                ctx.fillStyle = alt ? '#417b2f' : '#386d28';
+                ctx.fillStyle = alt ? theme.grassA : theme.grassB;
                 ctx.fillRect(gx * tw, gy * th, tw + 0.5, th + 0.5);
-                // Subtle tuft speckles
-                ctx.fillStyle = alt ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.05)';
+                ctx.fillStyle = alt ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.05)';
                 ctx.fillRect(gx * tw + 4, gy * th + 6, 4, 2);
                 ctx.fillRect(gx * tw + tw * 0.55, gy * th + th * 0.6, 5, 2);
             }
         }
 
-        // Cobblestone royal lane paths connecting King, Princesses & Bridges!
         const drawPath = (x, y, w, h) => {
             const px = x * tw, py = y * th, pw = w * tw, ph = h * th;
-            ctx.fillStyle = '#9c8660';
+            ctx.fillStyle = theme.pathColor;
             ctx.fillRect(px, py, pw, ph);
-            // Individual cobblestone flagstone seams
-            ctx.strokeStyle = 'rgba(65, 48, 28, 0.35)';
+            ctx.strokeStyle = theme.pathLine;
             ctx.lineWidth = 1.5;
             for (let sy = py; sy < py + ph; sy += 16) {
                 ctx.beginPath();
@@ -153,7 +363,7 @@ export class Arena3DRenderer {
                 ctx.lineTo(px + pw, sy);
                 ctx.stroke();
             }
-            ctx.strokeStyle = 'rgba(55, 40, 22, 0.45)';
+            ctx.strokeStyle = theme.pathLine;
             ctx.lineWidth = 2;
             ctx.strokeRect(px, py, pw, ph);
         };
@@ -167,25 +377,27 @@ export class Arena3DRenderer {
         const tex = new THREE.CanvasTexture(c);
         if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
         tex.anisotropy = 4;
+        this.arenaGrassTex = tex;
         return tex;
     }
 
-    _buildArenaEnvironment() {
+    _buildArenaEnvironment(theme = ARENA_THEMES[1]) {
         const THREE = window.THREE;
         const env = new THREE.Group();
+        this.arenaEnvGroup = env;
         this.scene.add(env);
 
-        // Outer dark castle courtyard floor
+        // Outer themed courtyard floor
         const outerFloor = new THREE.Mesh(
             new THREE.PlaneGeometry(70, 90),
-            getMat(0x1b331d, { roughness: 0.96 })
+            getMat(theme.outerFloor, { roughness: 0.96 })
         );
         outerFloor.rotation.x = -Math.PI / 2;
         outerFloor.position.set(GRID_W / 2, -0.55, GRID_H / 2);
         env.add(outerFloor);
 
-        // Textured royal arena grass & cobblestone turf
-        const grassTex = this._createArenaGrassTexture();
+        // Textured arena floor & lane paths
+        const grassTex = this._createArenaGrassTexture(theme);
         const grassMat = new THREE.MeshStandardMaterial({
             map: grassTex,
             roughness: 0.92,
@@ -197,24 +409,31 @@ export class Arena3DRenderer {
         turf.receiveShadow = true;
         env.add(turf);
 
-        // Sunken Deep Shimmering 3D River!
+        // Sunken Deep Shimmering River / Lava / Arcane Moat!
         const riverBed = new THREE.Mesh(
             new THREE.BoxGeometry(GRID_W + 0.4, 0.12, 2.2),
-            getMat(0x082f49, { roughness: 0.92 })
+            getMat(theme.riverBed, { roughness: 0.92 })
         );
         riverBed.position.set(GRID_W / 2, -0.02, RIVER_Y);
         env.add(riverBed);
 
         this.waterMesh = new THREE.Mesh(
             new THREE.BoxGeometry(GRID_W + 0.2, 0.14, 1.92),
-            getMat(0x0284c7, { roughness: 0.22, metalness: 0.28, emissive: 0x075985, emissiveIntensity: 0.22, transparent: true, opacity: 0.9 })
+            getMat(theme.waterColor, {
+                roughness: theme.propType === 'lava' ? 0.35 : 0.22,
+                metalness: theme.propType === 'lava' ? 0.1 : 0.28,
+                emissive: theme.waterEmissive,
+                emissiveIntensity: theme.waterEmissiveIntensity,
+                transparent: theme.propType !== 'lava',
+                opacity: theme.propType === 'lava' ? 1.0 : 0.9
+            })
         );
         this.waterMesh.position.set(GRID_W / 2, 0.02, RIVER_Y);
         this.waterMesh.receiveShadow = true;
         env.add(this.waterMesh);
 
-        // Textured stone riverbanks
-        const bankMat = getMat(0x64748b, { roughness: 0.9, tex: 'stone', bumpScale: 0.08 });
+        // Textured riverbanks
+        const bankMat = getMat(theme.bankColor, { roughness: 0.9, tex: 'stone', bumpScale: 0.08 });
         for (const zOff of [-1.05, 1.05]) {
             const bank = new THREE.Mesh(new THREE.BoxGeometry(GRID_W + 0.4, 0.22, 0.24), bankMat);
             bank.position.set(GRID_W / 2, 0.05, RIVER_Y + zOff);
@@ -222,9 +441,9 @@ export class Arena3DRenderer {
             env.add(bank);
         }
 
-        // Two Detailed Textured Oak 3D Arch Bridges!
-        const plankMat = getMat(0x92400e, { roughness: 0.85, tex: 'wood', bumpScale: 0.08 });
-        const railMat = getMat(0x5c2808, { roughness: 0.88, tex: 'wood', bumpScale: 0.07 });
+        // Two Detailed Themed 3D Arch Bridges!
+        const plankMat = getMat(theme.plankColor, { roughness: 0.85, tex: 'wood', bumpScale: 0.08 });
+        const railMat = getMat(theme.railColor, { roughness: 0.88, tex: 'wood', bumpScale: 0.07 });
         for (const bx of [BRIDGE_LEFT_X, BRIDGE_RIGHT_X]) {
             const bridge = new THREE.Group();
             bridge.position.set(bx, 0.12, RIVER_Y);
@@ -250,9 +469,9 @@ export class Arena3DRenderer {
             env.add(bridge);
         }
 
-        // Textured Medieval Stone Perimeter Walls around the Arena
-        const wallMat = getMat(0x64748b, { roughness: 0.92, tex: 'stone', bumpScale: 0.09 });
-        const wallCap = getMat(0x94a3b8, { roughness: 0.85, tex: 'stone', bumpScale: 0.07 });
+        // Perimeter Walls around the Arena
+        const wallMat = getMat(theme.wallColor, { roughness: 0.92, tex: 'stone', bumpScale: 0.09 });
+        const wallCap = getMat(theme.wallCap, { roughness: 0.82, tex: 'stone', bumpScale: 0.07 });
         const addWall = (x, z, w, d, h = 1.1) => {
             const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
             m.position.set(x, h / 2 - 0.1, z);
@@ -268,20 +487,58 @@ export class Arena3DRenderer {
         addWall(GRID_W / 2, -0.55, GRID_W + 1.8, 0.9, 1.35);
         addWall(GRID_W / 2, GRID_H + 0.55, GRID_W + 1.8, 0.9, 0.85);
 
-        // Corner Castle Pillars + Flickering 3D Glowing Torches!
+        // Corner Pillars + Signature Arena 3D Props!
         this.torches = [];
-        for (const [tx, tz] of [[-0.55, -0.55], [GRID_W + 0.55, -0.55], [-0.55, GRID_H + 0.55], [GRID_W + 0.55, GRID_H + 0.55]]) {
+        this.floatingProps = [];
+        const corners = [[-0.55, -0.55], [GRID_W + 0.55, -0.55], [-0.55, GRID_H + 0.55], [GRID_W + 0.55, GRID_H + 0.55]];
+        for (const [tx, tz] of corners) {
             const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.2, 1.42), wallCap);
             pillar.position.set(tx, 1.0, tz);
             pillar.castShadow = true;
             env.add(pillar);
-            const flame = new THREE.Mesh(
-                new THREE.ConeGeometry(0.32, 0.85, 7),
-                getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 1.8 })
-            );
-            flame.position.set(tx, 2.55, tz);
-            env.add(flame);
-            this.torches.push(flame);
+
+            if (theme.propType === 'crystals') {
+                // Floating glowing purple arcane crystals in Zaubertal!
+                const crystal = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.62, 0),
+                    getMat(0xe879f9, { emissive: 0xa855f7, emissiveIntensity: 1.8, roughness: 0.2 })
+                );
+                crystal.position.set(tx, 2.9, tz);
+                env.add(crystal);
+                this.floatingProps.push({ mesh: crystal, baseY: 2.9 });
+            } else if (theme.propType === 'bones') {
+                // Giant ancient bone spikes in Knochengrube!
+                const bone = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.38, 1.4, 6),
+                    getMat(0xf5f5f4, { roughness: 0.75 })
+                );
+                bone.position.set(tx, 2.6, tz);
+                bone.rotation.z = tx < GRID_W / 2 ? -0.35 : 0.35;
+                env.add(bone);
+            } else if (theme.propType === 'royal') {
+                // Royal golden crown spire + glowing blue torch in Königliche Arena!
+                const crown = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.52, 0.42, 0.45, 8),
+                    getMat(0xfbbf24, { metalness: 0.75, roughness: 0.25, emissive: 0xb45309, emissiveIntensity: 0.4 })
+                );
+                crown.position.set(tx, 2.35, tz);
+                env.add(crown);
+                const flame = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.3, 0.82, 7),
+                    getMat(theme.flameColor, { emissive: theme.flameEmissive, emissiveIntensity: 1.8 })
+                );
+                flame.position.set(tx, 2.9, tz);
+                env.add(flame);
+                this.torches.push(flame);
+            } else {
+                const flame = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.34, 0.9, 7),
+                    getMat(theme.flameColor, { emissive: theme.flameEmissive, emissiveIntensity: theme.propType === 'lava' ? 2.4 : 1.8 })
+                );
+                flame.position.set(tx, 2.55, tz);
+                env.add(flame);
+                this.torches.push(flame);
+            }
         }
     }
 
@@ -365,7 +622,12 @@ export class Arena3DRenderer {
         const THREE = window.THREE;
         const nowSec = performance.now() / 1000;
 
-        // Animate shimmering water & flickering corner torches
+        const arenaNum = Math.min(6, Math.max(1, 1 + Math.floor(((game && game.trophies) || 0) / 300)));
+        if (this.activeArenaTheme !== arenaNum) {
+            this.setArenaTheme(arenaNum);
+        }
+
+        // Animate shimmering water/lava, flickering corner torches & floating arcane crystals
         if (this.waterMesh) {
             this.waterMesh.position.y = 0.02 + Math.sin(nowSec * 3.0) * 0.025;
         }
@@ -373,6 +635,11 @@ export class Arena3DRenderer {
             const fl = this.torches[i];
             const s = 0.88 + Math.sin(nowSec * 14 + i * 1.7) * 0.16;
             fl.scale.set(s, 0.92 + Math.cos(nowSec * 17 + i) * 0.18, s);
+        }
+        for (let i = 0; i < this.floatingProps.length; i++) {
+            const fp = this.floatingProps[i];
+            fp.mesh.position.y = fp.baseY + Math.sin(nowSec * 2.5 + i * 1.4) * 0.25;
+            fp.mesh.rotation.y = nowSec * 1.1 + i;
         }
 
         // 1. Sync 6 Royal Towers
