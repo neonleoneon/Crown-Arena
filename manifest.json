@@ -1,0 +1,25 @@
+{
+  "name": "Temu Royale",
+  "short_name": "Temu Royale",
+  "description": "Temu Royale – 3D Arena Battle mit 70 Karten, Clans, Online 1v1, Pass Royale & mehr!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#152442",
+  "theme_color": "#152442",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

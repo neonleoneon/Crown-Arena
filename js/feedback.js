@@ -831,7 +831,7 @@ export function attachFeedbackMethods(ClashGame) {
             const btnEl = document.getElementById('admin-gift-popup-claim-btn');
             if (!modal) return;
 
-            if (fromEl) fromEl.textContent = `Von Admin • ${next.fromName || 'Crown Arena Team'}`;
+            if (fromEl) fromEl.textContent = `Von Admin • ${next.fromName || 'Temu Royale Team'}`;
             if (msgBox) {
                 if (next.message) {
                     msgBox.textContent = next.message;

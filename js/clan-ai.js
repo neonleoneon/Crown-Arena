@@ -656,7 +656,7 @@ export function generateLivingClanConversation(game, eventContext) {
     if (lower.includes('wie viele karten') || lower.includes('anzahl karten') || lower.includes('wieviel karten')) {
         return {
             replies: [
-                { sender: leaderOrCo.name, text: `Aktuell gibt es genau ${CARD_DEFS.length} Karten in Crown Arena Royale – von 1-Elixier-Geistern bis Golem & Koboldriese! 🃏👑` }
+                { sender: leaderOrCo.name, text: `Aktuell gibt es genau ${CARD_DEFS.length} Karten in Temu Royale – von 1-Elixier-Geistern bis Golem & Koboldriese! 🃏👑` }
             ],
             shouldKick: false
         };
@@ -728,7 +728,7 @@ export function generateLivingClanConversation(game, eventContext) {
         if (lower.includes('spiel') || lower.includes('game')) {
             return {
                 replies: [
-                    { sender: primaryBot.name, text: `Neben Crown Arena Royale zock ich am liebsten Minecraft und Brawl Stars 🎮 Und du ${pName}?` },
+                    { sender: primaryBot.name, text: `Neben Temu Royale zock ich am liebsten Minecraft und Brawl Stars 🎮 Und du ${pName}?` },
                     { sender: secondaryBot.name, text: `Bei mir Clash & abends ne Runde FIFA/EA FC ⚽` }
                 ],
                 shouldKick: false

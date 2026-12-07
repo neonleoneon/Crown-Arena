@@ -701,7 +701,7 @@ export function attachLeaderboardMethods(ClashGame) {
                             </div>
                         `;
                     }).join('') + (this.leaderboardFilter === 'real' && filtered.length <= 1
-                        ? `<div class="rounded-2xl p-3 bg-emerald-950/50 border border-emerald-400/35 text-center text-[11px] font-bold text-emerald-200 mt-1">☁️ <b>Live-Cloud aktiv!</b> Alle echten Spieler, die Crown Arena Royale ab <b>v1.0.23</b> öffnen, erscheinen automatisch hier als <b>🟢 SPIELER</b>!</div>`
+                        ? `<div class="rounded-2xl p-3 bg-emerald-950/50 border border-emerald-400/35 text-center text-[11px] font-bold text-emerald-200 mt-1">☁️ <b>Live-Cloud aktiv!</b> Alle echten Spieler, die Temu Royale ab <b>v1.0.23</b> öffnen, erscheinen automatisch hier als <b>🟢 SPIELER</b>!</div>`
                         : '');
                 }
 

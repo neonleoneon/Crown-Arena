@@ -102,12 +102,12 @@ export function attachFriendMethods(ClashGame) {
         async shareFriendInviteLink() {
             const url = this.getMyFriendInviteUrl();
             const pName = this.playerName || '• NEON •';
-            const shareText = `Werde mein Freund in Crown Arena Royale! 👑⚔️ Tippe auf den Link, um ${pName} als Freund hinzuzufügen:`;
+            const shareText = `Werde mein Freund in Temu Royale! 👑⚔️ Tippe auf den Link, um ${pName} als Freund hinzuzufügen:`;
             sfx.playChime?.('G5', '32n', -14);
 
             if (typeof navigator !== 'undefined' && navigator.share) {
                 try {
-                    await navigator.share({ title: 'Crown Arena Royale – Freundschaftsanfrage', text: shareText, url });
+                    await navigator.share({ title: 'Temu Royale – Freundschaftsanfrage', text: shareText, url });
                     this.showToast('🔗 Freundschafts-Einladung geteilt!');
                     return;
                 } catch (e) {

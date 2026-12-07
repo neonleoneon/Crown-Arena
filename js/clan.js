@@ -745,7 +745,7 @@ export function attachClanMethods(ClashGame) {
             });
         };
 
-        const systemInstruction = `Du simulierst echte, frei sprechende Mitspieler im deutschen Clash-Royale-Clan "${this.clanName}" (Crown Arena Royale mit 70 Karten, 3D-Arena, 3025 Turm-HP).
+        const systemInstruction = `Du simulierst echte, frei sprechende Mitspieler im deutschen Clash-Royale-Clan "${this.clanName}" (Temu Royale mit 70 Karten, 3D-Arena, 3025 Turm-HP).
 Hier ist die EXAKTE aktuelle Mitgliederliste inklusive Rängen & Stimmungen:
 ${rosterDescription}
 Aktuelles Kampfdeck von ${pName}: ${deckNames}.
@@ -1135,12 +1135,12 @@ STRENGE REGELN:
         const inviteUrl = new URL(window.location.href);
         inviteUrl.searchParams.set('join', this.mpState.roomCode);
         const shareUrl = inviteUrl.toString();
-        const shareText = `Komm in mein Crown Arena 1v1! Lobby-Code: ${this.mpState.roomCode}`;
+        const shareText = `Komm in mein Temu Royale 1v1! Lobby-Code: ${this.mpState.roomCode}`;
 
         if (navigator.share) {
             try {
                 await navigator.share({
-                    title: 'Crown Arena Royale 1v1',
+                    title: 'Temu Royale 1v1',
                     text: shareText,
                     url: shareUrl
                 });
