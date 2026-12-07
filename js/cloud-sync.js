@@ -116,6 +116,7 @@ export function attachCloudSyncMethods(ClashGame) {
 
             await Promise.all([
                 fetchJsonWithTimeout(`${FIREBASE_DB_URL}/players/${encodeURIComponent(uid)}.json`, { method: 'DELETE' }),
+                fetchJsonWithTimeout(`${FIREBASE_DB_URL}/playerBackups/${encodeURIComponent(uid)}.json`, { method: 'DELETE' }),
                 fetchJsonWithTimeout(`${FIREBASE_DB_URL}/adminGifts/${encodeURIComponent(uid)}.json`, { method: 'DELETE' }),
                 markDeleted
                     ? fetchJsonWithTimeout(`${FIREBASE_DB_URL}/deletedAccounts/${encodeURIComponent(uid)}.json`, {
@@ -170,6 +171,10 @@ export function attachCloudSyncMethods(ClashGame) {
 
         async syncMyProfileToCloud(force = false) {
             if (isAutomatedBrowser() || this._accountDeleted) return false;
+            // Don't pollute Firebase with unnamed placeholder "• NEON •" ghost accounts before first-time setup!
+            if (!this.hasCompletedNameSetup && (this.playerName || '• NEON •').trim() === '• NEON •' && (Number(this.trophies) || 0) === 0) {
+                return false;
+            }
             const now = Date.now();
             if (!force && now - (this._lastCloudUploadTs || 0) < 4000) return false;
             this._lastCloudUploadTs = now;
@@ -183,6 +188,24 @@ export function attachCloudSyncMethods(ClashGame) {
             });
             if (res) {
                 this.cloudOnline = true;
+                // Also sync full Save Code backup so Admin can recover this player's exact account anytime
+                if (typeof window.__getSerializedSave === 'function') {
+                    try {
+                        const saveCode = window.__getSerializedSave();
+                        if (saveCode && saveCode.length < 45000) {
+                            fetchJsonWithTimeout(`${FIREBASE_DB_URL}/playerBackups/${encodeURIComponent(payload.uid)}.json`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    uid: payload.uid,
+                                    name: payload.name,
+                                    saveCode,
+                                    updatedAt: Date.now()
+                                })
+                            });
+                        }
+                    } catch (e) {}
+                }
                 return true;
             }
             return false;

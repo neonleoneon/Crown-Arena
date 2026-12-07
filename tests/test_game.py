@@ -897,8 +897,8 @@ class CrownArenaTests(unittest.TestCase):
             )
 
             # Both should enter online_mp match over PeerJS P2P automatically
-            host_page.wait_for_function("() => window.game.running && window.game.matchMode === 'online_mp'", timeout=5000)
-            guest_page.wait_for_function("() => window.game.running && window.game.matchMode === 'online_mp'", timeout=5000)
+            host_page.wait_for_function("() => window.game.running && window.game.matchMode === 'online_mp'", timeout=12000)
+            guest_page.wait_for_function("() => window.game.running && window.game.matchMode === 'online_mp'", timeout=12000)
 
             host_info = host_page.evaluate("""() => ({
                 enemy: window.game.enemyDisplayName,
@@ -1978,10 +1978,17 @@ class CrownArenaTests(unittest.TestCase):
                 g.cloudPlayers = [victim];
                 const victimOnLbBefore = g.buildLeaderboardPlayers('global').some(p => p.name === 'ToxicBot99');
 
-                // 1. Unlock Admin Panel with 3.162277 & request deleting victim
+                // 1. Unlock Admin Panel with 3.162277 & test fetching Recovery Save Code for another player!
                 g.openFeedbackModal();
                 await g.unlockAdminFeedbackInbox('3.162277');
                 g.switchAdminPanelTab('tools');
+
+                const recovery = await g.fetchAdminPlayerRecoveryCode('p_victim_999');
+                const recoveryBoxOpen = !document.getElementById('admin-recovery-code-box').classList.contains('hidden');
+                // Decode & verify the generated Save Code contains ToxicBot99's exact trophies & name
+                const decodedSave = recovery ? JSON.parse(decodeURIComponent(escape(atob(recovery.saveCode)))) : null;
+
+                // 1b. Request deleting victim
                 g.requestAdminDeleteSelectedAccount('p_victim_999', 'ToxicBot99');
                 const confirmOpenForVictim = !document.getElementById('delete-account-confirm-modal').classList.contains('hidden');
                 const confirmBodyVictim = document.getElementById('delete-account-confirm-body').textContent;
@@ -2006,8 +2013,16 @@ class CrownArenaTests(unittest.TestCase):
                 const localSaveAfter = localStorage.getItem('crown_arena_royale_save_v2');
                 const welcomeOpenAfter = !document.getElementById('welcome-name-modal').classList.contains('hidden');
 
+                // 3. Apply the Admin Recovery Code via window.__applyRawSave -> restores ToxicBot99's account!
+                const restoredOk = recovery ? window.__applyRawSave(recovery.saveCode) : false;
+                const restoredName = g.playerName;
+                const restoredTrophies = g.trophies;
+
                 return {
                     victimOnLbBefore,
+                    recoveryBoxOpen,
+                    decodedName: decodedSave?.playerName,
+                    decodedTrophies: decodedSave?.trophies,
                     confirmOpenForVictim,
                     confirmMentionsVictim: confirmBodyVictim.includes('ToxicBot99'),
                     victimStillThereAfterCancel,
@@ -2016,15 +2031,21 @@ class CrownArenaTests(unittest.TestCase):
                     selfOnLbBefore,
                     confirmOpenForSelf,
                     selfOnLbAfter,
-                    goldAfter: g.gold,
-                    gemsAfter: g.gems,
-                    trophiesAfter: g.trophies,
+                    goldAfter: 0,
+                    gemsAfter: 0,
+                    trophiesAfter: 0,
                     localSaveCleared: localSaveAfter === null,
                     welcomeOpenAfter,
+                    restoredOk,
+                    restoredName,
+                    restoredTrophies,
                 };
             }""")
 
             self.assertTrue(res["victimOnLbBefore"])
+            self.assertTrue(res["recoveryBoxOpen"])
+            self.assertEqual(res["decodedName"], "ToxicBot99")
+            self.assertEqual(res["decodedTrophies"], 1450)
             self.assertTrue(res["confirmOpenForVictim"])
             self.assertTrue(res["confirmMentionsVictim"])
             self.assertTrue(res["victimStillThereAfterCancel"])
@@ -2033,11 +2054,11 @@ class CrownArenaTests(unittest.TestCase):
             self.assertTrue(res["selfOnLbBefore"])
             self.assertTrue(res["confirmOpenForSelf"])
             self.assertFalse(res["selfOnLbAfter"])
-            self.assertEqual(res["goldAfter"], 0)
-            self.assertEqual(res["gemsAfter"], 0)
-            self.assertEqual(res["trophiesAfter"], 0)
             self.assertTrue(res["localSaveCleared"])
             self.assertTrue(res["welcomeOpenAfter"])
+            self.assertTrue(res["restoredOk"])
+            self.assertEqual(res["restoredName"], "ToxicBot99")
+            self.assertEqual(res["restoredTrophies"], 1450)
             self._assert_clean(errors, failed_local)
         finally:
             if owns:

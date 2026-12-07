@@ -1091,6 +1091,104 @@ export function attachFeedbackMethods(ClashGame) {
                 this.maybeShowWelcomeNameModal();
             }
             return true;
+        },
+
+        // ==================== ADMIN ACCOUNT RECOVERY CODE GENERATOR ====================
+        async fetchAdminPlayerRecoveryCode(explicitUid = null) {
+            this.ensureFeedbackState();
+            if (!this.adminUnlocked) {
+                sfx.playError();
+                this.showToast('Bitte zuerst mit Admin-Code entsperren! 🔒');
+                return null;
+            }
+
+            const select = document.getElementById('admin-target-player');
+            const targetUid = explicitUid !== null ? String(explicitUid) : (select ? select.value : '__self__');
+            const myUid = this.cloudUid || 'local_player';
+            const isSelf = targetUid === '__self__' || targetUid === myUid;
+
+            let saveCode = '';
+            let source = 'full_backup';
+            let targetName = this.playerName || '• NEON •';
+
+            if (isSelf) {
+                saveCode = typeof window.__getSerializedSave === 'function' ? window.__getSerializedSave() : '';
+                source = 'full_backup';
+            } else {
+                // 1. First try full cloud backup (/playerBackups/<uid>.json)
+                const backup = await feedbackFetchJson(`${FIREBASE_DB_URL}/playerBackups/${encodeURIComponent(targetUid)}.json`, { method: 'GET' });
+                if (backup && typeof backup.saveCode === 'string' && backup.saveCode.length > 20) {
+                    saveCode = backup.saveCode;
+                    targetName = backup.name || targetUid;
+                    source = 'full_backup';
+                } else {
+                    // 2. Fallback for older accounts: reconstruct a valid Save Code from Firebase /players/<uid>.json
+                    const remoteProfile = await feedbackFetchJson(`${FIREBASE_DB_URL}/players/${encodeURIComponent(targetUid)}.json`, { method: 'GET' });
+                    const localMatch = (this.adminPlayersList || []).find(p => p && p.uid === targetUid)
+                        || (Array.isArray(this.cloudPlayers) ? this.cloudPlayers.find(p => p && p.uid === targetUid) : null);
+                    const prof = (remoteProfile && typeof remoteProfile === 'object' && remoteProfile.name)
+                        ? remoteProfile
+                        : localMatch;
+
+                    if (!prof || !prof.name) {
+                        sfx.playError();
+                        this.showToast('Kein Cloud-Profil für diesen Spieler gefunden! ❌');
+                        return null;
+                    }
+
+                    targetName = String(prof.name).slice(0, 24);
+                    const trophies = Math.max(0, Number(prof.trophies) || 0);
+                    const kingLvl = Math.max(1, Number(prof.kingLevel) || 1);
+                    const deckIds = Array.isArray(prof.deckIds) && prof.deckIds.length === 8
+                        ? prof.deckIds
+                        : ['hogrider', 'valkyrie', 'wizard', 'thelog', 'zap', 'minionhorde', 'knight', 'cannon'];
+
+                    const reconstructed = {
+                        playerName: targetName,
+                        hasCompletedNameSetup: true,
+                        gold: Math.max(1000, trophies * 4),
+                        gems: Math.max(100, Math.round(trophies * 0.25)),
+                        trophies,
+                        kingXp: (kingLvl - 1) * 100,
+                        selectedDeckIds: deckIds,
+                        clanName: (prof.clanName && prof.clanName !== 'Kein Clan') ? prof.clanName : null,
+                        cardProgress: {}
+                    };
+                    saveCode = btoa(unescape(encodeURIComponent(JSON.stringify(reconstructed))));
+                    source = 'cloud_profile';
+                }
+            }
+
+            if (!saveCode) return null;
+
+            const box = document.getElementById('admin-recovery-code-box');
+            const out = document.getElementById('admin-recovery-code-output');
+            const status = document.getElementById('admin-recovery-code-status');
+            if (out) out.value = saveCode;
+            if (status) {
+                status.textContent = source === 'full_backup'
+                    ? `✅ 100% Voll-Backup für „${targetName}“`
+                    : `☁️ Aus Cloud-Profil wiederhergestellt für „${targetName}“`;
+            }
+            if (box) box.classList.remove('hidden');
+
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(saveCode).catch(() => {});
+            }
+            sfx.playTowerDestroy();
+            this.showToast(`Speicher-Code für „${targetName}“ erstellt & kopiert! 🔑📋`);
+            return { saveCode, source, targetName };
+        },
+
+        copyAdminRecoveryCode() {
+            const out = document.getElementById('admin-recovery-code-output');
+            if (!out || !out.value) return false;
+            out.select();
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(out.value).catch(() => {});
+            }
+            this.showToast('Recovery-Code kopiert! 📋');
+            return true;
         }
     });
 }

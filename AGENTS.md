@@ -76,13 +76,13 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-07 — `v1.0.34`)
+## 4. Current Status (Last Updated: 2026-12-07 — `v1.0.35`)
 - **Completed**:
-  - All core systems (`v1.0.0`–`v1.0.33`, including Temu Royale rebrand & PWA icons) live and verified with 21/21 Playwright + Node syntax tests passing.
-  - **Self & Admin Account Deletion with Confirmation Popup** (`v1.0.34`, `js/feedback.js`, `js/cloud-sync.js`, `js/persistence.js`, `js/leaderboard.js`, `js/game-core.js`, `js/i18n-data.js`, `index.html`):
-    - Added **`🗑️ Account löschen`** in both **Profile** and **Settings**, plus **`🗑️ AUSGEWÄHLTEN ACCOUNT LÖSCHEN`** in **`👑 ADMIN-ZENTRALE` → `🎁 Geschenke & Chat`**.
-    - Both trigger a mandatory second confirmation popup (`#delete-account-confirm-modal`) with **`ABBRECHEN`** and **`ENDGÜLTIG LÖSCHEN 🗑️`**.
-    - Deletes the account everywhere: removes from Firebase (`/players/<uid>.json`, `/adminGifts/<uid>.json`), marks admin-deleted accounts in `/deletedAccounts/<uid>.json` so the target's device auto-wipes on sync instead of re-uploading, removes from all Leaderboards/Friends/local caches, and wipes `localStorage`, `sessionStorage`, `window.name`, and `IndexedDB`.
+  - All core systems (`v1.0.0`–`v1.0.34`, including Temu Royale rebrand, PWA icons, and Self/Admin Account Deletion) live and verified with 21/21 Playwright + Node syntax tests passing.
+  - **Admin Recovery Save Code Generator, Automatic Cloud Backups & `• NEON •` Ghost Fix** (`v1.0.35`, `js/feedback.js`, `js/cloud-sync.js`, `index.html`):
+    - Stopped unnamed `• NEON •` (0 🏆) placeholder accounts from uploading to Firebase before completing first-time Welcome Name Setup.
+    - Added automatic full Save Code cloud backups (`/playerBackups/<uid>.json`) synced alongside player profiles in `js/cloud-sync.js`.
+    - Added **`🔑 RECOVERY-CODE HOLEN`** in **`👑 ADMIN-ZENTRALE` → `🎁 Geschenke & Chat`**: fetches any real player's 100% full cloud backup Save Code, or automatically reconstructs a valid Save Code from their Firebase `/players/<uid>.json` profile (preserving name, trophies, king level, clan & 8-card deck) so you can send it to a friend to restore via **Profil → `📥 Code laden`**.
 
 ---
 
