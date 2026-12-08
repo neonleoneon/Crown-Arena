@@ -480,30 +480,60 @@ export function attachLeaderboardMethods(ClashGame) {
                 deckIds: sanitizeDeck(this.selectedDeckIds)
             };
 
+            const myUid = this.cloudUid || '';
             const recorded = this.loadRecordedRealPlayers().filter(
-                p => p.name && p.name.toLowerCase() !== pName.toLowerCase()
+                p => p && p.name && (!myUid || p.uid !== myUid) && p.name.toLowerCase() !== pName.toLowerCase()
             );
 
-            // Merge seed players + recorded local real players + live Firebase cloudPlayers (dedup by name)
+            // Merge seed players + recorded local real players + EVERY live Firebase cloudPlayer (dedup real accounts by uid!)
             const cloudList = Array.isArray(this.cloudPlayers) ? this.cloudPlayers : [];
-            const byName = new Map();
+            const entries = new Map();
+
+            // 1. Seed players (skip if same name as current player)
             for (const s of SEED_LEADERBOARD_PLAYERS) {
                 if (s.name.toLowerCase() === pName.toLowerCase()) continue;
-                byName.set(s.name.toLowerCase(), { ...s, deckIds: sanitizeDeck(s.deckIds), isMe: false });
-            }
-            for (const r of [...recorded, ...cloudList]) {
-                if (!r || !r.name || r.name.toLowerCase() === pName.toLowerCase()) continue;
-                const key = r.name.toLowerCase();
-                const prev = byName.get(key);
-                if (!prev || !prev.isRealPlayer || (r.updatedAt || 0) >= (prev.updatedAt || 0)) {
-                    byName.set(key, { ...r, deckIds: sanitizeDeck(r.deckIds), isRealPlayer: true, isMe: false });
-                }
-            }
-            if (!this._accountDeleted) {
-                byName.set(pName.toLowerCase(), meEntry);
+                entries.set('seed:' + s.name.toLowerCase(), { ...s, deckIds: sanitizeDeck(s.deckIds), isMe: false });
             }
 
-            let list = Array.from(byName.values());
+            // 2. Every live Firebase cloud player gets its own entry keyed by uid so NO real player is hidden!
+            const cloudNames = new Set();
+            for (const r of cloudList) {
+                if (!r || !r.name) continue;
+                if (myUid && r.uid === myUid) continue;
+                const uidKey = r.uid ? ('uid:' + r.uid) : ('cloud:' + r.name.toLowerCase());
+                cloudNames.add(r.name.toLowerCase());
+                // Remove seed bot if a real player has the exact same name
+                entries.delete('seed:' + r.name.toLowerCase());
+                entries.set(uidKey, {
+                    ...r,
+                    id: r.id || (r.uid ? 'cloud_' + r.uid : 'real_' + r.name.toLowerCase()),
+                    deckIds: sanitizeDeck(r.deckIds),
+                    isRealPlayer: true,
+                    isMe: false
+                });
+            }
+
+            // 3. Recorded local real players (PeerJS/BroadcastChannel) if not already represented in cloudList
+            for (const r of recorded) {
+                const lower = r.name.toLowerCase();
+                if (r.uid && entries.has('uid:' + r.uid)) continue;
+                if (!r.uid && cloudNames.has(lower)) continue;
+                entries.delete('seed:' + lower);
+                const key = r.uid ? ('uid:' + r.uid) : ('rec:' + lower);
+                entries.set(key, {
+                    ...r,
+                    id: r.id || ('rec_' + lower),
+                    deckIds: sanitizeDeck(r.deckIds),
+                    isRealPlayer: true,
+                    isMe: false
+                });
+            }
+
+            if (!this._accountDeleted) {
+                entries.set('me', meEntry);
+            }
+
+            let list = Array.from(entries.values());
             if (scope === 'local') {
                 list = list.filter(p => p.isMe || p.region === 'DE' || p.region === 'AT' || p.region === 'CH');
             }

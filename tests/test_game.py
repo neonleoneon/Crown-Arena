@@ -1975,8 +1975,11 @@ class CrownArenaTests(unittest.TestCase):
                     isRealPlayer: true,
                     updatedAt: Date.now()
                 };
+                const victim2 = { ...victim, uid: 'p_victim_dup', trophies: 500 };
+                g.cloudPlayers = [victim, victim2];
+                const sameNameCountOnLb = g.buildLeaderboardPlayers('global').filter(p => p.name === 'ToxicBot99').length;
                 g.cloudPlayers = [victim];
-                const victimOnLbBefore = g.buildLeaderboardPlayers('global').some(p => p.name === 'ToxicBot99');
+                const victimOnLbBefore = g.buildLeaderboardPlayers('global').some(p => p.name === 'ToxicBot99') && sameNameCountOnLb === 2;
 
                 // 1. Unlock Admin Panel with 3.162277 & test fetching Recovery Save Code for another player!
                 g.openFeedbackModal();

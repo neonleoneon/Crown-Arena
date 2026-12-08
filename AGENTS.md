@@ -76,13 +76,11 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-07 — `v1.0.35`)
+## 4. Current Status (Last Updated: 2026-12-08 — `v1.0.36`)
 - **Completed**:
-  - All core systems (`v1.0.0`–`v1.0.34`, including Temu Royale rebrand, PWA icons, and Self/Admin Account Deletion) live and verified with 21/21 Playwright + Node syntax tests passing.
-  - **Admin Recovery Save Code Generator, Automatic Cloud Backups & `• NEON •` Ghost Fix** (`v1.0.35`, `js/feedback.js`, `js/cloud-sync.js`, `index.html`):
-    - Stopped unnamed `• NEON •` (0 🏆) placeholder accounts from uploading to Firebase before completing first-time Welcome Name Setup.
-    - Added automatic full Save Code cloud backups (`/playerBackups/<uid>.json`) synced alongside player profiles in `js/cloud-sync.js`.
-    - Added **`🔑 RECOVERY-CODE HOLEN`** in **`👑 ADMIN-ZENTRALE` → `🎁 Geschenke & Chat`**: fetches any real player's 100% full cloud backup Save Code, or automatically reconstructs a valid Save Code from their Firebase `/players/<uid>.json` profile (preserving name, trophies, king level, clan & 8-card deck) so you can send it to a friend to restore via **Profil → `📥 Code laden`**.
+  - All core systems (`v1.0.0`–`v1.0.35`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, and Admin Recovery Save Code generator) live and verified with 21/21 Playwright + Node syntax tests passing.
+  - **Leaderboards Now List Every Real Player Account (`uid`-based)** (`v1.0.36`, `js/leaderboard.js`):
+    - Updated `buildLeaderboardPlayers()` to key every real Firebase cloud player by their unique `uid` instead of collapsing accounts that share the same player name, so every real player account visible in the Admin panel also appears on the Leaderboards.
 
 ---
 
