@@ -77,12 +77,12 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-09 — `v1.0.39`)
+## 4. Current Status (Last Updated: 2026-12-09 — `v1.0.40`)
 - **Completed**:
-  - All core systems (`v1.0.0`–`v1.0.38`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, Admin Recovery Save Code generator, `uid`-based Leaderboards, The Log rectangular aim preview, Admin Joker/Specific Card gifting, and Live Real-Player Global & 1-on-1 Direct Chat) live and verified.
-  - **Fixed Arena Bottom-Edge Red Aim Artifacts & Added Authentic Spell Spawn Time** (`v1.0.39`, `js/game-core.js`, `js/battle.js`, `js/renderer.js`):
-    - Fixed the smeared red spots at the bottom edge of the arena when dragging a card back over the deck: `render()` now auto-syncs canvas size on layout/viewport changes and clears the entire backing buffer with identity transform; `handleMove` & `finishCardDrag` clear `pointerGrid` and cancel selection cleanly whenever the pointer leaves `#arena-wrapper` back over the deck HUD, and tapping a card in hand no longer projects deck coordinates onto the arena edge.
-    - Added authentic **Spell Spawn Time (`pendingSpells`)** with pulsing targeting rings/Log rectangle + `drawDeployClock` countdown + spell icon in both 3D WebGL HUD overlay and 2D fallback (`0.45s`–`0.75s` depending on spell) before spell effects trigger.
+  - All core systems (`v1.0.0`–`v1.0.39`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, Admin Recovery Save Code generator, `uid`-based Leaderboards, The Log rectangular aim preview, Admin Joker/Specific Card gifting, Live Real-Player Global & 1-on-1 Direct Chat, Bottom-Edge Aim Artifact Fix, and Spell Spawn Time Clocks) live and verified.
+  - **Authentic First-Hit Troop Locking & Varied Solo Bot Opponents** (`v1.0.40`, `js/battle.js`):
+    - Fixed troop target locking so units no longer lock when merely spotting an enemy in sight range (allowing authentic kiting/distraction while walking); instead, `u.lockedTarget` is now set only when `performAttack(u, target)` hits a target for the first time, and unlocks if the target dies, hides, gets reset (Zap/Lightning/Freeze/EWiz), or moves/gets knocked out of attack range.
+    - Replaced the static `Trainer Max` solo opponent with a 30-player bot roster (`SOLO_BOT_NAMES`) that picks a different opponent on every solo match (never repeating the previous match's bot).
     - Verified with 22/22 automated Playwright + Node ESM syntax tests passing.
 
 ---

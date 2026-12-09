@@ -466,6 +466,30 @@ class CrownArenaTests(unittest.TestCase):
                 const enemyPrincess = g.towers.find(t => t.team === 'enemy' && t.kind === 'princess');
                 g.damageEntity(enemyPrincess, enemyPrincess.hp + 10);
                 const crownsAfter = g.playerCrowns;
+                const firstBotName = g.enemyDisplayName;
+                g.endMatch('player');
+
+                // Verify second solo match picks a different bot opponent & first-hit locking works
+                g.startMatch({ mode: 'solo', enemyLevel: 1 });
+                const secondBotName = g.enemyDisplayName;
+                g.units = [];
+                const knightDef = CARD_DEFS.find(c => c.id === 'knight');
+                const skelDef = CARD_DEFS.find(c => c.id === 'skeletons');
+                const k = g.spawnUnit('player', knightDef, 9, 20, 1);
+                k.deployTimer = 0;
+                const farEnemy = g.spawnUnit('enemy', knightDef, 9, 16, 1);
+                farEnemy.deployTimer = 0;
+                // Sight alone must NOT lock!
+                g.update(0.05);
+                const unlockedOnSight = k.lockedTarget === null;
+                // Dropping a closer enemy distracts the walking knight
+                const closeEnemy = g.spawnUnit('enemy', skelDef, 9, 18.8, 1);
+                closeEnemy.deployTimer = 0;
+                const targetBeforeHit = g.findTarget(k);
+                const distractedBeforeHit = targetBeforeHit === closeEnemy;
+                // Once performAttack hits closeEnemy, knight locks onto closeEnemy!
+                g.performAttack(k, closeEnemy);
+                const lockedAfterFirstHit = k.lockedTarget === closeEnemy;
                 g.endMatch('player');
 
                 return {
@@ -481,6 +505,10 @@ class CrownArenaTests(unittest.TestCase):
                     logAim2DOk,
                     logAim3DOk,
                     crownsAfter,
+                    differentBots: Boolean(firstBotName && secondBotName && firstBotName !== secondBotName),
+                    unlockedOnSight,
+                    distractedBeforeHit,
+                    lockedAfterFirstHit,
                     runningAfterEnd: g.running,
                 };
             }""")
@@ -497,6 +525,10 @@ class CrownArenaTests(unittest.TestCase):
             self.assertTrue(res["logAim2DOk"])
             self.assertTrue(res["logAim3DOk"])
             self.assertGreaterEqual(res["crownsAfter"], 1)
+            self.assertTrue(res["differentBots"])
+            self.assertTrue(res["unlockedOnSight"])
+            self.assertTrue(res["distractedBeforeHit"])
+            self.assertTrue(res["lockedAfterFirstHit"])
             self.assertFalse(res["runningAfterEnd"])
             self._assert_clean(errors, failed_local)
         finally:

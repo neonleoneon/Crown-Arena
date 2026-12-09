@@ -109,7 +109,19 @@ export function attachBattleMethods(ClashGame) {
             document.getElementById('hud-enemy-name').textContent = this.enemyDisplayName;
             document.getElementById('hud-enemy-arena').textContent = `${this.activeEventConfig.icon} ${this.activeEventConfig.title}`;
         } else {
-            this.enemyDisplayName = 'Trainer Max';
+            const SOLO_BOT_NAMES = [
+                'Lukas_CR', 'ShadowKing', 'LenaRoyale', 'Kaito', 'Milo99',
+                'TornadoTim', 'ValkyriePro', 'Jonas_YT', 'PekkaBoss', 'Emilia',
+                'Noah_DE', 'GolemMaster', 'XBowQueen', 'Finn2010', 'LogBaitLeo',
+                'Mina_GG', 'HogCycleMax', 'DrachenLord', 'Svenja', 'Kilian',
+                'MegaRitter77', 'Clara', 'Beni_CR', 'Nova_Alex', 'Tobi_Arena',
+                'Alina', 'Dario', 'Felix_GG', 'Sarah_CR', 'Trainer Max'
+            ];
+            const pool = SOLO_BOT_NAMES.filter(n => n !== this._lastSoloBotName);
+            const pickedBot = pool[Math.floor(Math.random() * pool.length)] || 'Lukas_CR';
+            this._lastSoloBotName = pickedBot;
+            this.enemyDisplayName = pickedBot;
+
             const playerAvgLvl = this.selectedDeckIds.reduce((sum, id) => sum + this.getCardProg(id).level, 0) / 8;
             const trophyBaseLvl = 1 + Math.floor(this.trophies / 150);
             const blendedLvl = Math.round((playerAvgLvl * 0.65) + (trophyBaseLvl * 0.35));
@@ -119,7 +131,7 @@ export function attachBattleMethods(ClashGame) {
 
             const arenaNum = 1 + Math.floor(this.trophies / 300);
             document.getElementById('hud-enemy-badge').textContent = 'KI';
-            document.getElementById('hud-enemy-name').textContent = 'Trainer Max';
+            document.getElementById('hud-enemy-name').textContent = this.enemyDisplayName;
             document.getElementById('hud-enemy-arena').textContent = `Arena ${arenaNum} • Lvl ${this.matchEnemyLevel}`;
         }
 
@@ -1391,8 +1403,9 @@ export function attachBattleMethods(ClashGame) {
             }
 
             // Target Acquisition with Authentic Clash Royale Sight Range
+            // NOTE: Troops only lock onto a target when they attack (hit) it for the first time (in performAttack),
+            // so walking troops can still be kited or distracted by closer enemies!
             const target = this.findTarget(u);
-            u.lockedTarget = target;
 
             // Hidden Tesla hides underground if no enemy in range
             if (u.def.hiddenWhenIdle) {
@@ -2043,18 +2056,20 @@ export function attachBattleMethods(ClashGame) {
         const groundOnly = u.def.targetType === 'ground';
         const minR = u.def.minRange || 0;
 
-        // Keep locked target if still valid and within sight/attack range
+        // Keep locked target ONLY after the unit has attacked it and while it stays alive & within attack range
         if (u.lockedTarget) {
             const lt = u.lockedTarget;
             const isDead = lt.destroyed || lt.hp <= 0 || lt.isHidden;
             if (!isDead) {
                 const ltRad = lt.def ? lt.def.radius : lt.radius;
-                const d = Math.hypot(lt.gx - u.gx, lt.gy - u.gy) - ltRad - u.def.radius;
                 const rawD = Math.hypot(lt.gx - u.gx, lt.gy - u.gy);
-                if (d <= Math.max(sightRange, u.def.range) && rawD >= minR) {
+                const d = rawD - ltRad - u.def.radius;
+                if (d <= u.def.range + 0.35 && rawD >= minR) {
                     return lt;
                 }
             }
+            // Target died, hid, or left attack range (e.g., knockback) -> unlock so unit can retarget closest enemy
+            u.lockedTarget = null;
         }
 
         let best = null;
@@ -2092,6 +2107,11 @@ export function attachBattleMethods(ClashGame) {
     },
 
     performAttack(u, target) {
+        // Authentic Clash Royale locking: troops lock onto a target once they attack (hit) it for the first time!
+        if (target && !target.destroyed && target.hp > 0) {
+            u.lockedTarget = target;
+        }
+
         // Inferno Tower & Inferno Dragon authentic 3-stage ramping heat beam damage!
         if (u.def.id === 'infernotower' || u.def.id === 'infernodragon') {
             const rampMult = u.beamTime >= 4.0 ? 9.5 : (u.beamTime >= 2.0 ? 3.0 : 1.0);
