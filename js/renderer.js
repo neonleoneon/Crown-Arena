@@ -108,35 +108,61 @@ export function attachRendererMethods(ClashGame) {
             if (this.pointerGrid) {
                 const { gx, gy } = this.pointerGrid;
                 const valid = this.isValidDeployZone('player', gx, gy, card);
-                const previewRad = (card.range && card.range > 1.8)
-                    ? card.range
-                    : (card.radius || card.splash || 1.1);
-                const rad = previewRad * ts;
                 ctx.save();
-                ctx.fillStyle = valid ? 'rgba(56, 189, 248, 0.18)' : 'rgba(239, 68, 68, 0.26)';
-                ctx.strokeStyle = valid ? '#38bdf8' : '#ef4444';
-                ctx.lineWidth = 2.5;
-                ctx.beginPath();
-                ctx.arc(gx * ts, gy * ts, rad, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.stroke();
-
-                // Inner blind-spot ring for Mortar!
-                if (card.minRange) {
-                    ctx.setLineDash([5, 4]);
-                    ctx.strokeStyle = '#fbbf24';
-                    ctx.lineWidth = 2;
+                if (card.type === 'spell_log') {
+                    const logW = (card.width || 3.9) * ts;
+                    const logLen = (card.rollDistance || 10.1) * ts;
+                    const left = gx * ts - logW / 2;
+                    const top = gy * ts - logLen;
+                    ctx.fillStyle = valid ? 'rgba(56, 189, 248, 0.22)' : 'rgba(239, 68, 68, 0.28)';
+                    ctx.strokeStyle = valid ? '#38bdf8' : '#ef4444';
+                    ctx.lineWidth = 2.5;
+                    ctx.fillRect(left, top, logW, logLen);
+                    ctx.strokeRect(left, top, logW, logLen);
+                    // Forward rolling chevrons along The Log's path
+                    ctx.strokeStyle = valid ? 'rgba(224, 242, 254, 0.9)' : 'rgba(254, 202, 202, 0.9)';
+                    ctx.lineWidth = 2.2;
+                    for (let k = 1; k <= 3; k++) {
+                        const cy = gy * ts - logLen * (k * 0.25);
+                        ctx.beginPath();
+                        ctx.moveTo(gx * ts - logW * 0.24, cy + ts * 0.4);
+                        ctx.lineTo(gx * ts, cy - ts * 0.35);
+                        ctx.lineTo(gx * ts + logW * 0.24, cy + ts * 0.4);
+                        ctx.stroke();
+                    }
+                    // Starting log placement bar
+                    ctx.fillStyle = valid ? 'rgba(255, 255, 255, 0.7)' : 'rgba(239, 68, 68, 0.75)';
+                    ctx.fillRect(left + 4, gy * ts - 4, logW - 8, 6);
+                } else {
+                    const previewRad = (card.range && card.range > 1.8)
+                        ? card.range
+                        : (card.radius || card.splash || 1.1);
+                    const rad = previewRad * ts;
+                    ctx.fillStyle = valid ? 'rgba(56, 189, 248, 0.18)' : 'rgba(239, 68, 68, 0.26)';
+                    ctx.strokeStyle = valid ? '#38bdf8' : '#ef4444';
+                    ctx.lineWidth = 2.5;
                     ctx.beginPath();
-                    ctx.arc(gx * ts, gy * ts, card.minRange * ts, 0, Math.PI * 2);
+                    ctx.arc(gx * ts, gy * ts, rad, 0, Math.PI * 2);
+                    ctx.fill();
                     ctx.stroke();
-                    ctx.setLineDash([]);
-                }
 
-                // Placement footprint indicator at cursor center
-                ctx.fillStyle = valid ? 'rgba(56, 189, 248, 0.55)' : 'rgba(239, 68, 68, 0.65)';
-                ctx.beginPath();
-                ctx.arc(gx * ts, gy * ts, (card.radius || 0.65) * ts, 0, Math.PI * 2);
-                ctx.fill();
+                    // Inner blind-spot ring for Mortar!
+                    if (card.minRange) {
+                        ctx.setLineDash([5, 4]);
+                        ctx.strokeStyle = '#fbbf24';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.arc(gx * ts, gy * ts, card.minRange * ts, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+
+                    // Placement footprint indicator at cursor center
+                    ctx.fillStyle = valid ? 'rgba(56, 189, 248, 0.55)' : 'rgba(239, 68, 68, 0.65)';
+                    ctx.beginPath();
+                    ctx.arc(gx * ts, gy * ts, (card.radius || 0.65) * ts, 0, Math.PI * 2);
+                    ctx.fill();
+                }
                 ctx.restore();
             }
         }
@@ -2225,6 +2251,57 @@ export function attachRendererMethods(ClashGame) {
             ctx.restore();
         };
 
+        const drawProjectedLogRect = (gx, gy, width, length, valid) => {
+            const halfW = width / 2;
+            const pBL = r3d.projectToScreen(gx - halfW, gy, 0.08);
+            const pBR = r3d.projectToScreen(gx + halfW, gy, 0.08);
+            const pTR = r3d.projectToScreen(gx + halfW, gy - length, 0.08);
+            const pTL = r3d.projectToScreen(gx - halfW, gy - length, 0.08);
+            if (!pBL || !pBR || !pTR || !pTL) return;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(pBL.x, pBL.y);
+            ctx.lineTo(pBR.x, pBR.y);
+            ctx.lineTo(pTR.x, pTR.y);
+            ctx.lineTo(pTL.x, pTL.y);
+            ctx.closePath();
+            ctx.fillStyle = valid ? 'rgba(56, 189, 248, 0.22)' : 'rgba(239, 68, 68, 0.28)';
+            ctx.fill();
+            ctx.strokeStyle = valid ? '#38bdf8' : '#ef4444';
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+
+            // Forward rolling chevrons projected onto the 3D lane
+            ctx.strokeStyle = valid ? 'rgba(224, 242, 254, 0.92)' : 'rgba(254, 202, 202, 0.92)';
+            ctx.lineWidth = 2.2;
+            for (let k = 1; k <= 3; k++) {
+                const cy = gy - length * (k * 0.25);
+                const cL = r3d.projectToScreen(gx - halfW * 0.48, cy + 0.5, 0.1);
+                const cTip = r3d.projectToScreen(gx, cy - 0.55, 0.1);
+                const cR = r3d.projectToScreen(gx + halfW * 0.48, cy + 0.5, 0.1);
+                if (!cL || !cTip || !cR) continue;
+                ctx.beginPath();
+                ctx.moveTo(cL.x, cL.y);
+                ctx.lineTo(cTip.x, cTip.y);
+                ctx.lineTo(cR.x, cR.y);
+                ctx.stroke();
+            }
+
+            // Crisp starting log bar at bottom edge
+            const bL = r3d.projectToScreen(gx - halfW * 0.88, gy, 0.12);
+            const bR = r3d.projectToScreen(gx + halfW * 0.88, gy, 0.12);
+            if (bL && bR) {
+                ctx.strokeStyle = valid ? '#ffffff' : '#fca5a5';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(bL.x, bL.y);
+                ctx.lineTo(bR.x, bR.y);
+                ctx.stroke();
+            }
+            ctx.restore();
+        };
+
         // 1. Card Placement Preview & Spell/Building Range Ring on 3D Floor
         if (this.selectedCardIndex !== null && this.pointerGrid) {
             const card = this.playerHand[this.selectedCardIndex];
@@ -2232,22 +2309,26 @@ export function attachRendererMethods(ClashGame) {
                 const gx = this.pointerGrid.gx;
                 const gy = this.pointerGrid.gy;
                 const valid = this.isValidDeployZone('player', gx, gy, card);
-                const isSpell = card.type && card.type.startsWith('spell');
-                const previewRad = isSpell ? (card.radius || 2.5) : (card.type === 'building' && card.range > 0 ? card.range : (card.radius || 0.75));
-                drawProjectedRing(
-                    gx, gy, previewRad,
-                    valid ? 'rgba(56, 189, 248, 0.16)' : 'rgba(239, 68, 68, 0.22)',
-                    valid ? '#38bdf8' : '#ef4444'
-                );
-                if (card.type === 'building' && card.minRange) {
-                    drawProjectedRing(gx, gy, card.minRange, null, '#fbbf24', true);
-                }
-                if (!isSpell) {
+                if (card.type === 'spell_log') {
+                    drawProjectedLogRect(gx, gy, card.width || 3.9, card.rollDistance || 10.1, valid);
+                } else {
+                    const isSpell = card.type && card.type.startsWith('spell');
+                    const previewRad = isSpell ? (card.radius || 2.5) : (card.type === 'building' && card.range > 0 ? card.range : (card.radius || 0.75));
                     drawProjectedRing(
-                        gx, gy, card.radius || 0.65,
-                        valid ? 'rgba(56, 189, 248, 0.5)' : 'rgba(239, 68, 68, 0.6)',
-                        '#ffffff'
+                        gx, gy, previewRad,
+                        valid ? 'rgba(56, 189, 248, 0.16)' : 'rgba(239, 68, 68, 0.22)',
+                        valid ? '#38bdf8' : '#ef4444'
                     );
+                    if (card.type === 'building' && card.minRange) {
+                        drawProjectedRing(gx, gy, card.minRange, null, '#fbbf24', true);
+                    }
+                    if (!isSpell) {
+                        drawProjectedRing(
+                            gx, gy, card.radius || 0.65,
+                            valid ? 'rgba(56, 189, 248, 0.5)' : 'rgba(239, 68, 68, 0.6)',
+                            '#ffffff'
+                        );
+                    }
                 }
             }
         }

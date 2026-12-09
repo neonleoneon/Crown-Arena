@@ -2,6 +2,7 @@ import { sfx } from './audio.js';
 import { APP_VERSION } from './version.js';
 import { FIREBASE_DB_URL } from './cloud-sync.js';
 import { CHEST_DEFS, renderChestSvg } from './chests.js';
+import { CARD_DEFS } from './cards.js';
 
 const FEEDBACK_LOCAL_KEY = 'crown_arena_feedback_local_v1';
 const ADMIN_SENT_GIFTS_KEY = 'crown_arena_admin_sent_v1';
@@ -569,9 +570,21 @@ export function attachFeedbackMethods(ClashGame) {
                     : 'flex-1 py-1.5 px-2 rounded-xl bg-slate-800 text-slate-300 font-bold text-[11px] border border-white/10 cursor-pointer';
             }
             if (this.adminPanelTab === 'tools') {
+                this.populateAdminCardSelect();
                 this.refreshAdminPlayersList();
                 this.renderAdminSentGifts();
             }
+        },
+
+        populateAdminCardSelect() {
+            const sel = document.getElementById('admin-gift-card-id');
+            if (!sel || sel.options.length > 5) return;
+            const sorted = [...CARD_DEFS].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+            const opts = ['<option value="">— Bestimmte Karte —</option>'];
+            for (const c of sorted) {
+                opts.push(`<option value="${escapeHtml(c.id)}">${c.icon} ${escapeHtml(c.name)}</option>`);
+            }
+            sel.innerHTML = opts.join('');
         },
 
         async refreshAdminPlayersList() {
@@ -635,7 +648,9 @@ export function attachFeedbackMethods(ClashGame) {
             const idMap = {
                 gold: 'admin-gift-gold',
                 gems: 'admin-gift-gems',
-                trophies: 'admin-gift-trophies'
+                trophies: 'admin-gift-trophies',
+                jokers: 'admin-gift-jokers',
+                cardQty: 'admin-gift-card-qty'
             };
             const el = document.getElementById(idMap[field]);
             if (!el) return;
@@ -687,6 +702,9 @@ export function attachFeedbackMethods(ClashGame) {
             const goldEl = document.getElementById('admin-gift-gold');
             const gemsEl = document.getElementById('admin-gift-gems');
             const trophiesEl = document.getElementById('admin-gift-trophies');
+            const jokersEl = document.getElementById('admin-gift-jokers');
+            const cardIdEl = document.getElementById('admin-gift-card-id');
+            const cardQtyEl = document.getElementById('admin-gift-card-qty');
             const chestEl = document.getElementById('admin-gift-chest');
             const msgEl = document.getElementById('admin-gift-message');
 
@@ -694,13 +712,18 @@ export function attachFeedbackMethods(ClashGame) {
             const gold = Math.max(0, Math.min(9999999, parseInt(overrideOpts?.gold ?? (goldEl ? goldEl.value : '0'), 10) || 0));
             const gems = Math.max(0, Math.min(999999, parseInt(overrideOpts?.gems ?? (gemsEl ? gemsEl.value : '0'), 10) || 0));
             const trophies = Math.max(0, Math.min(50000, parseInt(overrideOpts?.trophies ?? (trophiesEl ? trophiesEl.value : '0'), 10) || 0));
+            const jokers = Math.max(0, Math.min(99999, parseInt(overrideOpts?.jokers ?? (jokersEl ? jokersEl.value : '0'), 10) || 0));
+            const rawCardId = String((overrideOpts?.cardId ?? (cardIdEl ? cardIdEl.value : '')) || '');
+            const validCard = rawCardId ? CARD_DEFS.find(c => c.id === rawCardId) : null;
+            const rawCardQty = parseInt(overrideOpts?.cardQty ?? (cardQtyEl ? cardQtyEl.value : '0'), 10) || 0;
+            const cardQty = validCard ? Math.max(1, Math.min(99999, rawCardQty > 0 ? rawCardQty : 10)) : 0;
             const chestTier = String((overrideOpts?.chestTier ?? (chestEl ? chestEl.value : '')) || '');
             const validChest = chestTier && CHEST_DEFS[chestTier] ? chestTier : '';
             const message = String(overrideOpts?.message ?? (msgEl ? msgEl.value : '')).trim().slice(0, 350);
 
-            if (gold <= 0 && gems <= 0 && trophies <= 0 && !validChest && message.length < 2) {
+            if (gold <= 0 && gems <= 0 && trophies <= 0 && jokers <= 0 && !validCard && !validChest && message.length < 2) {
                 sfx.playError();
-                this.showToast('Gib mindestens Ressourcen, eine Truhe oder eine Nachricht an! 🎁');
+                this.showToast('Gib mindestens Ressourcen, Karten, Joker, eine Truhe oder eine Nachricht an! 🎁');
                 return null;
             }
 
@@ -718,6 +741,9 @@ export function attachFeedbackMethods(ClashGame) {
                 gold,
                 gems,
                 trophies,
+                jokers,
+                cardId: validCard ? validCard.id : '',
+                cardQty,
                 chestTier: validChest,
                 message,
                 fromName: (this.playerName || 'Admin').trim().slice(0, 24),
@@ -751,6 +777,9 @@ export function attachFeedbackMethods(ClashGame) {
                 if (goldEl) goldEl.value = '';
                 if (gemsEl) gemsEl.value = '';
                 if (trophiesEl) trophiesEl.value = '';
+                if (jokersEl) jokersEl.value = '';
+                if (cardIdEl) cardIdEl.value = '';
+                if (cardQtyEl) cardQtyEl.value = '';
                 if (chestEl) chestEl.value = '';
                 if (msgEl) msgEl.value = '';
             }
@@ -771,6 +800,11 @@ export function attachFeedbackMethods(ClashGame) {
                 if (g.gold > 0) parts.push(`+${g.gold.toLocaleString('de-DE')} 🪙`);
                 if (g.gems > 0) parts.push(`+${g.gems.toLocaleString('de-DE')} 💎`);
                 if (g.trophies > 0) parts.push(`+${g.trophies} 🏆`);
+                if (g.jokers > 0) parts.push(`+${g.jokers} 🃏 Joker`);
+                if (g.cardId && g.cardQty > 0) {
+                    const c = CARD_DEFS.find(x => x.id === g.cardId);
+                    if (c) parts.push(`+${g.cardQty}× ${c.icon} ${c.name}`);
+                }
                 if (g.chestTier && CHEST_DEFS[g.chestTier]) parts.push(`🎁 ${CHEST_DEFS[g.chestTier].name}`);
                 return `
                     <div class="rounded-lg bg-slate-950/80 border border-white/10 p-2 text-[10px]">
@@ -851,6 +885,15 @@ export function attachFeedbackMethods(ClashGame) {
             if (next.trophies > 0) {
                 cards.push(`<div class="rounded-xl bg-slate-900/90 border border-yellow-300/60 p-2 flex flex-col items-center"><span class="text-2xl">🏆</span><span class="font-clash text-sm text-yellow-300">+${next.trophies.toLocaleString('de-DE')}</span><span class="text-[9px] text-slate-300 font-bold">Trophäen</span></div>`);
             }
+            if (next.jokers > 0) {
+                cards.push(`<div class="rounded-xl bg-slate-900/90 border border-fuchsia-400/70 p-2 flex flex-col items-center"><span class="text-2xl">🃏</span><span class="font-clash text-sm text-fuchsia-300">+${next.jokers.toLocaleString('de-DE')}</span><span class="text-[9px] text-slate-300 font-bold">Karten-Joker</span></div>`);
+            }
+            if (next.cardId && next.cardQty > 0) {
+                const c = CARD_DEFS.find(x => x.id === next.cardId);
+                if (c) {
+                    cards.push(`<div class="rounded-xl bg-slate-900/90 border border-indigo-400/70 p-2 flex flex-col items-center"><span class="text-2xl">${c.icon}</span><span class="font-clash text-sm text-sky-300">+${next.cardQty.toLocaleString('de-DE')}×</span><span class="text-[9px] text-slate-200 font-bold truncate max-w-full">${escapeHtml(c.name)}</span></div>`);
+                }
+            }
             if (next.chestTier && CHEST_DEFS[next.chestTier]) {
                 cards.push(`<div class="rounded-xl bg-slate-900/90 border border-purple-400/70 p-2 flex flex-col items-center">${renderChestSvg(next.chestTier, 'w-9 h-9')}<span class="font-clash text-[10px] text-purple-200 leading-tight mt-0.5">${escapeHtml(CHEST_DEFS[next.chestTier].name)}</span></div>`);
             }
@@ -889,6 +932,11 @@ export function attachFeedbackMethods(ClashGame) {
                 this.trophies = (this.trophies || 0) + gift.trophies;
                 this.bestTrophies = Math.max(this.bestTrophies || 0, this.trophies);
             }
+            if (gift.cardId && gift.cardQty > 0 && typeof this.getCardProg === 'function') {
+                const prog = this.getCardProg(gift.cardId);
+                prog.count = (prog.count || 0) + gift.cardQty;
+                if (typeof this.renderLobbyDeckBuilder === 'function') this.renderLobbyDeckBuilder();
+            }
 
             // Mark claimed in Firebase so it never pops up twice
             if (this.cloudUid && gift.targetUid === this.cloudUid) {
@@ -905,8 +953,12 @@ export function attachFeedbackMethods(ClashGame) {
             if (typeof this.syncMyProfileToCloud === 'function') this.syncMyProfileToCloud(true);
 
             sfx.playTowerDestroy();
-            if (gift.gold > 0 || gift.gems > 0 || gift.trophies > 0) {
+            if (gift.gold > 0 || gift.gems > 0 || gift.trophies > 0 || gift.jokers > 0 || (gift.cardId && gift.cardQty > 0)) {
                 this.showToast('Admin-Geschenk eingesammelt! 🎁👑');
+            }
+
+            if (gift.jokers > 0 && typeof this.openJokerPicker === 'function') {
+                this.openJokerPicker(gift.jokers);
             }
 
             if (gift.chestTier && CHEST_DEFS[gift.chestTier]) {
@@ -914,7 +966,7 @@ export function attachFeedbackMethods(ClashGame) {
                     name: CHEST_DEFS[gift.chestTier].name,
                     tier: gift.chestTier
                 });
-            } else if (this.pendingAdminGifts.length > 0) {
+            } else if (!gift.jokers && this.pendingAdminGifts.length > 0) {
                 setTimeout(() => this.showNextAdminGiftPopup(), 250);
             }
             return true;

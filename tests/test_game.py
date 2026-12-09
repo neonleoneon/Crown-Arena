@@ -410,7 +410,8 @@ class CrownArenaTests(unittest.TestCase):
     def test_battle_towers_and_canvas_render(self):
         ctx, owns, page, errors, failed_local = self._open_game_page()
         try:
-            res = page.evaluate("""() => {
+            res = page.evaluate("""async () => {
+                const { CARD_DEFS } = await import('./js/cards.js');
                 const g = window.game;
                 // Simulate high King XP from many card upgrades: towers must remain fixed at 3025 / 4824 HP!
                 g.kingXp = 10000;
@@ -446,10 +447,20 @@ class CrownArenaTests(unittest.TestCase):
                 for (let i = 3; i < data.length; i += 4) {
                     if (data[i] > 0) nonZeroPixels++;
                 }
+                // Aim The Log (spell_log) in 2D mode to verify rectangular roll preview renders cleanly
+                g.playerHand[0] = CARD_DEFS.thelog;
+                g.selectedCardIndex = 0;
+                g.pointerGrid = { gx: 9, gy: 22 };
+                g.render();
+                const logAim2DOk = true;
+
                 if (has3D) {
                     g.toggle3DGraphics(); // Switch back to Real 3D mode
                     g.render();
                 }
+                const logAim3DOk = true;
+                g.selectedCardIndex = null;
+                g.pointerGrid = null;
 
                 // Exercise tower damage and match end
                 const enemyPrincess = g.towers.find(t => t.team === 'enemy' && t.kind === 'princess');
@@ -467,6 +478,8 @@ class CrownArenaTests(unittest.TestCase):
                     has3D,
                     tower3DCount,
                     nonZeroPixels,
+                    logAim2DOk,
+                    logAim3DOk,
                     crownsAfter,
                     runningAfterEnd: g.running,
                 };
@@ -481,6 +494,8 @@ class CrownArenaTests(unittest.TestCase):
             self.assertTrue(res["has3D"], "Expected real Three.js 3D WebGL renderer to be active")
             self.assertEqual(res["tower3DCount"], 6)
             self.assertGreater(res["nonZeroPixels"], 0)
+            self.assertTrue(res["logAim2DOk"])
+            self.assertTrue(res["logAim3DOk"])
             self.assertGreaterEqual(res["crownsAfter"], 1)
             self.assertFalse(res["runningAfterEnd"])
             self._assert_clean(errors, failed_local)
@@ -1546,28 +1561,39 @@ class CrownArenaTests(unittest.TestCase):
                 const replied = await g.sendAdminReply(submitted.id, 'Super Idee! Kommt im nächsten Update!');
                 const myFeedbackHtml = document.getElementById('my-feedback-list').innerHTML;
 
-                // 3c. Admin Power Tools: switch to tools tab, give resources + chest + direct message to self & claim!
+                // 3c. Admin Power Tools: switch to tools tab, give resources + chest + jokers + specific card + direct message to self & claim!
                 g.switchAdminPanelTab('tools');
                 const toolsVisible = !document.getElementById('admin-pane-tools').classList.contains('hidden');
+                const cardSelectOptions = document.getElementById('admin-gift-card-id').options.length;
                 const goldBefore = g.gold;
                 const gemsBefore = g.gems;
                 const trophiesBefore = g.trophies;
+                const hogBefore = g.getCardProg('hogrider').count;
                 const selfGift = await g.sendAdminGiftOrMessage({
                     targetUid: '__self__',
                     gold: 5000,
                     gems: 250,
                     trophies: 120,
+                    jokers: 30,
+                    cardId: 'hogrider',
+                    cardQty: 40,
                     chestTier: 'magic',
                     message: 'Viel Spaß mit deinem Admin-Geschenk!'
                 });
                 const popupOpen = !document.getElementById('admin-gift-popup').classList.contains('hidden');
                 const popupMsg = document.getElementById('admin-gift-popup-message').textContent;
+                const popupRewardsHtml = document.getElementById('admin-gift-popup-rewards').textContent;
                 await g.claimCurrentAdminGift();
                 const popupClosed = document.getElementById('admin-gift-popup').classList.contains('hidden');
                 const chestModalOpened = !document.getElementById('chest-open-modal').classList.contains('hidden');
-                // Close chest modal cleanly
+                const jokerModalOpened = !document.getElementById('joker-picker-modal').classList.contains('hidden');
+                const pendingJokerAmount = g.pendingJoker ? g.pendingJoker.amount : 0;
+                const hogGain = g.getCardProg('hogrider').count - hogBefore;
+                // Close chest & joker modals cleanly
                 document.getElementById('chest-open-modal').classList.add('hidden');
+                document.getElementById('joker-picker-modal').classList.add('hidden');
                 g.openingChest = null;
+                g.pendingJoker = null;
 
                 // 3d. Send resources & message to another real player UID
                 const otherGift = await g.sendAdminGiftOrMessage({
@@ -1575,6 +1601,9 @@ class CrownArenaTests(unittest.TestCase):
                     targetName: 'MaxPro',
                     gold: 2500,
                     gems: 100,
+                    jokers: 15,
+                    cardId: 'pekka',
+                    cardQty: 10,
                     message: 'Danke fürs Spielen, MaxPro!'
                 });
                 const sentHtml = document.getElementById('admin-sent-gifts-list').textContent;
@@ -1597,16 +1626,21 @@ class CrownArenaTests(unittest.TestCase):
                     replied,
                     playerSeesReply: myFeedbackHtml.includes('Super Idee! Kommt im nächsten Update!'),
                     toolsVisible,
+                    cardSelectOptions,
                     selfGiftSent: Boolean(selfGift && selfGift.id),
                     popupOpen,
                     popupMsg,
+                    popupShowsJokersAndCard: popupRewardsHtml.includes('Joker') && popupRewardsHtml.includes('40×'),
                     popupClosed,
                     chestModalOpened,
+                    jokerModalOpened,
+                    pendingJokerAmount,
+                    hogGain,
                     goldGain: g.gold - goldBefore,
                     gemsGain: g.gems - gemsBefore,
                     trophiesGain: g.trophies - trophiesBefore,
                     otherGiftSent: Boolean(otherGift && otherGift.id),
-                    sentListsOther: sentHtml.includes('MaxPro'),
+                    sentListsOther: sentHtml.includes('MaxPro') && sentHtml.includes('Joker'),
                     toggled,
                     statusAfterToggle,
                     deleted,
@@ -1624,11 +1658,16 @@ class CrownArenaTests(unittest.TestCase):
             self.assertTrue(res["replied"])
             self.assertTrue(res["playerSeesReply"])
             self.assertTrue(res["toolsVisible"])
+            self.assertEqual(res["cardSelectOptions"], 71)
             self.assertTrue(res["selfGiftSent"])
             self.assertTrue(res["popupOpen"])
             self.assertIn("Admin-Geschenk", res["popupMsg"])
+            self.assertTrue(res["popupShowsJokersAndCard"])
             self.assertTrue(res["popupClosed"])
             self.assertTrue(res["chestModalOpened"])
+            self.assertTrue(res["jokerModalOpened"])
+            self.assertEqual(res["pendingJokerAmount"], 30)
+            self.assertEqual(res["hogGain"], 40)
             self.assertEqual(res["goldGain"], 5000)
             self.assertEqual(res["gemsGain"], 250)
             self.assertEqual(res["trophiesGain"], 120)

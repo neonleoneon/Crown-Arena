@@ -76,11 +76,12 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-08 — `v1.0.36`)
+## 4. Current Status (Last Updated: 2026-12-09 — `v1.0.37`)
 - **Completed**:
-  - All core systems (`v1.0.0`–`v1.0.35`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, and Admin Recovery Save Code generator) live and verified with 21/21 Playwright + Node syntax tests passing.
-  - **Leaderboards Now List Every Real Player Account (`uid`-based)** (`v1.0.36`, `js/leaderboard.js`):
-    - Updated `buildLeaderboardPlayers()` to key every real Firebase cloud player by their unique `uid` instead of collapsing accounts that share the same player name, so every real player account visible in the Admin panel also appears on the Leaderboards.
+  - All core systems (`v1.0.0`–`v1.0.36`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, Admin Recovery Save Code generator, and `uid`-based Leaderboards listing every real player account) live and verified with 21/21 Playwright + Node syntax tests passing.
+  - **The Log Rectangular Aim Indicator & Admin Joker/Specific Card Gifting** (`v1.0.37`, `js/renderer.js`, `js/feedback.js`, `index.html`):
+    - Fixed aiming **The Log** (`spell_log`) so both the 3D WebGL HUD overlay (`drawProjectedLogRect`) and 2D Canvas fallback render a rolling rectangle (`width: 3.9`, `rollDistance: 10.1`) with 3 forward chevrons and a starting log bar instead of a circle.
+    - Added **Karten-Joker (`#admin-gift-jokers`)** and **Specific Card (`#admin-gift-card-id` with all 70 cards + `#admin-gift-card-qty`)** gifting to the Admin Control Center (`👑 ADMIN-ZENTRALE` → `🎁 Geschenke & Chat`), displayed in `#admin-gift-popup` and granted immediately on claim.
 
 ---
 
