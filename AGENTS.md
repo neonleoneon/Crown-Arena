@@ -77,13 +77,12 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-09 — `v1.0.38`)
+## 4. Current Status (Last Updated: 2026-12-09 — `v1.0.39`)
 - **Completed**:
-  - All core systems (`v1.0.0`–`v1.0.37`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, Admin Recovery Save Code generator, `uid`-based Leaderboards, The Log rectangular aim preview, and Admin Joker/Specific Card gifting) live and verified.
-  - **Live Real-Player Global & 1-on-1 Direct Chat Menu (`💬 Spieler-Chat`)** (`v1.0.38`, `js/chat.js`, `js/cloud-sync.js`, `js/leaderboard.js`, `js/main.js`, `index.html`):
-    - Added a dedicated **`💬`** button (`#lobby-chat-btn`) with live unread badge (`#lobby-chat-badge`) in the Lobby header opening `#player-chat-modal`.
-    - **🌍 Globaler Chat**: Live shared chat room (`/globalChat/<msgId>.json`) where all real players can talk together in real time (3s live polling while open), with quick-message chips, tap-to-DM replies, and Admin delete buttons.
-    - **💌 Privat-Chats (1-zu-1 DMs)**: Symmetric 2-way private chat threads (`/directChats/<roomKey>/<msgId>.json` + `/directInbox/<uid>/<peerUid>.json`) with real-player search, unread notifications, 1-tap `🌐 1v1` shortcut, and a `"💬 Privat-Chat starten"` button directly in the Leaderboard Player Inspector.
+  - All core systems (`v1.0.0`–`v1.0.38`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, Admin Recovery Save Code generator, `uid`-based Leaderboards, The Log rectangular aim preview, Admin Joker/Specific Card gifting, and Live Real-Player Global & 1-on-1 Direct Chat) live and verified.
+  - **Fixed Arena Bottom-Edge Red Aim Artifacts & Added Authentic Spell Spawn Time** (`v1.0.39`, `js/game-core.js`, `js/battle.js`, `js/renderer.js`):
+    - Fixed the smeared red spots at the bottom edge of the arena when dragging a card back over the deck: `render()` now auto-syncs canvas size on layout/viewport changes and clears the entire backing buffer with identity transform; `handleMove` & `finishCardDrag` clear `pointerGrid` and cancel selection cleanly whenever the pointer leaves `#arena-wrapper` back over the deck HUD, and tapping a card in hand no longer projects deck coordinates onto the arena edge.
+    - Added authentic **Spell Spawn Time (`pendingSpells`)** with pulsing targeting rings/Log rectangle + `drawDeployClock` countdown + spell icon in both 3D WebGL HUD overlay and 2D fallback (`0.45s`–`0.75s` depending on spell) before spell effects trigger.
     - Verified with 22/22 automated Playwright + Node ESM syntax tests passing.
 
 ---

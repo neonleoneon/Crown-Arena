@@ -123,6 +123,7 @@ export class ClashGame {
         this.units = [];
         this.projectiles = [];
         this.logs = [];
+        this.pendingSpells = [];
         this.effects = [];
         this.beams = [];
         this.burrowers = [];
@@ -689,16 +690,35 @@ export class ClashGame {
             this.renderLobbyDeckBuilder();
         });
 
+        const isPointInsideArena = (clientX, clientY) => {
+            if (!this.wrapper) return true;
+            const ar = this.wrapper.getBoundingClientRect();
+            return clientX >= ar.left && clientX <= ar.right && clientY >= ar.top && clientY <= ar.bottom - 4;
+        };
+
         const handleMove = (clientX, clientY) => {
             if (!this.running || this.selectedCardIndex === null) {
                 this.pointerGrid = null;
                 return;
             }
-            this.pointerGrid = this.screenToGrid(clientX, clientY);
+            if (!isPointInsideArena(clientX, clientY)) {
+                this.pointerGrid = null;
+                return;
+            }
+            const pos = this.screenToGrid(clientX, clientY);
+            if (!pos || pos.gy > GRID_H - 0.05 || pos.gy < 0 || pos.gx < -0.5 || pos.gx > GRID_W + 0.5) {
+                this.pointerGrid = null;
+                return;
+            }
+            this.pointerGrid = pos;
         };
 
         const handleDeploy = (clientX, clientY) => {
             if (!this.running) return;
+            if (!isPointInsideArena(clientX, clientY)) {
+                this.pointerGrid = null;
+                return;
+            }
             const pos = this.screenToGrid(clientX, clientY);
             if (this.selectedCardIndex !== null) {
                 this.tryPlayPlayerCard(this.selectedCardIndex, pos.gx, pos.gy);
@@ -721,6 +741,9 @@ export class ClashGame {
 
         // Mouse & Touch Hover / Drag Preview on Canvas & Global Release
         this.canvas.addEventListener('mousemove', (e) => handleMove(e.clientX, e.clientY));
+        this.canvas.addEventListener('mouseleave', () => {
+            if (!this.isDraggingCard) this.pointerGrid = null;
+        });
         this.canvas.addEventListener('mousedown', (e) => handleDeploy(e.clientX, e.clientY));
 
         window.addEventListener('mousemove', (e) => {
@@ -729,22 +752,29 @@ export class ClashGame {
             }
         });
 
+        const finishCardDrag = (clientX, clientY) => {
+            this.isDraggingCard = false;
+            const dragDist = (this.dragStartPos && typeof clientX === 'number')
+                ? Math.hypot(clientX - this.dragStartPos.x, clientY - this.dragStartPos.y)
+                : 99;
+            this.dragStartPos = null;
+            // If user dragged onto the arena, deploy immediately on release; if they dragged back over the deck, cancel cleanly!
+            if (typeof clientX === 'number' && dragDist > 16) {
+                const insideArena = isPointInsideArena(clientX, clientY);
+                const pos = insideArena ? this.screenToGrid(clientX, clientY) : null;
+                if (insideArena && pos && pos.gy <= GRID_H - 0.1 && pos.gy >= 0) {
+                    this.tryPlayPlayerCard(this.selectedCardIndex, pos.gx, pos.gy);
+                } else {
+                    this.pointerGrid = null;
+                    this.selectedCardIndex = null;
+                    this.renderHand();
+                }
+            }
+        };
+
         window.addEventListener('mouseup', (e) => {
             if (this.isDraggingCard && this.running && this.selectedCardIndex !== null) {
-                this.isDraggingCard = false;
-                const dragDist = this.dragStartPos
-                    ? Math.hypot(e.clientX - this.dragStartPos.x, e.clientY - this.dragStartPos.y)
-                    : 99;
-                this.dragStartPos = null;
-                // If user dragged onto the arena, deploy immediately on release; if they just tapped the card, keep it selected for tap-to-place!
-                if (dragDist > 16) {
-                    const pos = this.screenToGrid(e.clientX, e.clientY);
-                    if (pos.gy <= GRID_H - 0.1) {
-                        this.tryPlayPlayerCard(this.selectedCardIndex, pos.gx, pos.gy);
-                    } else {
-                        this.pointerGrid = null;
-                    }
-                }
+                finishCardDrag(e.clientX, e.clientY);
             }
         });
 
@@ -756,20 +786,18 @@ export class ClashGame {
 
         window.addEventListener('touchend', (e) => {
             if (this.isDraggingCard && this.running && this.selectedCardIndex !== null) {
-                this.isDraggingCard = false;
                 const touch = e.changedTouches && e.changedTouches[0];
-                const dragDist = (touch && this.dragStartPos)
-                    ? Math.hypot(touch.clientX - this.dragStartPos.x, touch.clientY - this.dragStartPos.y)
-                    : 99;
+                finishCardDrag(touch ? touch.clientX : null, touch ? touch.clientY : null);
+            }
+        });
+
+        window.addEventListener('touchcancel', () => {
+            if (this.isDraggingCard) {
+                this.isDraggingCard = false;
                 this.dragStartPos = null;
-                if (touch && dragDist > 16) {
-                    const pos = this.screenToGrid(touch.clientX, touch.clientY);
-                    if (pos.gy <= GRID_H - 0.1) {
-                        this.tryPlayPlayerCard(this.selectedCardIndex, pos.gx, pos.gy);
-                    } else {
-                        this.pointerGrid = null;
-                    }
-                }
+                this.pointerGrid = null;
+                this.selectedCardIndex = null;
+                this.renderHand();
             }
         });
 

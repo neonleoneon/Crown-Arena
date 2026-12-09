@@ -37,6 +37,7 @@ export function attachBattleMethods(ClashGame) {
         this.units = [];
         this.projectiles = [];
         this.logs = [];
+        this.pendingSpells = [];
         this.effects = [];
         this.beams = [];
         this.burrowers = [];
@@ -234,6 +235,49 @@ export function attachBattleMethods(ClashGame) {
         }
         const mult = this.getStatMultiplier(level);
 
+        const spawnAudioOpts = { team, allowEnemyVoice: card.rarity === 'legendary' };
+
+        if (card.type && card.type.startsWith('spell')) {
+            const deployTime = this.getSpellDeployTime(card);
+            if (!Array.isArray(this.pendingSpells)) this.pendingSpells = [];
+            this.pendingSpells.push({
+                team,
+                card,
+                gx,
+                gy,
+                level,
+                mult,
+                timer: deployTime,
+                maxTimer: deployTime
+            });
+            sfx.playChime?.('E5', '32n', -14);
+            return;
+        }
+        this.deployNonSpellCard(team, card, gx, gy, level, mult, spawnAudioOpts);
+    },
+
+    getSpellDeployTime(card) {
+        if (!card) return 0.5;
+        if (typeof card.deployTime === 'number' && card.deployTime > 0) return card.deployTime;
+        switch (card.type) {
+            case 'spell_zap':
+            case 'spell_freeze':
+            case 'spell_tornado':
+                return 0.5;
+            case 'spell_log':
+            case 'spell_poison':
+            case 'spell_lightning':
+                return 0.65;
+            case 'spell_graveyard':
+                return 0.75;
+            case 'spell_barrel':
+            case 'spell':
+            default:
+                return 0.45;
+        }
+    },
+
+    executeSpellCard(team, card, gx, gy, level, mult) {
         const spawnAudioOpts = { team, allowEnemyVoice: card.rarity === 'legendary' };
 
         if (card.type === 'spell_barrel') {
@@ -514,7 +558,9 @@ export function attachBattleMethods(ClashGame) {
             });
             return;
         }
+    },
 
+    deployNonSpellCard(team, card, gx, gy, level, mult, spawnAudioOpts) {
         // Human-like AI reaction delay whenever the player deploys a troop/building
         if (team === 'player') {
             this.aiTimer = Math.max(this.aiTimer, 0.95 + Math.random() * 0.55);
@@ -782,6 +828,18 @@ export function attachBattleMethods(ClashGame) {
 
         this.playerElixir = Math.min(10, this.playerElixir + elixirRate * dt);
         this.aiElixir = Math.min(10, this.aiElixir + elixirRate * dt);
+
+        // 1b. Pending Spell Deploy Clocks (authentic spell spawn time before effect triggers)
+        if (Array.isArray(this.pendingSpells) && this.pendingSpells.length > 0) {
+            for (let i = this.pendingSpells.length - 1; i >= 0; i--) {
+                const ps = this.pendingSpells[i];
+                ps.timer -= dt;
+                if (ps.timer <= 0) {
+                    this.pendingSpells.splice(i, 1);
+                    this.executeSpellCard(ps.team, ps.card, ps.gx, ps.gy, ps.level, ps.mult);
+                }
+            }
+        }
 
         if (this.timeLeft <= 0) {
             if (this.matchMode === 'online_mp' && this.mpState.role === 'guest' && this.mpState.connected) {
@@ -3019,9 +3077,7 @@ export function attachBattleMethods(ClashGame) {
                     this.selectedCardIndex = idx;
                     this.isDraggingCard = true;
                     sfx.playCardSelect();
-                    if (clientX !== undefined && clientY !== undefined) {
-                        this.pointerGrid = this.screenToGrid(clientX, clientY);
-                    }
+                    this.pointerGrid = null;
                 }
                 this.updateHUD();
             };

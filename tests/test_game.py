@@ -553,27 +553,34 @@ class CrownArenaTests(unittest.TestCase):
                 g.startMatch();
                 g.units = [];
 
-                // 1. Freeze freezes enemy troops & towers
+                // 1. Freeze has spawn time (pendingSpells), then freezes enemy troops & towers
                 const enemyKnight = g.spawnUnit('enemy', byId('knight'), 9, 12, 1);
                 g.deployCard('player', byId('freeze'), 9, 12, 1);
-                const knightFrozen = enemyKnight.freezeTimer > 3.0;
+                const freezePendingOk = g.pendingSpells.length === 1;
+                g.render();
+                for (let i = 0; i < 6; i++) g.update(0.1);
+                const knightFrozen = freezePendingOk && enemyKnight.freezeTimer > 3.0;
 
-                // 2. Tornado pulls enemy troops toward center
+                // 2. Tornado spawns after deploy clock, then pulls enemy troops toward center
                 const enemyGiant = g.spawnUnit('enemy', byId('giant'), 12, 12, 1);
                 enemyGiant.deployTimer = 0;
                 const distBefore = Math.hypot(enemyGiant.gx - 9, enemyGiant.gy - 12);
                 g.deployCard('player', byId('tornado'), 9, 12, 1);
-                for (let i = 0; i < 6; i++) g.update(0.1);
+                for (let i = 0; i < 11; i++) g.update(0.1);
                 const distAfter = Math.hypot(enemyGiant.gx - 9, enemyGiant.gy - 12);
 
-                // 3. Lightning strikes top-3 highest-HP targets
+                // 3. Lightning spawns after deploy clock, then strikes top-3 highest-HP targets
                 g.units = [];
+                g.tornadoZones = [];
+                g.freezeZones = [];
+                g.pendingSpells = [];
                 const t1 = g.spawnUnit('enemy', byId('giant'), 9, 12, 1);
                 const t2 = g.spawnUnit('enemy', byId('knight'), 9.5, 12, 1);
                 const t3 = g.spawnUnit('enemy', byId('archers'), 8.5, 12, 1);
                 const t4 = g.spawnUnit('enemy', byId('firespirit'), 9, 12.5, 1);
                 const hp4Before = t4.hp;
                 g.deployCard('player', byId('lightning'), 9, 12, 1);
+                for (let i = 0; i < 7; i++) g.update(0.1);
                 const lightningHitTop3Only = (t1.hp < t1.maxHp) && (t2.hp < t2.maxHp) && (t3.hp <= 0) && (t4.hp === hp4Before);
 
                 // 4. Night Witch spawns Bats periodically & on death
@@ -743,6 +750,9 @@ class CrownArenaTests(unittest.TestCase):
                 if (!gy) throw new Error('Graveyard card missing');
 
                 g.deployCard('player', gy, 9, 20, 1);
+                const pendingCount = g.pendingSpells.length;
+                g.render();
+                for (let i = 0; i < 4; i++) g.update(0.2);
                 const activeZones = g.graveyards.length;
 
                 // Advance simulation by 4 seconds in 0.25s steps
@@ -754,9 +764,10 @@ class CrownArenaTests(unittest.TestCase):
                     u => u.team === 'player' && u.def.id === 'skeleton_token'
                 ).length;
 
-                return { activeZones, spawnedSkeletons };
+                return { pendingCount, activeZones, spawnedSkeletons };
             }""")
 
+            self.assertEqual(res["pendingCount"], 1)
             self.assertEqual(res["activeZones"], 1)
             self.assertGreaterEqual(res["spawnedSkeletons"], 2)
             self._assert_clean(errors, failed_local)

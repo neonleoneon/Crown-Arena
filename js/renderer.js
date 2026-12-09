@@ -5,12 +5,24 @@ export function attachRendererMethods(ClashGame) {
     Object.assign(ClashGame.prototype, {
     render() {
         const ctx = this.ctx;
-        const ts = this.tileSize;
         const nowMs = performance.now();
         const nowSec = nowMs / 1000;
         const rect = this.wrapper.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        if (
+            rect.width > 0 && rect.height > 0 &&
+            (Math.abs(this.canvas.width - Math.round(rect.width * dpr)) > 2 ||
+             Math.abs(this.canvas.height - Math.round(rect.height * dpr)) > 2)
+        ) {
+            this.resize();
+        }
+        const ts = this.tileSize;
 
-        ctx.clearRect(0, 0, rect.width, rect.height);
+        // Clear the entire backing buffer (immune to mobile viewport/DPR rounding drift)
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        ctx.restore();
 
         // Real 3D WebGL Mode (Three.js) + Pixel-Perfect Projected 2D HUD Overlay!
         if (this.use3D && this.ensure3DRenderer() && this.renderer3d && this.renderer3d.ready) {
@@ -105,7 +117,7 @@ export function attachRendererMethods(ClashGame) {
                 else ctx.fillRect(arenaW / 2, 0, arenaW / 2, 11 * ts);
             }
 
-            if (this.pointerGrid) {
+            if (this.pointerGrid && this.pointerGrid.gy >= 0 && this.pointerGrid.gy <= GRID_H - 0.05) {
                 const { gx, gy } = this.pointerGrid;
                 const valid = this.isValidDeployZone('player', gx, gy, card);
                 ctx.save();
@@ -164,6 +176,50 @@ export function attachRendererMethods(ClashGame) {
                     ctx.fill();
                 }
                 ctx.restore();
+            }
+        }
+
+        // 3a. Pending Spell Spawn-Time Indicators & Deploy Clocks (2D)
+        if (Array.isArray(this.pendingSpells) && this.pendingSpells.length > 0) {
+            for (const ps of this.pendingSpells) {
+                const isPlayer = ps.team === 'player';
+                const strokeCol = isPlayer ? '#38bdf8' : '#f87171';
+                const fillCol = isPlayer ? 'rgba(56, 189, 248, 0.18)' : 'rgba(248, 113, 113, 0.20)';
+                ctx.save();
+                if (ps.card.type === 'spell_log') {
+                    const logW = (ps.card.width || 3.9) * ts;
+                    const logLen = (ps.card.rollDistance || 10.1) * ts;
+                    const dir = isPlayer ? -1 : 1;
+                    const top = dir < 0 ? ps.gy * ts - logLen : ps.gy * ts;
+                    ctx.fillStyle = fillCol;
+                    ctx.strokeStyle = strokeCol;
+                    ctx.lineWidth = 2.2;
+                    ctx.setLineDash([5, 4]);
+                    ctx.fillRect(ps.gx * ts - logW / 2, top, logW, logLen);
+                    ctx.strokeRect(ps.gx * ts - logW / 2, top, logW, logLen);
+                    ctx.setLineDash([]);
+                } else {
+                    const rad = (ps.card.radius || 2.5) * ts;
+                    ctx.fillStyle = fillCol;
+                    ctx.strokeStyle = strokeCol;
+                    ctx.lineWidth = 2.2;
+                    ctx.setLineDash([5, 4]);
+                    ctx.beginPath();
+                    ctx.arc(ps.gx * ts, ps.gy * ts, rad, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+                ctx.restore();
+                this.drawDeployClock(ctx, ps.gx * ts, ps.gy * ts, 14, ps.timer, ps.maxTimer || 0.5);
+                if (ps.card.icon) {
+                    ctx.save();
+                    ctx.font = '14px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(ps.card.icon, ps.gx * ts, ps.gy * ts - 18);
+                    ctx.restore();
+                }
             }
         }
 
@@ -2303,7 +2359,7 @@ export function attachRendererMethods(ClashGame) {
         };
 
         // 1. Card Placement Preview & Spell/Building Range Ring on 3D Floor
-        if (this.selectedCardIndex !== null && this.pointerGrid) {
+        if (this.selectedCardIndex !== null && this.pointerGrid && this.pointerGrid.gy >= 0 && this.pointerGrid.gy <= GRID_H - 0.05) {
             const card = this.playerHand[this.selectedCardIndex];
             if (card) {
                 const gx = this.pointerGrid.gx;
@@ -2328,6 +2384,36 @@ export function attachRendererMethods(ClashGame) {
                             valid ? 'rgba(56, 189, 248, 0.5)' : 'rgba(239, 68, 68, 0.6)',
                             '#ffffff'
                         );
+                    }
+                }
+            }
+        }
+
+        // 1b. Pending Spell Spawn-Time Indicators & Deploy Clocks on 3D Floor
+        if (Array.isArray(this.pendingSpells) && this.pendingSpells.length > 0) {
+            for (const ps of this.pendingSpells) {
+                const isPlayer = ps.team === 'player';
+                if (ps.card.type === 'spell_log') {
+                    const len = ps.card.rollDistance || 10.1;
+                    drawProjectedLogRect(ps.gx, ps.gy, ps.card.width || 3.9, isPlayer ? len : -len, isPlayer);
+                } else {
+                    drawProjectedRing(
+                        ps.gx, ps.gy, ps.card.radius || 2.5,
+                        isPlayer ? 'rgba(56, 189, 248, 0.18)' : 'rgba(248, 113, 113, 0.22)',
+                        isPlayer ? '#38bdf8' : '#f87171',
+                        true
+                    );
+                }
+                const pt = r3d.projectToScreen(ps.gx, ps.gy, 1.35);
+                if (pt) {
+                    this.drawDeployClock(ctx, pt.x, pt.y, 16, ps.timer, ps.maxTimer || 0.5);
+                    if (ps.card.icon) {
+                        ctx.save();
+                        ctx.font = '15px sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(ps.card.icon, pt.x, pt.y - 20);
+                        ctx.restore();
                     }
                 }
             }
