@@ -74,9 +74,12 @@ export function attachCloudSyncMethods(ClashGame) {
                 if (typeof this.checkIncomingAdminGifts === 'function') {
                     this.checkIncomingAdminGifts();
                 }
+                if (typeof this.pollPlayerChatInbox === 'function') {
+                    this.pollPlayerChatInbox();
+                }
             }, 1400);
 
-            // Periodic background sync (players & admin gifts every 25s, clan chat every 6s when in a clan)
+            // Periodic background sync (players, admin gifts & DM inbox every 25s, clan chat every 6s when in a clan)
             this._cloudPlayersTimer = setInterval(async () => {
                 if (this.running) return; // Don't interrupt active 3D match frames
                 const wiped = await this.checkIfMyAccountWasDeleted();
@@ -84,6 +87,9 @@ export function attachCloudSyncMethods(ClashGame) {
                 this.fetchCloudPlayers(false);
                 if (typeof this.checkIncomingAdminGifts === 'function') {
                     this.checkIncomingAdminGifts();
+                }
+                if (typeof this.pollPlayerChatInbox === 'function') {
+                    this.pollPlayerChatInbox();
                 }
             }, 25000);
 
@@ -118,6 +124,7 @@ export function attachCloudSyncMethods(ClashGame) {
                 fetchJsonWithTimeout(`${FIREBASE_DB_URL}/players/${encodeURIComponent(uid)}.json`, { method: 'DELETE' }),
                 fetchJsonWithTimeout(`${FIREBASE_DB_URL}/playerBackups/${encodeURIComponent(uid)}.json`, { method: 'DELETE' }),
                 fetchJsonWithTimeout(`${FIREBASE_DB_URL}/adminGifts/${encodeURIComponent(uid)}.json`, { method: 'DELETE' }),
+                fetchJsonWithTimeout(`${FIREBASE_DB_URL}/directInbox/${encodeURIComponent(uid)}.json`, { method: 'DELETE' }),
                 markDeleted
                     ? fetchJsonWithTimeout(`${FIREBASE_DB_URL}/deletedAccounts/${encodeURIComponent(uid)}.json`, {
                         method: 'PUT',

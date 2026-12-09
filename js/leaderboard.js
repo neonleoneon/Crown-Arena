@@ -938,6 +938,11 @@ export function attachLeaderboardMethods(ClashGame) {
                             ⚔️ 1v1 Testkampf
                         </button>
                     `}
+                    ${(!player.isMe && player.isRealPlayer && player.uid) ? `
+                        <button onclick="game.openDirectChatWithPlayer('${String(player.uid).replace(/'/g, '')}', '${String(player.name || 'Spieler').replace(/'/g, '')}', ${Number(player.trophies) || 0}, '${String(player.clanName || 'Kein Clan').replace(/'/g, '')}')" class="col-span-2 py-2.5 px-3 rounded-2xl bg-gradient-to-b from-fuchsia-500 to-purple-700 hover:from-fuchsia-400 hover:to-purple-600 border-b-4 border-purple-900 font-clash text-xs text-white cursor-pointer active:translate-y-0.5">
+                            💬 Privat-Chat starten
+                        </button>
+                    ` : ''}
                     ${player.isMe ? `<button onclick="game.closeLeaderboardPlayerModal()" class="py-2.5 rounded-2xl bg-slate-700 hover:bg-slate-600 font-clash text-xs text-white cursor-pointer">Schließen</button>` : ''}
                 </div>
             `;

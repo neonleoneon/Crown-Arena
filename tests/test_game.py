@@ -2106,6 +2106,109 @@ class CrownArenaTests(unittest.TestCase):
             if owns:
                 ctx.close()
 
+    def test_real_player_global_and_direct_chat(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            res = page.evaluate("""async () => {
+                const { makeDirectChatRoomKey } = await import('./js/chat.js');
+                const g = window.game;
+                g.dismissLoadingScreen(true);
+                g.playerName = 'ChatHero';
+                g.trophies = 2200;
+
+                // Seed a real peer player in cloudPlayers
+                g.cloudPlayers = [{
+                    id: 'cloud_p_friend_777',
+                    uid: 'p_friend_777',
+                    name: 'LukasRoyale',
+                    tag: '#LUKAS77',
+                    trophies: 2450,
+                    clanName: 'Temu Kings',
+                    isRealPlayer: true,
+                    deckIds: ['hogrider', 'valkyrie', 'musketeer', 'fireball', 'zap', 'skeletons', 'cannon', 'knight']
+                }];
+
+                // 1. Symmetric DM room key must be identical regardless of player order
+                const keyAB = makeDirectChatRoomKey(g.cloudUid, 'p_friend_777');
+                const keyBA = makeDirectChatRoomKey('p_friend_777', g.cloudUid);
+
+                // 2. Open Player Chat modal from Lobby button
+                document.getElementById('lobby-chat-btn').click();
+                const modalOpen = !document.getElementById('player-chat-modal').classList.contains('hidden');
+
+                // 3. Send a message in Global Chat & verify rendered
+                const globalInput = document.getElementById('global-chat-input');
+                globalInput.value = 'Hallo alle zusammen, Lust auf 1v1?';
+                const sentGlobal = await g.sendGlobalChatMessage();
+                const globalHtml = document.getElementById('global-chat-messages').textContent;
+
+                // 4. Simulate an incoming unread DM from LukasRoyale -> badge lights up
+                g.directChatInbox['p_friend_777'] = {
+                    peerUid: 'p_friend_777',
+                    peerName: 'LukasRoyale',
+                    fromUid: 'p_friend_777',
+                    fromName: 'LukasRoyale',
+                    lastText: 'Hey, bist du online?',
+                    updatedAt: Date.now() + 5000,
+                    roomKey: keyAB
+                };
+                g.updatePlayerChatBadges();
+                const unreadBeforeOpen = g.getUnreadDirectChatCount();
+                const badgeVisibleBefore = !document.getElementById('lobby-chat-badge').classList.contains('hidden');
+
+                // 5. Switch to Privat-Chats tab, search for LukasRoyale, open 1-on-1 DM & send reply
+                g.switchPlayerChatTab('dm');
+                g.setPlayerChatSearch('Lukas');
+                const dmListHtml = document.getElementById('dm-players-list').textContent;
+                g.openDirectChatWithPlayer('p_friend_777', 'LukasRoyale', 2450, 'Temu Kings');
+                const threadVisible = !document.getElementById('dm-thread-view').classList.contains('hidden');
+                const peerTitle = document.getElementById('dm-thread-peer-name').textContent;
+
+                const dmInput = document.getElementById('dm-chat-input');
+                dmInput.value = 'Ja klar, lass direkt 1v1 spielen!';
+                const sentDm = await g.sendDirectChatMessage();
+                const dmThreadHtml = document.getElementById('dm-chat-messages').textContent;
+                const unreadAfterReply = g.getUnreadDirectChatCount();
+
+                // 6. Close chat modal cleanly
+                g.closePlayerChatModal();
+                const modalClosed = document.getElementById('player-chat-modal').classList.contains('hidden');
+
+                return {
+                    keysMatch: keyAB && keyAB === keyBA,
+                    modalOpen,
+                    sentGlobalId: Boolean(sentGlobal && sentGlobal.id),
+                    globalHasMsg: globalHtml.includes('Hallo alle zusammen, Lust auf 1v1?') && globalHtml.includes('ChatHero'),
+                    unreadBeforeOpen,
+                    badgeVisibleBefore,
+                    dmListShowsLukas: dmListHtml.includes('LukasRoyale') && dmListHtml.includes('Hey, bist du online?'),
+                    threadVisible,
+                    peerTitle,
+                    sentDmId: Boolean(sentDm && sentDm.id),
+                    dmThreadHasReply: dmThreadHtml.includes('Ja klar, lass direkt 1v1 spielen!'),
+                    unreadAfterReply,
+                    modalClosed,
+                };
+            }""")
+
+            self.assertTrue(res["keysMatch"])
+            self.assertTrue(res["modalOpen"])
+            self.assertTrue(res["sentGlobalId"])
+            self.assertTrue(res["globalHasMsg"])
+            self.assertEqual(res["unreadBeforeOpen"], 1)
+            self.assertTrue(res["badgeVisibleBefore"])
+            self.assertTrue(res["dmListShowsLukas"])
+            self.assertTrue(res["threadVisible"])
+            self.assertEqual(res["peerTitle"], "LukasRoyale")
+            self.assertTrue(res["sentDmId"])
+            self.assertTrue(res["dmThreadHasReply"])
+            self.assertEqual(res["unreadAfterReply"], 0)
+            self.assertTrue(res["modalClosed"])
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()
