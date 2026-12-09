@@ -38,6 +38,7 @@ export class ClashGame {
         this.gems = 0;
         this.trophies = 0;
         this.claimedTrophyMilestones = [];
+        this.claimedKingMilestones = [];
         this.passCrowns = 0;
         this.claimedPassTiers = [];
         this.pendingJoker = null;

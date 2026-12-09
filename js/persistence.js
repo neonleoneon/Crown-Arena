@@ -56,6 +56,7 @@ export function setupCloudAndMultiplayer() {
         if (typeof data.gems === 'number') window.game.gems = data.gems;
         if (typeof data.trophies === 'number') window.game.trophies = data.trophies;
         if (Array.isArray(data.claimedTrophyMilestones)) window.game.claimedTrophyMilestones = data.claimedTrophyMilestones;
+        if (Array.isArray(data.claimedKingMilestones)) window.game.claimedKingMilestones = data.claimedKingMilestones;
         if (typeof data.passCrowns === 'number') window.game.passCrowns = data.passCrowns;
         if (Array.isArray(data.claimedPassTiers)) window.game.claimedPassTiers = data.claimedPassTiers;
         if (typeof data.kingXp === 'number') window.game.kingXp = data.kingXp;
@@ -123,6 +124,7 @@ export function setupCloudAndMultiplayer() {
         gems: window.game.gems,
         trophies: window.game.trophies,
         claimedTrophyMilestones: window.game.claimedTrophyMilestones,
+        claimedKingMilestones: window.game.claimedKingMilestones || [],
         passCrowns: window.game.passCrowns,
         claimedPassTiers: window.game.claimedPassTiers,
         kingXp: window.game.kingXp,

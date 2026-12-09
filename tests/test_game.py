@@ -412,10 +412,11 @@ class CrownArenaTests(unittest.TestCase):
         try:
             res = page.evaluate("""async () => {
                 const { CARD_DEFS } = await import('./js/cards.js');
+                const { getKingLevelXpThreshold } = await import('./js/kings-journey.js');
                 const g = window.game;
-                // Simulate high King XP from many card upgrades: towers must remain fixed at 3025 / 4824 HP!
-                g.kingXp = 10000;
-                g.startMatch({ mode: 'solo', enemyLevel: 25 });
+                // Player at King Level 30 -> Tower Power Level 11 (3052 / 4824 HP); Enemy at Level 16 (4858 / 7704 HP)
+                g.kingXp = getKingLevelXpThreshold(30);
+                g.startMatch({ mode: 'solo', enemyLevel: 16 });
                 g.update(0.1);
                 g.render();
 
@@ -515,8 +516,8 @@ class CrownArenaTests(unittest.TestCase):
 
             self.assertEqual(res["towerCount"], 6)
             self.assertTrue(res["allPositiveHp"])
-            self.assertEqual(res["princessHps"], [3025, 3025, 3025, 3025])
-            self.assertEqual(res["kingHps"], [4824, 4824])
+            self.assertEqual(res["princessHps"], [3052, 3052, 4858, 4858])
+            self.assertEqual(res["kingHps"], [4824, 7704])
             self.assertEqual(res["kingCount"], 2)
             self.assertEqual(res["princessCount"], 4)
             self.assertTrue(res["has3D"], "Expected real Three.js 3D WebGL renderer to be active")
@@ -2247,6 +2248,102 @@ class CrownArenaTests(unittest.TestCase):
             self.assertTrue(res["dmThreadHasReply"])
             self.assertEqual(res["unreadAfterReply"], 0)
             self.assertTrue(res["modalClosed"])
+            self._assert_clean(errors, failed_local)
+        finally:
+            if owns:
+                ctx.close()
+
+    def test_kings_journey_and_tower_levels(self):
+        ctx, owns, page, errors, failed_local = self._open_game_page()
+        try:
+            res = page.evaluate("""async () => {
+                const {
+                    MAX_CARD_LEVEL,
+                    TOWER_LEVEL_STATS,
+                    getKingLevelXpThreshold,
+                    getTowerPowerForKingLevel
+                } = await import('./js/kings-journey.js');
+                const g = window.game;
+                g.dismissLoadingScreen(true);
+
+                // 1. Authentic rarity starting levels (Common 1, Rare 3, Epic 6, Legendary 9)
+                const startLevels = {
+                    common: g.getCardProg('knight').level,
+                    rare: g.getCardProg('hogrider').level,
+                    epic: g.getCardProg('pekka').level,
+                    legendary: g.getCardProg('thelog').level,
+                };
+
+                // 2. Upgrading a card grants King XP & caps strictly at Level 16
+                g.gold = 999999;
+                const kp = g.getCardProg('knight');
+                kp.level = 15;
+                kp.count = 10000;
+                const xpBefore = g.kingXp;
+                g.openCardDetail('knight');
+                g.upgradeInspectedCard();
+                const levelAfterMax = g.getCardProg('knight').level;
+                const xpGained = g.kingXp - xpBefore;
+                const maxBadgeText = document.getElementById('cd-level-badge').textContent;
+                // Trying to upgrade past 16 must stay at 16
+                g.upgradeInspectedCard();
+                const levelAfterExtraTry = g.getCardProg('knight').level;
+                g.closeCardDetail();
+
+                // 3. Open King's Journey modal via top-left King XP bar & claim Level 2 Tower Upgrade milestone
+                g.kingXp = getKingLevelXpThreshold(2);
+                g.updateLobbyUI();
+                const badgeVisible = !document.getElementById('king-journey-badge').classList.contains('hidden');
+                document.getElementById('lobby-king-journey-btn').click();
+                const modalOpen = !document.getElementById('kings-journey-modal').classList.contains('hidden');
+                const towerLvAtKl2 = g.getTowerPowerLevel();
+                const claimedLv2 = g.claimKingsJourneyMilestone(2);
+                // Close any chest modal triggered by Lv 2 reward
+                document.getElementById('chest-open-modal').classList.add('hidden');
+                g.openingChest = null;
+                g.closeKingsJourneyModal();
+
+                // 4. Verify exact Clash Royale Tower Power unlock levels (KL 1->1, KL 30->11, KL 42->14, KL 54->15, KL 75->16)
+                const towerMapOk = (
+                    getTowerPowerForKingLevel(1) === 1 &&
+                    getTowerPowerForKingLevel(30) === 11 &&
+                    getTowerPowerForKingLevel(42) === 14 &&
+                    getTowerPowerForKingLevel(54) === 15 &&
+                    getTowerPowerForKingLevel(75) === 16
+                );
+
+                return {
+                    startLevels,
+                    maxCap: MAX_CARD_LEVEL,
+                    levelAfterMax,
+                    levelAfterExtraTry,
+                    xpGained,
+                    maxBadgeText,
+                    badgeVisible,
+                    modalOpen,
+                    towerLvAtKl2,
+                    claimedLv2,
+                    towerMapOk,
+                    lv1PrincessHp: TOWER_LEVEL_STATS[1].princessHp,
+                    lv16KingHp: TOWER_LEVEL_STATS[16].kingHp,
+                    lv16Dmg: TOWER_LEVEL_STATS[16].dmg,
+                };
+            }""")
+
+            self.assertEqual(res["startLevels"], {"common": 1, "rare": 3, "epic": 6, "legendary": 9})
+            self.assertEqual(res["maxCap"], 16)
+            self.assertEqual(res["levelAfterMax"], 16)
+            self.assertEqual(res["levelAfterExtraTry"], 16)
+            self.assertGreater(res["xpGained"], 0)
+            self.assertIn("16", res["maxBadgeText"])
+            self.assertTrue(res["badgeVisible"])
+            self.assertTrue(res["modalOpen"])
+            self.assertEqual(res["towerLvAtKl2"], 2)
+            self.assertTrue(res["claimedLv2"])
+            self.assertTrue(res["towerMapOk"])
+            self.assertEqual(res["lv1PrincessHp"], 1400)
+            self.assertEqual(res["lv16KingHp"], 7704)
+            self.assertEqual(res["lv16Dmg"], 173)
             self._assert_clean(errors, failed_local)
         finally:
             if owns:

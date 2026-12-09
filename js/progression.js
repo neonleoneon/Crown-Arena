@@ -7,6 +7,11 @@ import {
     buildChestRewards,
     renderChestSvg
 } from './chests.js';
+import {
+    MAX_CARD_LEVEL,
+    RARITY_START_LEVEL,
+    getCardUpgradeXp
+} from './kings-journey.js';
 
 export function attachProgressionMethods(ClashGame) {
     Object.assign(ClashGame.prototype, {
@@ -608,11 +613,24 @@ export function attachProgressionMethods(ClashGame) {
         if (gemsEl) gemsEl.textContent = this.gems.toLocaleString('de-DE');
         if (trophiesEl) trophiesEl.textContent = this.trophies.toLocaleString('de-DE');
 
-        const kingLvl = 1 + Math.floor(this.kingXp / 100);
+        const kjProg = typeof this.getKingXpProgress === 'function'
+            ? this.getKingXpProgress()
+            : { kingLevel: 1 + Math.floor((this.kingXp || 0) / 100), pct: Math.max(8, (this.kingXp || 0) % 100) };
         const lvlEl = document.getElementById('hud-level');
         const xpFillEl = document.getElementById('hud-xp-fill');
-        if (lvlEl) lvlEl.textContent = kingLvl;
-        if (xpFillEl) xpFillEl.style.width = `${Math.max(8, this.kingXp % 100)}%`;
+        if (lvlEl) lvlEl.textContent = kjProg.kingLevel;
+        if (xpFillEl) xpFillEl.style.width = `${Math.max(8, kjProg.pct)}%`;
+
+        const kjBadge = document.getElementById('king-journey-badge');
+        if (kjBadge && typeof this.getUnclaimedKingsJourneyCount === 'function') {
+            const unclaimedKj = this.getUnclaimedKingsJourneyCount();
+            if (unclaimedKj > 0) {
+                kjBadge.textContent = unclaimedKj > 9 ? '9+' : String(unclaimedKj);
+                kjBadge.classList.remove('hidden');
+            } else {
+                kjBadge.classList.add('hidden');
+            }
+        }
 
         const tiers = this.getPassTiers();
         const currentTierObj = tiers.find(t => this.passCrowns < t.cumulativeCrowns) || tiers[tiers.length - 1];
@@ -848,20 +866,32 @@ export function attachProgressionMethods(ClashGame) {
     },
 
     getCardProg(cardId) {
+        const card = CARD_DEFS.find(c => c.id === cardId);
+        const minLv = (card && RARITY_START_LEVEL[card.rarity]) || 1;
         if (!this.cardProgress[cardId]) {
-            this.cardProgress[cardId] = { level: 1, count: 0 };
+            this.cardProgress[cardId] = { level: minLv, count: 0 };
+        } else {
+            if (this.cardProgress[cardId].level < minLv) this.cardProgress[cardId].level = minLv;
+            if (this.cardProgress[cardId].level > MAX_CARD_LEVEL) this.cardProgress[cardId].level = MAX_CARD_LEVEL;
         }
         return this.cardProgress[cardId];
     },
 
     getUpgradeRequirement(level) {
-        const cardsNeeded = Math.min(400, Math.pow(2, level));
-        const goldNeeded = level * level * 50;
-        return { cardsNeeded, goldNeeded };
+        if (level >= MAX_CARD_LEVEL) {
+            return { cardsNeeded: 0, goldNeeded: 0, isMax: true };
+        }
+        const cardsTable = [0, 2, 4, 10, 20, 50, 100, 200, 400, 800, 1000, 1500, 2500, 4000, 5000, 6000];
+        const goldTable = [0, 5, 20, 50, 150, 400, 1000, 2000, 4000, 8000, 15000, 25000, 35000, 50000, 75000, 100000];
+        const cardsNeeded = cardsTable[level] || Math.min(6000, Math.pow(2, level));
+        const goldNeeded = goldTable[level] || level * level * 250;
+        return { cardsNeeded, goldNeeded, isMax: false };
     },
 
     getStatMultiplier(level) {
-        return Math.pow(1.10, level - 1);
+        // Base card stats in js/cards.js are Tournament Standard (Level 11), scaling +10% per level (Levels 1–16)
+        const lv = Math.max(1, Math.min(MAX_CARD_LEVEL, Number(level) || 1));
+        return Math.pow(1.10, lv - 11);
     },
 
     ensureDeckSlots() {
@@ -1068,10 +1098,11 @@ export function attachProgressionMethods(ClashGame) {
 
         const prog = this.getCardProg(cardId);
         const req = this.getUpgradeRequirement(prog.level);
+        const isMax = Boolean(req.isMax || prog.level >= MAX_CARD_LEVEL);
         const mult = this.getStatMultiplier(prog.level);
-        const nextMult = this.getStatMultiplier(prog.level + 1);
-        const canUpgrade = prog.count >= req.cardsNeeded && this.gold >= req.goldNeeded;
-        const hasEnoughCards = prog.count >= req.cardsNeeded;
+        const nextMult = isMax ? mult : this.getStatMultiplier(prog.level + 1);
+        const canUpgrade = !isMax && prog.count >= req.cardsNeeded && this.gold >= req.goldNeeded;
+        const hasEnoughCards = !isMax && prog.count >= req.cardsNeeded;
 
         const rarityLabels = {
             common: 'Gewöhnlich',
@@ -1098,21 +1129,24 @@ export function attachProgressionMethods(ClashGame) {
         document.getElementById('cd-type').textContent = typeLabels[card.type] || 'Truppe';
         document.getElementById('cd-cost').textContent = card.cost;
         document.getElementById('cd-icon').textContent = card.icon;
-        document.getElementById('cd-level-badge').textContent = `Level ${prog.level}`;
+        document.getElementById('cd-level-badge').textContent = isMax ? `MAX Lv. ${MAX_CARD_LEVEL}` : `Level ${prog.level}`;
 
         const frame = document.getElementById('cd-card-frame');
         frame.className = `w-20 h-24 rounded-2xl border-2 rarity-${card.rarity} flex flex-col items-center justify-between p-1.5 relative shrink-0 shadow-lg`;
 
-        document.getElementById('cd-progress-text').textContent = `${prog.count} / ${req.cardsNeeded}`;
-        const pct = Math.min(100, Math.round((prog.count / req.cardsNeeded) * 100));
+        document.getElementById('cd-progress-text').textContent = isMax ? 'MAX LEVEL ✨' : `${prog.count} / ${req.cardsNeeded}`;
+        const pct = isMax ? 100 : Math.min(100, Math.round((prog.count / Math.max(1, req.cardsNeeded)) * 100));
         document.getElementById('cd-progress-fill').style.width = `${pct}%`;
 
         const hint = document.getElementById('cd-upgrade-hint');
-        if (canUpgrade) {
-            hint.textContent = 'Bereit zum Verbessern! ⬆️';
+        if (isMax) {
+            hint.textContent = `👑 Maximales Karten-Level (${MAX_CARD_LEVEL}) erreicht!`;
+            hint.className = 'text-[11px] font-bold text-amber-300 mt-1.5';
+        } else if (canUpgrade) {
+            hint.textContent = `Bereit zum Verbessern! (+${getCardUpgradeXp(prog.level + 1)} 👑 XP) ⬆️`;
             hint.className = 'text-[11px] font-bold text-emerald-300 mt-1.5';
         } else if (hasEnoughCards) {
-            hint.textContent = `Noch ${req.goldNeeded - this.gold} Gold nötig!`;
+            hint.textContent = `Noch ${(req.goldNeeded - this.gold).toLocaleString('de-DE')} Gold nötig!`;
             hint.className = 'text-[11px] font-bold text-amber-300 mt-1.5';
         } else {
             hint.textContent = `Noch ${req.cardsNeeded - prog.count} Karten nötig`;
@@ -1122,13 +1156,13 @@ export function attachProgressionMethods(ClashGame) {
         const stats = [];
         if (card.hp) {
             const curHp = Math.round(card.hp * mult);
-            const bonusHp = Math.round(card.hp * nextMult) - curHp;
-            stats.push({ icon: '❤️', label: 'Trefferpunkte', val: `${curHp}`, bonus: `+${bonusHp}` });
+            const bonusHp = isMax ? 0 : (Math.round(card.hp * nextMult) - curHp);
+            stats.push({ icon: '❤️', label: 'Trefferpunkte', val: `${curHp}`, bonus: bonusHp > 0 ? `+${bonusHp}` : '' });
         }
         if (card.dmg) {
             const curDmg = Math.round(card.dmg * mult);
-            const bonusDmg = Math.round(card.dmg * nextMult) - curDmg;
-            stats.push({ icon: '⚔️', label: 'Schaden', val: `${curDmg}`, bonus: `+${bonusDmg}` });
+            const bonusDmg = isMax ? 0 : (Math.round(card.dmg * nextMult) - curDmg);
+            stats.push({ icon: '⚔️', label: 'Schaden', val: `${curDmg}`, bonus: bonusDmg > 0 ? `+${bonusDmg}` : '' });
         }
         if (card.dmg && card.hitSpeed) {
             const dps = Math.round((card.dmg * mult) / card.hitSpeed);
@@ -1136,8 +1170,8 @@ export function attachProgressionMethods(ClashGame) {
         }
         if (card.towerDmg) {
             const curTd = Math.round(card.towerDmg * mult);
-            const bonusTd = Math.round(card.towerDmg * nextMult) - curTd;
-            stats.push({ icon: '🏰', label: 'Turmschaden', val: `${curTd}`, bonus: `+${bonusTd}` });
+            const bonusTd = isMax ? 0 : (Math.round(card.towerDmg * nextMult) - curTd);
+            stats.push({ icon: '🏰', label: 'Turmschaden', val: `${curTd}`, bonus: bonusTd > 0 ? `+${bonusTd}` : '' });
         }
         if (card.range) {
             stats.push({ icon: '🎯', label: 'Reichweite', val: `${card.range}`, bonus: '' });
@@ -1167,7 +1201,7 @@ export function attachProgressionMethods(ClashGame) {
         `).join('');
 
         const upgBtn = document.getElementById('cd-upgrade-btn');
-        document.getElementById('cd-upgrade-cost').textContent = `${req.goldNeeded.toLocaleString('de-DE')} 🪙`;
+        document.getElementById('cd-upgrade-cost').textContent = isMax ? 'MAX ✨' : `${req.goldNeeded.toLocaleString('de-DE')} 🪙`;
         if (canUpgrade) {
             upgBtn.classList.remove('opacity-50', 'grayscale');
         } else {
@@ -1310,6 +1344,11 @@ export function attachProgressionMethods(ClashGame) {
         if (!this.inspectedCardId) return;
         const card = CARD_DEFS.find(c => c.id === this.inspectedCardId);
         const prog = this.getCardProg(this.inspectedCardId);
+        if (prog.level >= MAX_CARD_LEVEL) {
+            sfx.playError();
+            this.showToast(`👑 ${card.name} ist bereits auf MAX Level ${MAX_CARD_LEVEL}!`);
+            return;
+        }
         const req = this.getUpgradeRequirement(prog.level);
 
         if (prog.count < req.cardsNeeded) {
@@ -1319,20 +1358,34 @@ export function attachProgressionMethods(ClashGame) {
         }
         if (this.gold < req.goldNeeded) {
             sfx.playError();
-            this.showToast(`Nicht genug Gold (${req.goldNeeded} 🪙 benötigt)!`);
+            this.showToast(`Nicht genug Gold (${req.goldNeeded.toLocaleString('de-DE')} 🪙 benötigt)!`);
             return;
         }
+
+        const prevKingLv = typeof this.getKingLevel === 'function' ? this.getKingLevel() : 1;
+        const prevTowerLv = typeof this.getTowerPowerLevel === 'function' ? this.getTowerPowerLevel() : 1;
 
         prog.count -= req.cardsNeeded;
         this.gold -= req.goldNeeded;
         prog.level += 1;
-        this.kingXp += prog.level * 15;
+        const xpGain = getCardUpgradeXp(prog.level);
+        this.kingXp = (this.kingXp || 0) + xpGain;
+
+        const newKingLv = typeof this.getKingLevel === 'function' ? this.getKingLevel() : prevKingLv;
+        const newTowerLv = typeof this.getTowerPowerLevel === 'function' ? this.getTowerPowerLevel() : prevTowerLv;
 
         sfx.playTowerDestroy();
-        this.showToast(`${card.name} auf Level ${prog.level} verbessert! ⬆️`);
+        if (newTowerLv > prevTowerLv) {
+            this.showToast(`🏰 ${card.name} Lv.${prog.level} (+${xpGain} XP) • TURM-KRAFT LV.${newTowerLv} FREIGESCHALTET! 👑`);
+        } else if (newKingLv > prevKingLv) {
+            this.showToast(`👑 ${card.name} Lv.${prog.level} (+${xpGain} XP) • Königs-Level ${newKingLv} erreicht!`);
+        } else {
+            this.showToast(`${card.name} auf Level ${prog.level} verbessert! (+${xpGain} 👑 XP) ⬆️`);
+        }
         this.openCardDetail(this.inspectedCardId);
         this.renderLobbyDeckBuilder();
         this.updateLobbyUI();
+        if (typeof window.saveGameData === 'function') window.saveGameData();
     },
 
     useInspectedCard() {

@@ -13,6 +13,7 @@ import {
     BRIDGE_LEFT_X,
     BRIDGE_RIGHT_X,
 } from './cards.js';
+import { getTowerStatsForLevel, MAX_TOWER_LEVEL, MAX_CARD_LEVEL } from './kings-journey.js';
 
 export function attachBattleMethods(ClashGame) {
     Object.assign(ClashGame.prototype, {
@@ -127,7 +128,8 @@ export function attachBattleMethods(ClashGame) {
             const blendedLvl = Math.round((playerAvgLvl * 0.65) + (trophyBaseLvl * 0.35));
             const varianceOptions = [-1, 0, 1];
             const variance = varianceOptions[Math.floor(Math.random() * varianceOptions.length)];
-            this.matchEnemyLevel = Math.max(1, blendedLvl + variance);
+            const explicitEnemyLv = (options && typeof options.enemyLevel === 'number') ? options.enemyLevel : null;
+            this.matchEnemyLevel = Math.max(1, Math.min(MAX_CARD_LEVEL, explicitEnemyLv !== null ? explicitEnemyLv : (blendedLvl + variance)));
 
             const arenaNum = 1 + Math.floor(this.trophies / 300);
             document.getElementById('hud-enemy-badge').textContent = 'KI';
@@ -147,19 +149,26 @@ export function attachBattleMethods(ClashGame) {
     },
 
     initTowers() {
-        // Fixed fair tournament-standard Tower HP & Damage for everyone (no King XP / card upgrade scaling!)
-        const PRINCESS_HP = 3025;
-        const KING_HP = 4824;
-        const TOWER_DMG = 109;
+        // Authentic Clash Royale Tower Levels (1–16) in Solo Ladder; Tournament Standard (Level 11) in Online 1v1 / Events / Friendly
+        const isTournamentStandard = this.matchMode === 'online_mp' || this.matchMode === 'event' || this.matchMode === 'friendly';
+        const playerTowerLv = isTournamentStandard
+            ? 11
+            : (typeof this.getTowerPowerLevel === 'function' ? this.getTowerPowerLevel() : 1);
+        const enemyTowerLv = isTournamentStandard
+            ? 11
+            : Math.max(1, Math.min(MAX_TOWER_LEVEL, this.matchEnemyLevel || 1));
+
+        const pStats = getTowerStatsForLevel(playerTowerLv);
+        const eStats = getTowerStatsForLevel(enemyTowerLv);
 
         this.towers = [
-            { id: 'p_left', team: 'player', kind: 'princess', gx: 3.5, gy: 25.5, radius: 1.3, hp: PRINCESS_HP, maxHp: PRINCESS_HP, dmg: TOWER_DMG, range: 7.5, hitSpeed: 0.8, cooldown: 0, slowTimer: 0, freezeTimer: 0, lockedTarget: null, active: true, destroyed: false },
-            { id: 'p_right', team: 'player', kind: 'princess', gx: 14.5, gy: 25.5, radius: 1.3, hp: PRINCESS_HP, maxHp: PRINCESS_HP, dmg: TOWER_DMG, range: 7.5, hitSpeed: 0.8, cooldown: 0, slowTimer: 0, freezeTimer: 0, lockedTarget: null, active: true, destroyed: false },
-            { id: 'p_king', team: 'player', kind: 'king', gx: 9.0, gy: 29.0, radius: 1.7, hp: KING_HP, maxHp: KING_HP, dmg: TOWER_DMG, range: 7.0, hitSpeed: 1.0, cooldown: 0, slowTimer: 0, freezeTimer: 0, lockedTarget: null, active: false, destroyed: false },
+            { id: 'p_left', team: 'player', kind: 'princess', towerLevel: playerTowerLv, gx: 3.5, gy: 25.5, radius: 1.3, hp: pStats.princessHp, maxHp: pStats.princessHp, dmg: pStats.dmg, range: 7.5, hitSpeed: 0.8, cooldown: 0, slowTimer: 0, freezeTimer: 0, lockedTarget: null, active: true, destroyed: false },
+            { id: 'p_right', team: 'player', kind: 'princess', towerLevel: playerTowerLv, gx: 14.5, gy: 25.5, radius: 1.3, hp: pStats.princessHp, maxHp: pStats.princessHp, dmg: pStats.dmg, range: 7.5, hitSpeed: 0.8, cooldown: 0, slowTimer: 0, freezeTimer: 0, lockedTarget: null, active: true, destroyed: false },
+            { id: 'p_king', team: 'player', kind: 'king', towerLevel: playerTowerLv, gx: 9.0, gy: 29.0, radius: 1.7, hp: pStats.kingHp, maxHp: pStats.kingHp, dmg: pStats.dmg, range: 7.0, hitSpeed: 1.0, cooldown: 0, slowTimer: 0, freezeTimer: 0, lockedTarget: null, active: false, destroyed: false },
 
-            { id: 'e_left', team: 'enemy', kind: 'princess', gx: 3.5, gy: 6.5, radius: 1.3, hp: PRINCESS_HP, maxHp: PRINCESS_HP, dmg: TOWER_DMG, range: 7.5, hitSpeed: 0.8, cooldown: 0, slowTimer: 0, freezeTimer: 0, lockedTarget: null, active: true, destroyed: false },
-            { id: 'e_right', team: 'enemy', kind: 'princess', gx: 14.5, gy: 6.5, radius: 1.3, hp: PRINCESS_HP, maxHp: PRINCESS_HP, dmg: TOWER_DMG, range: 7.5, hitSpeed: 0.8, cooldown: 0, slowTimer: 0, freezeTimer: 0, lockedTarget: null, active: true, destroyed: false },
-            { id: 'e_king', team: 'enemy', kind: 'king', gx: 9.0, gy: 3.0, radius: 1.7, hp: KING_HP, maxHp: KING_HP, dmg: TOWER_DMG, range: 7.0, hitSpeed: 1.0, cooldown: 0, slowTimer: 0, freezeTimer: 0, lockedTarget: null, active: false, destroyed: false }
+            { id: 'e_left', team: 'enemy', kind: 'princess', towerLevel: enemyTowerLv, gx: 3.5, gy: 6.5, radius: 1.3, hp: eStats.princessHp, maxHp: eStats.princessHp, dmg: eStats.dmg, range: 7.5, hitSpeed: 0.8, cooldown: 0, slowTimer: 0, freezeTimer: 0, lockedTarget: null, active: true, destroyed: false },
+            { id: 'e_right', team: 'enemy', kind: 'princess', towerLevel: enemyTowerLv, gx: 14.5, gy: 6.5, radius: 1.3, hp: eStats.princessHp, maxHp: eStats.princessHp, dmg: eStats.dmg, range: 7.5, hitSpeed: 0.8, cooldown: 0, slowTimer: 0, freezeTimer: 0, lockedTarget: null, active: true, destroyed: false },
+            { id: 'e_king', team: 'enemy', kind: 'king', towerLevel: enemyTowerLv, gx: 9.0, gy: 3.0, radius: 1.7, hp: eStats.kingHp, maxHp: eStats.kingHp, dmg: eStats.dmg, range: 7.0, hitSpeed: 1.0, cooldown: 0, slowTimer: 0, freezeTimer: 0, lockedTarget: null, active: false, destroyed: false }
         ];
     },
 
