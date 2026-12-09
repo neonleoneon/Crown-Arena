@@ -2298,8 +2298,16 @@ class CrownArenaTests(unittest.TestCase):
                 const modalOpen = !document.getElementById('kings-journey-modal').classList.contains('hidden');
                 const towerLvAtKl2 = g.getTowerPowerLevel();
                 const claimedLv2 = g.claimKingsJourneyMilestone(2);
+                const kjModalEl = document.getElementById('kings-journey-modal');
+                const chestModalEl = document.getElementById('chest-open-modal');
+                const jokerModalEl = document.getElementById('joker-picker-modal');
+                const rewardOpensAboveKj = (
+                    Boolean(kjModalEl && kjModalEl.closest('#main-lobby')) &&
+                    Number(getComputedStyle(chestModalEl).zIndex) > Number(getComputedStyle(kjModalEl).zIndex) &&
+                    Number(getComputedStyle(jokerModalEl).zIndex) > Number(getComputedStyle(kjModalEl).zIndex)
+                );
                 // Close any chest modal triggered by Lv 2 reward
-                document.getElementById('chest-open-modal').classList.add('hidden');
+                chestModalEl.classList.add('hidden');
                 g.openingChest = null;
                 g.closeKingsJourneyModal();
 
@@ -2323,6 +2331,7 @@ class CrownArenaTests(unittest.TestCase):
                     modalOpen,
                     towerLvAtKl2,
                     claimedLv2,
+                    rewardOpensAboveKj,
                     towerMapOk,
                     lv1PrincessHp: TOWER_LEVEL_STATS[1].princessHp,
                     lv16KingHp: TOWER_LEVEL_STATS[16].kingHp,
@@ -2340,6 +2349,7 @@ class CrownArenaTests(unittest.TestCase):
             self.assertTrue(res["modalOpen"])
             self.assertEqual(res["towerLvAtKl2"], 2)
             self.assertTrue(res["claimedLv2"])
+            self.assertTrue(res["rewardOpensAboveKj"])
             self.assertTrue(res["towerMapOk"])
             self.assertEqual(res["lv1PrincessHp"], 1400)
             self.assertEqual(res["lv16KingHp"], 7704)

@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Temu Royale</title>
-    <link rel="manifest" href="manifest.json?v=1.0.41">
-    <link rel="icon" type="image/png" href="icons/favicon.png?v=1.0.41">
-    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.0.41">
+    <link rel="manifest" href="manifest.json?v=1.0.42">
+    <link rel="icon" type="image/png" href="icons/favicon.png?v=1.0.42">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.0.42">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Temu Royale">
@@ -16,7 +16,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles/main.css?v=1.0.41">
+    <link rel="stylesheet" href="styles/main.css?v=1.0.42">
 </head>
 <body>
 
@@ -33,7 +33,7 @@
         <!-- Top Subtle Version Header -->
         <div class="relative z-10 flex items-center justify-between text-[10px] font-black tracking-wider uppercase text-sky-200/80">
             <span class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-white/15">👑 TEMU ROYALE</span>
-            <span id="loading-version-badge" class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-amber-300/35 text-amber-300">v1.0.41</span>
+            <span id="loading-version-badge" class="px-2.5 py-1 rounded-full bg-slate-950/45 border border-amber-300/35 text-amber-300">v1.0.42</span>
         </div>
 
         <!-- Center Royal Key Art Crest & Title -->
@@ -312,7 +312,7 @@
                         <span class="text-xs">🏆</span>
                         <span id="hud-trophies" class="font-clash text-xs text-amber-300">0</span>
                     </div>
-                    <span id="lobby-version-badge" class="text-[9px] font-bold text-sky-200/75 bg-black/30 px-1.5 py-0.5 rounded-full border border-white/10">v1.0.41</span>
+                    <span id="lobby-version-badge" class="text-[9px] font-bold text-sky-200/75 bg-black/30 px-1.5 py-0.5 rounded-full border border-white/10">v1.0.42</span>
                 </div>
             </div>
 
@@ -851,7 +851,7 @@
                 <!-- Build Version, Voice Toggle & Mobile Refresh -->
                 <div class="mt-3 flex items-center justify-between gap-2 bg-slate-900/70 border border-white/10 rounded-2xl px-3 py-2">
                     <div class="text-[11px] font-bold text-slate-300">
-                        Build: <span id="profile-version-label" class="font-mono text-sky-300">v1.0.41</span>
+                        Build: <span id="profile-version-label" class="font-mono text-sky-300">v1.0.42</span>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <button id="profile-voice-btn" onclick="game.toggleVoiceLines()" class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 border-b-2 border-amber-800 font-clash text-[10px] text-white cursor-pointer">
@@ -946,6 +946,56 @@
             </div>
 
             <div id="pass-tiers-list" class="flex-1 overflow-y-auto no-scrollbar p-3 flex flex-col gap-2.5"></div>
+        </div>
+
+        <!-- ==================== KING'S JOURNEY (KÖNIGSREISE) MODAL ==================== -->
+        <div id="kings-journey-modal" class="hidden absolute inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-2.5">
+            <div class="w-full max-w-[400px] h-[86vh] max-h-[690px] rounded-3xl bg-gradient-to-b from-indigo-950 via-slate-900 to-slate-950 border-2 border-amber-400/80 shadow-2xl flex flex-col overflow-hidden">
+                <!-- Header -->
+                <div class="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 px-4 py-3 border-b border-amber-400/40 flex justify-between items-center shrink-0">
+                    <div>
+                        <div class="font-clash text-base text-amber-300 leading-tight">👑 KÖNIGSREISE</div>
+                        <div class="text-[10px] font-bold text-sky-200">Verbessere Karten (bis Lv. 16) für XP, Truhen & Turm-Upgrades!</div>
+                    </div>
+                    <button type="button" onclick="game.closeKingsJourneyModal()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 border border-white/20 text-white font-black text-sm cursor-pointer">✕</button>
+                </div>
+
+                <!-- Current King Level & Tower Power Summary -->
+                <div class="p-3 bg-slate-900/90 border-b border-white/10 shrink-0 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-700 border-2 border-amber-300 flex items-center justify-center font-clash text-lg text-white shadow">
+                                <span id="kj-king-level">1</span>
+                            </div>
+                            <div>
+                                <div id="kj-tower-level" class="font-clash text-xs text-amber-300">Turm-Kraft Level 1 / 16</div>
+                                <div id="kj-xp-text" class="text-[10px] font-bold text-sky-300">0 / 20 XP</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-950 rounded-full border border-white/15 overflow-hidden">
+                        <div id="kj-xp-bar" class="h-full bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-400 transition-all" style="width: 8%;"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="rounded-xl bg-slate-950/90 border border-amber-400/35 px-2.5 py-1.5">
+                            <div class="text-[9px] font-black text-amber-300 uppercase">👑 Königsturm</div>
+                            <div id="kj-king-tower-stats" class="font-clash text-xs text-white mt-0.5">❤️ 2.400 • ⚔️ 50</div>
+                        </div>
+                        <div class="rounded-xl bg-slate-950/90 border border-sky-400/35 px-2.5 py-1.5">
+                            <div class="text-[9px] font-black text-sky-300 uppercase">🏹 Prinzessinnenturm</div>
+                            <div id="kj-princess-tower-stats" class="font-clash text-xs text-white mt-0.5">❤️ 1.400 • ⚔️ 50</div>
+                        </div>
+                    </div>
+                    <div id="kj-next-tower-hint" class="text-[10px] font-bold text-amber-200 text-center">
+                        Nächstes Turm-Upgrade (Lv. 2) bei Königs-Level 2
+                    </div>
+                </div>
+
+                <!-- Scrollable King's Journey Milestone Road (Levels 2–75) -->
+                <div id="kj-milestones-list" class="flex-1 overflow-y-auto no-scrollbar p-3 space-y-2 bg-slate-950/60">
+                    <!-- Rendered via JS -->
+                </div>
+            </div>
         </div>
 
         <!-- ==================== TROPHY ROAD MODAL ==================== -->
@@ -1441,7 +1491,7 @@
                     <button type="button" onclick="game.requestDeleteMyAccount()" class="w-full py-2 px-3 rounded-xl bg-rose-950/90 hover:bg-rose-800 border border-rose-500/70 font-clash text-xs text-rose-200 cursor-pointer active:scale-95 transition">
                         🗑️ Account löschen
                     </button>
-                    <div id="settings-version-info" class="text-center text-[10px] font-mono text-slate-400 pt-1">Temu Royale v1.0.41 • 70 Karten</div>
+                    <div id="settings-version-info" class="text-center text-[10px] font-mono text-slate-400 pt-1">Temu Royale v1.0.42 • 70 Karten</div>
                 </div>
             </div>
         </div>
@@ -1535,58 +1585,8 @@
             </div>
         </div>
     </div>
-
-    <!-- ==================== KING'S JOURNEY (KÖNIGSREISE) MODAL ==================== -->
-    <div id="kings-journey-modal" class="hidden absolute inset-0 bg-black/80 backdrop-blur-sm z-[61] flex items-center justify-center p-2.5">
-        <div class="w-full max-w-[400px] h-[86vh] max-h-[690px] rounded-3xl bg-gradient-to-b from-indigo-950 via-slate-900 to-slate-950 border-2 border-amber-400/80 shadow-2xl flex flex-col overflow-hidden">
-            <!-- Header -->
-            <div class="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 px-4 py-3 border-b border-amber-400/40 flex justify-between items-center shrink-0">
-                <div>
-                    <div class="font-clash text-base text-amber-300 leading-tight">👑 KÖNIGSREISE</div>
-                    <div class="text-[10px] font-bold text-sky-200">Verbessere Karten (bis Lv. 16) für XP, Truhen & Turm-Upgrades!</div>
-                </div>
-                <button type="button" onclick="game.closeKingsJourneyModal()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 border border-white/20 text-white font-black text-sm cursor-pointer">✕</button>
-            </div>
-
-            <!-- Current King Level & Tower Power Summary -->
-            <div class="p-3 bg-slate-900/90 border-b border-white/10 shrink-0 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-700 border-2 border-amber-300 flex items-center justify-center font-clash text-lg text-white shadow">
-                            <span id="kj-king-level">1</span>
-                        </div>
-                        <div>
-                            <div id="kj-tower-level" class="font-clash text-xs text-amber-300">Turm-Kraft Level 1 / 16</div>
-                            <div id="kj-xp-text" class="text-[10px] font-bold text-sky-300">0 / 20 XP</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="w-full h-2.5 bg-slate-950 rounded-full border border-white/15 overflow-hidden">
-                    <div id="kj-xp-bar" class="h-full bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-400 transition-all" style="width: 8%;"></div>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <div class="rounded-xl bg-slate-950/90 border border-amber-400/35 px-2.5 py-1.5">
-                        <div class="text-[9px] font-black text-amber-300 uppercase">👑 Königsturm</div>
-                        <div id="kj-king-tower-stats" class="font-clash text-xs text-white mt-0.5">❤️ 2.400 • ⚔️ 50</div>
-                    </div>
-                    <div class="rounded-xl bg-slate-950/90 border border-sky-400/35 px-2.5 py-1.5">
-                        <div class="text-[9px] font-black text-sky-300 uppercase">🏹 Prinzessinnenturm</div>
-                        <div id="kj-princess-tower-stats" class="font-clash text-xs text-white mt-0.5">❤️ 1.400 • ⚔️ 50</div>
-                    </div>
-                </div>
-                <div id="kj-next-tower-hint" class="text-[10px] font-bold text-amber-200 text-center">
-                    Nächstes Turm-Upgrade (Lv. 2) bei Königs-Level 2
-                </div>
-            </div>
-
-            <!-- Scrollable King's Journey Milestone Road (Levels 2–75) -->
-            <div id="kj-milestones-list" class="flex-1 overflow-y-auto no-scrollbar p-3 space-y-2 bg-slate-950/60">
-                <!-- Rendered via JS -->
-            </div>
-        </div>
-    </div>
 </div>
 
-<script type="module" src="js/main.js?v=1.0.41"></script>
+<script type="module" src="js/main.js?v=1.0.42"></script>
 </body>
 </html>

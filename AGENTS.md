@@ -78,13 +78,11 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-09 — `v1.0.41`)
+## 4. Current Status (Last Updated: 2026-12-09 — `v1.0.42`)
 - **Completed**:
-  - All core systems (`v1.0.0`–`v1.0.40`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, Admin Recovery Save Code generator, `uid`-based Leaderboards, The Log rectangular aim preview, Admin Joker/Specific Card gifting, Live Real-Player Global & 1-on-1 Direct Chat, Bottom-Edge Aim Artifact Fix, Spell Spawn Time Clocks, First-Hit Troop Locking, and Varied Solo Bot Opponents) live and verified.
-  - **Authentic Clash Royale King's Journey (`👑 Königsreise`), Max Level 16 Cards & Exact Tower Levels 1–16** (`v1.0.41`, `js/kings-journey.js`, `js/progression.js`, `js/battle.js`, `js/persistence.js`, `js/main.js`, `index.html`):
-    - Added authentic rarity starting levels (`Common 1`, `Rare 3`, `Epic 6`, `Legendary 9`), strict **Max Card Level 16**, and Tournament-Standard Level 11 stat calibration (`Math.pow(1.10, level - 11)`).
-    - Added the complete 75-level **Königsreise (King's Journey)** road modal (`#kings-journey-modal`, opened by tapping the top-left King Level XP bar with live unclaimed badge) rewarding Gold, Gems, Jokers, Chests, and **exact official Clash Royale King & Princess Tower Level 1–16 upgrades** (at King Levels 2, 4, 6, 8, 10, 14, 18, 22, 26, 30, 34, 38, 42, 54, 75; from Lv.1 `1,400/2,400 HP, 50 DMG` up to Lv.16 `4,858/7,704 HP, 173 DMG`).
-    - Solo matches now scale Player Towers by unlocked Tower Power Level (1–16) and Enemy Towers by Enemy Level (1–16), while Online 1v1 / Events / Friendly battles use fair Tournament Standard Level 11 (`3,052/4,824 HP, 109 DMG`).
+  - All core systems (`v1.0.0`–`v1.0.41`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, Admin Recovery Save Code generator, `uid`-based Leaderboards, The Log rectangular aim preview, Admin Joker/Specific Card gifting, Live Real-Player Global & 1-on-1 Direct Chat, Bottom-Edge Aim Artifact Fix, Spell Spawn Time Clocks, First-Hit Troop Locking, Varied Solo Bot Opponents, and Authentic King's Journey + Max Lv. 16 Cards + Exact Tower Levels 1–16) live and verified.
+  - **King's Journey Reward Modal Stacking Fix** (`v1.0.42`, `index.html`):
+    - Moved `#kings-journey-modal` inside `#main-lobby` at `z-50` (matching `#trophy-road-modal`) so claiming Chest (`#chest-open-modal`, `z-[68]`) or Joker (`#joker-picker-modal`, `z-[60]`) rewards opens directly on top of the King's Journey menu without needing to close it first.
     - Verified with 23/23 automated Playwright + Node ESM syntax tests passing.
 
 ---
