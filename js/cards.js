@@ -910,7 +910,7 @@ export const CARD_DEFS = [
         hp: 3993,
         dmg: 268,
         dashDmg: 537,
-        hitSpeed: 1.7,
+        hitSpeed: 1.2,
         speed: 1.45,
         range: 1.2,
         radius: 0.62,

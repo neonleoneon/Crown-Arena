@@ -259,43 +259,14 @@ export function attachBattleMethods(ClashGame) {
         const spawnAudioOpts = { team, allowEnemyVoice: card.rarity === 'legendary' };
 
         if (card.type && card.type.startsWith('spell')) {
-            const deployTime = this.getSpellDeployTime(card);
-            if (!Array.isArray(this.pendingSpells)) this.pendingSpells = [];
-            this.pendingSpells.push({
-                team,
-                card,
-                gx,
-                gy,
-                level,
-                mult,
-                timer: deployTime,
-                maxTimer: deployTime
-            });
-            sfx.playChime?.('E5', '32n', -14);
+            this.executeSpellCard(team, card, gx, gy, level, mult);
             return;
         }
         this.deployNonSpellCard(team, card, gx, gy, level, mult, spawnAudioOpts);
     },
 
-    getSpellDeployTime(card) {
-        if (!card) return 0.5;
-        if (typeof card.deployTime === 'number' && card.deployTime > 0) return card.deployTime;
-        switch (card.type) {
-            case 'spell_zap':
-            case 'spell_freeze':
-            case 'spell_tornado':
-                return 0.5;
-            case 'spell_log':
-            case 'spell_poison':
-            case 'spell_lightning':
-                return 0.65;
-            case 'spell_graveyard':
-                return 0.75;
-            case 'spell_barrel':
-            case 'spell':
-            default:
-                return 0.45;
-        }
+    getSpellDeployTime() {
+        return 0;
     },
 
     executeSpellCard(team, card, gx, gy, level, mult) {
@@ -307,6 +278,7 @@ export function attachBattleMethods(ClashGame) {
             this.projectiles.push({
                 kind: 'barrel',
                 team,
+                level,
                 mult,
                 x: king.gx,
                 y: king.gy,
@@ -1839,8 +1811,13 @@ export function attachBattleMethods(ClashGame) {
                         const ang = (g / 3) * Math.PI * 2;
                         const gxPos = Math.max(0.8, Math.min(GRID_W - 0.8, tx + Math.cos(ang) * 0.75));
                         const gyPos = Math.max(0.8, Math.min(GRID_H - 0.8, ty + Math.sin(ang) * 0.75));
-                        const lvl = Math.max(1, Math.round(Math.log(p.mult || 1) / Math.log(1.1) + 1));
-                        this.spawnUnit(p.team, GOBLIN_UNIT_DEF, gxPos, gyPos, lvl);
+                        const lvl = p.level || Math.max(1, Math.round(Math.log(p.mult || 1) / Math.log(1.1) + 11));
+                        const gob = this.spawnUnit(p.team, GOBLIN_UNIT_DEF, gxPos, gyPos, lvl);
+                        if (gob) {
+                            gob.deployTimer = 0;
+                            gob.maxDeployTimer = 0;
+                            gob.cooldown = 0;
+                        }
                     }
                 } else if (p.kind === 'fireball') {
                     sfx.playSpellImpact(p.isRocket ? 'rocket' : (p.isArrows ? 'arrows' : 'fireball'), tx);

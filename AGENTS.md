@@ -78,11 +78,13 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-09 — `v1.0.42`)
+## 4. Current Status (Last Updated: 2026-12-10 — `v1.0.43`)
 - **Completed**:
-  - All core systems (`v1.0.0`–`v1.0.41`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, Admin Recovery Save Code generator, `uid`-based Leaderboards, The Log rectangular aim preview, Admin Joker/Specific Card gifting, Live Real-Player Global & 1-on-1 Direct Chat, Bottom-Edge Aim Artifact Fix, Spell Spawn Time Clocks, First-Hit Troop Locking, Varied Solo Bot Opponents, and Authentic King's Journey + Max Lv. 16 Cards + Exact Tower Levels 1–16) live and verified.
-  - **King's Journey Reward Modal Stacking Fix** (`v1.0.42`, `index.html`):
-    - Moved `#kings-journey-modal` inside `#main-lobby` at `z-50` (matching `#trophy-road-modal`) so claiming Chest (`#chest-open-modal`, `z-[68]`) or Joker (`#joker-picker-modal`, `z-[60]`) rewards opens directly on top of the King's Journey menu without needing to close it first.
+  - All core systems (`v1.0.0`–`v1.0.42`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, Admin Recovery Save Code generator, `uid`-based Leaderboards, The Log rectangular aim preview, Admin Joker/Specific Card gifting, Live Real-Player Global & 1-on-1 Direct Chat, Bottom-Edge Aim Artifact Fix, First-Hit Troop Locking, Varied Solo Bot Opponents, Authentic King's Journey + Max Lv. 16 Cards + Exact Tower Levels 1–16, and King's Journey modal stacking fix) live and verified.
+  - **Balance & Responsiveness Update (Friend Feedback)** (`v1.0.43`, `js/cards.js`, `js/battle.js`):
+    - **Mega Knight (`megaknight`)**: Buffed attack speed (`hitSpeed`) from `1.7s` to `1.2s`.
+    - **Instant Spells**: Removed the spell spawn-time delay (`pendingSpells` cooldown) so all spells execute immediately on placement again.
+    - **Goblin Barrel (`goblinbarrel`)**: Removed the post-landing deploy cooldown so all 3 Goblins spawn with `deployTimer = 0` and `cooldown = 0` (plus exact card level) and attack immediately on landing.
     - Verified with 23/23 automated Playwright + Node ESM syntax tests passing.
 
 ---
