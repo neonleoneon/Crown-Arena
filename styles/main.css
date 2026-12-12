@@ -144,6 +144,82 @@ canvas {
     border: 2px solid rgba(96, 165, 250, 0.45);
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), inset 0 1px 6px rgba(255, 255, 255, 0.12);
 }
+/* Authentic Clash Royale Quilted Diamond Tile Backgrounds (IMG_8852–8858) */
+.cr-quilt-blue {
+    background-color: #164e82;
+    background-image:
+        linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%, transparent 75%, rgba(0,0,0,0.12) 75%),
+        linear-gradient(-45deg, rgba(255,255,255,0.05) 25%, transparent 25%, transparent 75%, rgba(0,0,0,0.12) 75%);
+    background-size: 36px 36px;
+}
+.cr-quilt-shop {
+    background-color: #3f7c7a;
+    background-image:
+        linear-gradient(45deg, rgba(255,255,255,0.06) 25%, transparent 25%, transparent 75%, rgba(0,0,0,0.12) 75%),
+        linear-gradient(-45deg, rgba(255,255,255,0.06) 25%, transparent 25%, transparent 75%, rgba(0,0,0,0.12) 75%);
+    background-size: 34px 34px;
+}
+.cr-quilt-purple {
+    background-color: #5b2c91;
+    background-image:
+        linear-gradient(45deg, rgba(255,255,255,0.06) 25%, transparent 25%, transparent 75%, rgba(0,0,0,0.14) 75%),
+        linear-gradient(-45deg, rgba(255,255,255,0.06) 25%, transparent 25%, transparent 75%, rgba(0,0,0,0.14) 75%);
+    background-size: 34px 34px;
+}
+.cr-quilt-deck {
+    background-color: #251934;
+    background-image:
+        radial-gradient(circle at 50% 0%, rgba(168, 85, 247, 0.25), transparent 55%),
+        linear-gradient(180deg, #1b2848 0%, #2a183b 55%, #3d1824 100%);
+}
+/* Clash Royale Wooden Deck Slot Bar (IMG_8852) */
+.cr-wood-bar {
+    background: linear-gradient(180deg, #c26a28 0%, #9a4a16 65%, #78350f 100%);
+    border-top: 2px solid #f59e0b;
+    border-bottom: 3px solid #451a03;
+    box-shadow: 0 5px 12px rgba(0,0,0,0.5), inset 0 2px 3px rgba(255,255,255,0.22);
+}
+/* Clash Royale Light-Blue Vertical Daily Deal Card (IMG_8854) */
+.cr-daily-card {
+    background: linear-gradient(180deg, #cbd8eb 0%, #a8bcd9 65%, #8ea4c7 100%);
+    border: 2px solid #1e293b;
+    box-shadow: 0 4px 0 #1e293b, inset 0 2px 0 rgba(255,255,255,0.65);
+}
+/* Clash Royale Wooden Plank Shelf with Stone Bridge Center (IMG_8857) */
+.cr-wood-shelf {
+    background: linear-gradient(180deg, #b07d56 0%, #8c5a37 78%, #5c381f 100%);
+    border: 2px solid #3f220e;
+    box-shadow: 0 5px 0 #2b1608, inset 0 2px 0 rgba(255,235,205,0.35);
+}
+.cr-stone-bridge-strip {
+    background: repeating-linear-gradient(
+        180deg,
+        #78716c 0px,
+        #78716c 11px,
+        #44403c 11px,
+        #44403c 13px
+    );
+    border-left: 2px solid #3f220e;
+    border-right: 2px solid #3f220e;
+}
+/* Clash Royale Ribbon Banners (IMG_8853, IMG_8854) */
+.cr-ribbon-gold {
+    background: linear-gradient(180deg, #fcd34d 0%, #f59e0b 60%, #d97706 100%);
+    border: 2px solid #78350f;
+    box-shadow: 0 4px 0 #78350f, inset 0 2px 0 rgba(255,255,255,0.55);
+}
+.cr-ribbon-blue {
+    background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 55%, #1d4ed8 100%);
+    border: 2px solid #1e3a8a;
+    box-shadow: 0 3px 0 #1e3a8a, inset 0 2px 0 rgba(255,255,255,0.45);
+}
+.cr-shelf-divider {
+    height: 12px;
+    background: linear-gradient(180deg, #d6a47c 0%, #a6724c 65%, #5c381f 100%);
+    border-top: 1px solid #f5d0b5;
+    border-bottom: 3px solid #3b200e;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+}
 @keyframes spotlight-sway {
     0%, 100% { transform: rotate(-14deg) scaleY(1.05); opacity: 0.25; }
     50% { transform: rotate(14deg) scaleY(1.15); opacity: 0.42; }

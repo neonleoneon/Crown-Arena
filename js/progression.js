@@ -78,33 +78,33 @@ export function attachProgressionMethods(ClashGame) {
                 ? (claimed ? 'ABGEHOLT' : 'GRATIS')
                 : `${d.cost.toLocaleString('de-DE')} 🪙`;
             const btnCls = isFree
-                ? (claimed ? 'bg-slate-600 border-slate-800' : 'bg-emerald-500 border-emerald-700')
-                : 'bg-amber-500 border-amber-700';
+                ? (claimed ? 'bg-slate-600 border-slate-800' : 'bg-gradient-to-b from-emerald-400 to-green-600 border-green-800')
+                : 'bg-gradient-to-b from-amber-300 to-amber-500 border-amber-700 text-amber-950';
             return `
-                <div ${isFree ? 'id="shop-free-chest"' : ''} onclick="game.buyShopChest('${d.name}', ${d.cost}, '${d.currency}', '${d.tier}')" class="bg-gradient-to-b ${d.cardBg} border-2 ${d.accentBorder} rounded-2xl p-2.5 flex flex-col items-center text-center cursor-pointer active:scale-95 transition shadow-lg relative overflow-hidden">
-                    <span class="absolute top-1.5 right-1.5 text-[8px] font-black px-1.5 py-0.5 rounded-full bg-black/55 border border-white/15 text-amber-200">${d.badgeText}</span>
-                    <div class="my-1">${renderChestSvg(d.tier, 'w-14 h-14')}</div>
+                <div ${isFree ? 'id="shop-free-chest"' : ''} onclick="game.buyShopChest('${d.name}', ${d.cost}, '${d.currency}', '${d.tier}')" class="bg-gradient-to-b ${d.cardBg} border-2 ${d.accentBorder} rounded-2xl p-2.5 flex flex-col items-center text-center cursor-pointer active:scale-95 transition shadow-[0_4px_0_rgba(0,0,0,0.45)] relative overflow-hidden">
+                    <span class="absolute top-1.5 right-1.5 text-[8px] font-black px-1.5 py-0.5 rounded-full bg-black/60 border border-white/20 text-amber-200">${d.badgeText}</span>
+                    <div class="my-1 drop-shadow-[0_4px_6px_rgba(0,0,0,0.6)]">${renderChestSvg(d.tier, 'w-14 h-14')}</div>
                     <div class="font-clash text-sm text-white leading-tight">${d.name}</div>
-                    <div class="text-[9px] text-slate-300 font-bold mb-2 leading-tight">${d.subtitle}</div>
-                    <div ${isFree ? 'id="shop-free-btn"' : ''} class="w-full py-1.5 rounded-xl ${btnCls} font-clash text-xs text-white border-b-2 mt-auto">${priceLabel}</div>
+                    <div class="text-[9px] text-slate-200/90 font-bold mb-2 leading-tight">${d.subtitle}</div>
+                    <div ${isFree ? 'id="shop-free-btn"' : ''} class="w-full py-1.5 rounded-xl ${btnCls} font-clash text-xs ${isFree ? 'text-white' : 'text-amber-950'} border-b-[3px] mt-auto" style="${isFree ? '' : 'text-shadow:none;'}">${priceLabel}</div>
                 </div>
             `;
         };
 
         const renderBannerCard = (d) => `
-            <div onclick="game.buyShopChest('${d.name}', ${d.cost}, '${d.currency}', '${d.tier}')" class="bg-gradient-to-r ${d.cardBg} rounded-2xl p-2.5 border-2 ${d.accentBorder} flex items-center justify-between gap-2.5 cursor-pointer active:scale-95 transition shadow-xl">
+            <div onclick="game.buyShopChest('${d.name}', ${d.cost}, '${d.currency}', '${d.tier}')" class="bg-gradient-to-r ${d.cardBg} rounded-2xl p-2.5 border-2 ${d.accentBorder} flex items-center justify-between gap-2.5 cursor-pointer active:scale-95 transition shadow-[0_4px_0_rgba(0,0,0,0.45)]">
                 <div class="flex items-center gap-2.5 min-w-0">
-                    ${renderChestSvg(d.tier, 'w-14 h-14')}
+                    <div class="drop-shadow-[0_4px_6px_rgba(0,0,0,0.6)] shrink-0">${renderChestSvg(d.tier, 'w-14 h-14')}</div>
                     <div class="min-w-0">
                         <div class="flex items-center gap-1.5">
                             <span class="font-clash text-sm text-white truncate">${d.name}</span>
-                            <span class="text-[8px] font-black px-1.5 py-0.5 rounded-full bg-black/45 border border-white/20 text-amber-200 shrink-0">${d.badgeText}</span>
+                            <span class="text-[8px] font-black px-1.5 py-0.5 rounded-full bg-black/50 border border-white/20 text-amber-200 shrink-0">${d.badgeText}</span>
                         </div>
                         <div class="text-[10px] text-sky-100/90 font-bold leading-snug mt-0.5">${d.subtitle}</div>
-                        <div class="text-[9px] text-amber-200/85 font-bold mt-0.5">🪙 ${d.goldRange[0].toLocaleString('de-DE')}–${d.goldRange[1].toLocaleString('de-DE')} • 🃏 ${d.cardStacks} Stapel</div>
+                        <div class="text-[9px] text-amber-200/90 font-bold mt-0.5">🪙 ${d.goldRange[0].toLocaleString('de-DE')}–${d.goldRange[1].toLocaleString('de-DE')} • 🃏 ${d.cardStacks} Stapel</div>
                     </div>
                 </div>
-                <div class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 font-clash text-xs text-white border-b-4 border-emerald-700 shrink-0">${d.cost.toLocaleString('de-DE')} 💎</div>
+                <div class="px-3 py-2 rounded-xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-300 hover:to-green-500 font-clash text-xs text-white border-b-4 border-green-800 shrink-0 shadow">${d.cost.toLocaleString('de-DE')} 💎</div>
             </div>
         `;
 
@@ -113,42 +113,61 @@ export function attachProgressionMethods(ClashGame) {
             ? this.dailyShopState.purchasedSlots
             : [];
 
+        const rarityHeaderBg = {
+            common: 'bg-slate-600 text-white',
+            rare: 'bg-orange-500 text-white',
+            epic: 'bg-fuchsia-600 text-white',
+            legendary: 'bg-gradient-to-r from-teal-400 via-sky-400 to-fuchsia-400 text-slate-950'
+        };
+
         const renderDealCard = (deal, idx) => {
             const bought = purchased.includes(idx);
-            const rarCls = deal.rarity ? `rarity-${deal.rarity}` : 'border-emerald-400 bg-gradient-to-b from-emerald-900/70 to-slate-950';
+            const hdrCls = deal.rarity ? (rarityHeaderBg[deal.rarity] || 'bg-sky-600 text-white') : 'bg-emerald-600 text-white';
             const priceLabel = bought
-                ? '✓ GEKAUFT'
+                ? '✓ Gekauft!'
                 : (deal.cost === 0 ? 'GRATIS' : `${deal.cost.toLocaleString('de-DE')} 🪙`);
             const btnCls = bought
-                ? 'bg-slate-700 border-slate-900 text-emerald-300'
-                : (deal.cost === 0 ? 'bg-emerald-500 border-emerald-700 text-white' : 'bg-amber-500 border-amber-700 text-white');
+                ? 'bg-emerald-600 border-emerald-800 text-white'
+                : (deal.cost === 0 ? 'bg-gradient-to-b from-emerald-400 to-green-600 border-green-800 text-white' : 'bg-gradient-to-b from-amber-300 to-amber-500 border-amber-700 text-amber-950');
             return `
-                <div onclick="game.buyDailyDeal(${idx})" class="rounded-2xl border-2 ${rarCls} p-2 flex flex-col items-center text-center cursor-pointer active:scale-95 transition shadow-md relative ${bought ? 'opacity-65' : ''}">
-                    <span class="absolute top-1 right-1 text-[8px] font-black px-1.5 py-0.5 rounded-full bg-black/60 text-amber-200">${deal.qtyLabel}</span>
-                    <div class="text-2xl my-1">${deal.icon}</div>
-                    <div class="font-clash text-[11px] text-white leading-tight truncate w-full">${deal.title}</div>
-                    <div class="w-full py-1 mt-1.5 rounded-lg ${btnCls} font-clash text-[10px] border-b-2">${priceLabel}</div>
+                <div onclick="game.buyDailyDeal(${idx})" class="cr-daily-card rounded-2xl p-1.5 flex flex-col items-center text-center cursor-pointer active:scale-95 transition relative overflow-hidden ${bought ? 'opacity-80' : ''}">
+                    <div class="w-full rounded-t-xl rounded-b-md px-1.5 py-0.5 flex items-center justify-between gap-1 ${hdrCls} mb-1">
+                        <span class="font-clash text-[9px] truncate leading-tight" style="${deal.rarity === 'legendary' ? 'text-shadow:none;' : ''}">${deal.title}</span>
+                        <span class="text-[8px] font-black px-1 rounded bg-black/35 text-amber-200 shrink-0">${deal.qtyLabel}</span>
+                    </div>
+                    <div class="w-12 h-12 rounded-xl bg-white/75 border-2 border-sky-300/80 shadow-inner flex items-center justify-center text-3xl my-0.5">${deal.icon}</div>
+                    <div class="w-full py-1 mt-1.5 rounded-lg ${btnCls} font-clash text-[10px] border-b-2 shadow-sm" style="${!bought && deal.cost > 0 ? 'text-shadow:none;' : ''}">${priceLabel}</div>
                 </div>
             `;
         };
 
         container.innerHTML = `
-            <div class="flex items-center justify-between mb-1.5 px-0.5">
-                <span class="text-[10px] font-clash text-sky-300 uppercase tracking-wider">🛒 Tagesangebote (Karten-Shop)</span>
-                <span class="text-[9px] font-bold text-slate-400">Täglich neu</span>
+            <div class="cr-ribbon-blue rounded-xl px-3 py-1.5 mb-2 flex items-center justify-between">
+                <span class="font-clash text-xs text-white tracking-wide">🛒 Tägliche Angebote</span>
+                <span class="text-[9px] font-black text-sky-100 bg-black/25 px-2 py-0.5 rounded-full">⏱ Täglich neu</span>
             </div>
-            <div id="shop-daily-deals-grid" class="grid grid-cols-3 gap-2 mb-3.5">
+            <div id="shop-daily-deals-grid" class="grid grid-cols-3 gap-2 mb-3">
                 ${dailyDeals.map((d, i) => renderDealCard(d, i)).join('')}
             </div>
 
-            <div class="text-[10px] font-clash text-amber-200 uppercase tracking-wider mb-1.5 px-0.5">🪙 Gold- & Gratis-Truhen</div>
-            <div class="grid grid-cols-2 gap-2.5 mb-3">
-                ${goldChests.map(renderGridCard).join('')}
-            </div>
+            <div class="cr-shelf-divider my-3"></div>
 
-            <div class="text-[10px] font-clash text-emerald-300 uppercase tracking-wider mb-1.5 px-0.5">💎 Premium- & Legendäre Truhen</div>
-            <div class="flex flex-col gap-2.5 pb-4">
-                ${gemChests.map(renderBannerCard).join('')}
+            <div class="cr-quilt-purple rounded-2xl p-2.5 border-2 border-purple-300/35 shadow-inner mb-3">
+                <div class="flex items-center justify-between mb-2 px-0.5">
+                    <span class="font-clash text-xs text-amber-300 tracking-wide">🪙 Gold- & Gratis-Truhen</span>
+                    <span class="text-[9px] font-bold text-purple-200">Garantierte Stapel</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5 mb-3">
+                    ${goldChests.map(renderGridCard).join('')}
+                </div>
+
+                <div class="flex items-center justify-between mb-2 px-0.5 pt-1 border-t border-white/15">
+                    <span class="font-clash text-xs text-emerald-300 tracking-wide">💎 Premium- & Legendäre Truhen</span>
+                    <span class="text-[9px] font-bold text-amber-200">Bis 1.300+ Karten</span>
+                </div>
+                <div class="flex flex-col gap-2.5 pb-1">
+                    ${gemChests.map(renderBannerCard).join('')}
+                </div>
             </div>
         `;
     },
@@ -604,6 +623,298 @@ export function attachProgressionMethods(ClashGame) {
         this.updateLobbyUI();
     },
 
+    renderLobbyArenaDiorama(arenaInfo) {
+        const canvas = document.getElementById('lobby-arena-diorama-canvas');
+        if (!canvas || !canvas.getContext) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const w = canvas.width || 480;
+        const h = canvas.height || 360;
+        const theme = (arenaInfo && arenaInfo.theme) || {};
+        const arenaId = (arenaInfo && arenaInfo.id) || 1;
+
+        const hexToCss = (val, fallback) => {
+            if (typeof val === 'string') return val;
+            if (typeof val === 'number') return '#' + val.toString(16).padStart(6, '0');
+            return fallback;
+        };
+
+        const grassA = theme.grassA || '#417b2f';
+        const grassB = theme.grassB || '#386d28';
+        const pathColor = theme.pathColor || '#9c8660';
+        const riverColors = Array.isArray(theme.river2d) ? theme.river2d : ['#0284c7', '#38bdf8', '#0369a1'];
+        const bridgeColor = theme.bridge2d || '#92400e';
+        const wallColor = hexToCss(theme.wallColor, '#64748b');
+        const wallCap = hexToCss(theme.wallCap, '#94a3b8');
+        const flameEmissive = hexToCss(theme.flameEmissive, '#f97316');
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Soft glowing ambient aura behind the floating 3D island
+        const cx = w * 0.5;
+        const cy = h * 0.52;
+        const aura = ctx.createRadialGradient(cx, cy - 18, 22, cx, cy, 210);
+        aura.addColorStop(0, riverColors[1] + '55');
+        aura.addColorStop(0.55, grassA + '28');
+        aura.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = aura;
+        ctx.fillRect(0, 0, w, h);
+
+        // Isometric projection: u in [-1, 1] (left->right), v in [-1, 1] (back->front), z >= 0 (up)
+        const scaleX = 116;
+        const scaleY = 58;
+        const iso = (u, v, z = 0) => [
+            cx + (u - v) * scaleX,
+            cy + (u + v) * scaleY - z
+        ];
+
+        const drawPoly = (pts, fill, stroke = null, lw = 1) => {
+            ctx.beginPath();
+            ctx.moveTo(pts[0][0], pts[0][1]);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+            ctx.closePath();
+            if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+            if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+        };
+
+        // Helper for 3D extruded isometric box
+        const drawIsoBox = (u0, v0, u1, v1, z0, z1, topCol, leftCol, rightCol, strokeCol = 'rgba(0,0,0,0.38)') => {
+            const p00t = iso(u0, v0, z1), p10t = iso(u1, v0, z1), p11t = iso(u1, v1, z1), p01t = iso(u0, v1, z1);
+            const p10b = iso(u1, v0, z0), p11b = iso(u1, v1, z0), p01b = iso(u0, v1, z0);
+            // Front-left face (v = v1)
+            drawPoly([p01t, p11t, p11b, p01b], leftCol, strokeCol, 1);
+            // Front-right face (u = u1)
+            drawPoly([p10t, p11t, p11b, p10b], rightCol, strokeCol, 1);
+            // Top face
+            drawPoly([p00t, p10t, p11t, p01t], topCol, strokeCol, 1);
+        };
+
+        // 1. Floating drop shadow underneath plinth
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.42)';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 126, 178, 46, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 2. Thick 3D beveled stone island plinth
+        drawIsoBox(-1.08, -1.08, 1.08, 1.08, -44, -14, '#1e293b', '#1e293b', '#0f172a', 'rgba(0,0,0,0.65)');
+        drawIsoBox(-1.04, -1.04, 1.04, 1.04, -14, 0, wallCap, wallColor, '#1e293b', 'rgba(255,255,255,0.14)');
+
+        // Golden trim band along front plinth edges
+        const gL0 = iso(-1.04, 1.04, -10), gL1 = iso(1.04, 1.04, -10), gL2 = iso(1.04, 1.04, -4), gL3 = iso(-1.04, 1.04, -4);
+        const gR0 = iso(1.04, -1.04, -10), gR1 = iso(1.04, 1.04, -10), gR2 = iso(1.04, 1.04, -4), gR3 = iso(1.04, -1.04, -4);
+        drawPoly([gL0, gL1, gL2, gL3], '#f59e0b');
+        drawPoly([gR0, gR1, gR2, gR3], '#b45309');
+
+        // 3. Checkerboard tiled arena floor (8x8)
+        const tiles = 8;
+        const step = 1.88 / tiles;
+        for (let ix = 0; ix < tiles; ix++) {
+            for (let iy = 0; iy < tiles; iy++) {
+                const u0 = -0.94 + ix * step;
+                const v0 = -0.94 + iy * step;
+                const col = (ix + iy) % 2 === 0 ? grassA : grassB;
+                drawPoly([
+                    iso(u0, v0, 0),
+                    iso(u0 + step, v0, 0),
+                    iso(u0 + step, v0 + step, 0),
+                    iso(u0, v0 + step, 0)
+                ], col, 'rgba(0,0,0,0.08)', 0.6);
+            }
+        }
+
+        // Subtle stone lane paths (left & right lanes)
+        const drawLaneStrip = (uCenter) => {
+            drawPoly([
+                iso(uCenter - 0.10, -0.78, 0.5),
+                iso(uCenter + 0.10, -0.78, 0.5),
+                iso(uCenter + 0.10, 0.78, 0.5),
+                iso(uCenter - 0.10, 0.78, 0.5)
+            ], pathColor + 'aa');
+        };
+        drawLaneStrip(-0.52);
+        drawLaneStrip(0.52);
+
+        // 4. 3D River / Lava / Ice / Electro Moat across center (v in [-0.14, 0.14])
+        const rGrad = ctx.createLinearGradient(...iso(-0.94, 0, 0), ...iso(0.94, 0, 0));
+        rGrad.addColorStop(0, riverColors[0]);
+        rGrad.addColorStop(0.5, riverColors[1]);
+        rGrad.addColorStop(1, riverColors[2]);
+        drawPoly([
+            iso(-0.94, -0.14, -2),
+            iso(0.94, -0.14, -2),
+            iso(0.94, 0.14, -2),
+            iso(-0.94, 0.14, -2)
+        ], rGrad, 'rgba(0,0,0,0.35)', 1.2);
+        // Shimmering water/lava highlight streak
+        drawPoly([
+            iso(-0.82, -0.03, -1),
+            iso(0.82, -0.03, -1),
+            iso(0.82, 0.03, -1),
+            iso(-0.82, 0.03, -1)
+        ], 'rgba(255,255,255,0.28)');
+
+        // 5. Raised 3D Bridges over left & right lanes
+        const drawBridge = (uCenter) => {
+            drawIsoBox(uCenter - 0.15, -0.20, uCenter + 0.15, 0.20, 0, 6, bridgeColor, '#5c2808', '#3e1a05', 'rgba(0,0,0,0.45)');
+            // Side rails
+            drawIsoBox(uCenter - 0.16, -0.18, uCenter - 0.13, 0.18, 6, 11, wallCap, wallColor, '#1e293b', 'rgba(0,0,0,0.35)');
+            drawIsoBox(uCenter + 0.13, -0.18, uCenter + 0.16, 0.18, 6, 11, wallCap, wallColor, '#1e293b', 'rgba(0,0,0,0.35)');
+        };
+        drawBridge(-0.52);
+        drawBridge(0.52);
+
+        // 6. Back perimeter low walls + corner pillars
+        drawIsoBox(-1.02, -1.02, 1.02, -0.94, 0, 12, wallCap, wallColor, '#334155');
+        drawIsoBox(-1.02, -0.94, -0.94, 1.02, 0, 12, wallCap, wallColor, '#334155');
+
+        // Helper for 3D miniature Clash Royale Towers (Red enemy & Blue player)
+        const drawMiniTower = (u, v, size, height, isKing, isEnemy) => {
+            const half = size * 0.5;
+            const teamTop = isEnemy ? '#ef4444' : '#3b82f6';
+            const teamSideL = isEnemy ? '#dc2626' : '#2563eb';
+            const teamSideR = isEnemy ? '#991b1b' : '#1d4ed8';
+            // Stone base
+            drawIsoBox(u - half, v - half, u + half, v + half, 0, height * 0.68, '#cbd5e1', '#94a3b8', '#64748b');
+            // Team colored parapet cap
+            drawIsoBox(u - half * 1.08, v - half * 1.08, u + half * 1.08, v + half * 1.08, height * 0.68, height, teamTop, teamSideL, teamSideR);
+            // Golden crown on King Tower
+            if (isKing) {
+                const [kx, ky] = iso(u, v, height + 7);
+                ctx.save();
+                ctx.fillStyle = '#fde047';
+                ctx.strokeStyle = '#92400e';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(kx - 10, ky + 4);
+                ctx.lineTo(kx - 11, ky - 5);
+                ctx.lineTo(kx - 5, ky - 1);
+                ctx.lineTo(kx, ky - 8);
+                ctx.lineTo(kx + 5, ky - 1);
+                ctx.lineTo(kx + 11, ky - 5);
+                ctx.lineTo(kx + 10, ky + 4);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+        };
+
+        // 7. Arena-specific 3D centerpiece / backdrop props (back-to-front painter order)
+        const drawCornerOrnaments = () => {
+            const corners = [[-0.95, -0.95], [0.95, -0.95], [-0.95, 0.95], [0.95, 0.95]];
+            for (const [cu, cv] of corners) {
+                if (arenaId === 7) {
+                    // Frozen Peak: glowing cyan glacier spires
+                    const [bx, by] = iso(cu, cv, 10);
+                    drawPoly([[bx, by - 30], [bx - 10, by], [bx + 10, by]], '#67e8f9', '#0e7490', 1.2);
+                    drawPoly([[bx, by - 30], [bx + 10, by], [bx + 3, by + 3]], '#a5f3fc');
+                } else if (arenaId === 9) {
+                    // Electro Valley: copper & electric-blue Tesla coils
+                    drawIsoBox(cu - 0.07, cv - 0.07, cu + 0.07, cv + 0.07, 10, 28, '#f59e0b', '#b45309', '#78350f');
+                    const [tx, ty] = iso(cu, cv, 32);
+                    ctx.beginPath();
+                    ctx.arc(tx, ty, 7, 0, Math.PI * 2);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fill();
+                    ctx.strokeStyle = '#e0f2fe';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                } else if (arenaId === 10) {
+                    // Spooky Town: glowing jack-o'-lanterns
+                    const [px, py] = iso(cu, cv, 16);
+                    ctx.beginPath();
+                    ctx.arc(px, py, 9, 0, Math.PI * 2);
+                    ctx.fillStyle = '#f97316';
+                    ctx.fill();
+                    ctx.strokeStyle = '#7c2d12';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    ctx.fillStyle = '#fef08a';
+                    ctx.fillRect(px - 4, py - 2, 2.5, 2.5);
+                    ctx.fillRect(px + 1.5, py - 2, 2.5, 2.5);
+                } else if (arenaId === 11 || arenaId === 12) {
+                    // Dragon Spa / Legendary Arena: golden pillars with glowing emerald/starlight orbs
+                    drawIsoBox(cu - 0.08, cv - 0.08, cu + 0.08, cv + 0.08, 10, 32, '#fde047', '#eab308', '#a16207');
+                    const [ox, oy] = iso(cu, cv, 37);
+                    ctx.beginPath();
+                    ctx.arc(ox, oy, 7, 0, Math.PI * 2);
+                    ctx.fillStyle = arenaId === 11 ? '#34d399' : '#38bdf8';
+                    ctx.fill();
+                    ctx.strokeStyle = '#fef08a';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                } else if (arenaId === 5) {
+                    // Spell Valley: floating arcane purple crystals
+                    const [cx2, cy2] = iso(cu, cv, 24);
+                    drawPoly([[cx2, cy2 - 14], [cx2 - 7, cy2], [cx2, cy2 + 9], [cx2 + 7, cy2]], '#c084fc', '#f5d0fe', 1.2);
+                } else {
+                    // Classic golden brazier / torch
+                    drawIsoBox(cu - 0.07, cv - 0.07, cu + 0.07, cv + 0.07, 10, 22, wallCap, wallColor, '#1e293b');
+                    const [fx, fy] = iso(cu, cv, 25);
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, 6, 0, Math.PI * 2);
+                    ctx.fillStyle = flameEmissive;
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(fx, fy - 2, 3.2, 0, Math.PI * 2);
+                    ctx.fillStyle = '#fef08a';
+                    ctx.fill();
+                }
+            }
+        };
+
+        // Back enemy towers
+        drawMiniTower(0, -0.76, 0.28, 36, true, true);
+        drawMiniTower(-0.52, -0.54, 0.21, 27, false, true);
+        drawMiniTower(0.52, -0.54, 0.21, 27, false, true);
+
+        // Ornate Grand Centerpiece Arch behind enemy King Tower for Dragon Spa (11) & Legendary (12)
+        if (arenaId === 11 || arenaId === 12) {
+            const [ax, ay] = iso(0, -0.96, 46);
+            ctx.save();
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(ax, ay + 12, 34, Math.PI * 1.08, Math.PI * 1.92);
+            ctx.stroke();
+            ctx.fillStyle = arenaId === 11 ? '#f59e0b' : '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(ax, ay - 22, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // Front player towers
+        drawMiniTower(-0.52, 0.54, 0.21, 27, false, false);
+        drawMiniTower(0.52, 0.54, 0.21, 27, false, false);
+        drawMiniTower(0, 0.76, 0.28, 36, true, false);
+
+        // Corner 3D ornaments
+        drawCornerOrnaments();
+
+        // 8. Center Arena Emblem Medallion floating slightly above the river center
+        const [mx, my] = iso(0, 0, 22);
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(mx, my, 21, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '22px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(arenaInfo.emblem || '🏟️', mx, my + 1);
+        ctx.restore();
+    },
+
     updateLobbyUI() {
         const pNameEl = document.getElementById('hud-player-name');
         if (pNameEl) pNameEl.textContent = this.playerName || '• NEON •';
@@ -621,6 +932,12 @@ export function attachProgressionMethods(ClashGame) {
         const xpFillEl = document.getElementById('hud-xp-fill');
         if (lvlEl) lvlEl.textContent = kjProg.kingLevel;
         if (xpFillEl) xpFillEl.style.width = `${Math.max(8, kjProg.pct)}%`;
+
+        const towerPowerSub = document.getElementById('deck-tower-power-sub');
+        if (towerPowerSub) {
+            const tLv = typeof this.getTowerPowerLevel === 'function' ? this.getTowerPowerLevel() : 1;
+            towerPowerSub.textContent = `Turm-Kraft Level ${tLv}/16 • Tippe für Königsreise`;
+        }
 
         const kjBadge = document.getElementById('king-journey-badge');
         if (kjBadge && typeof this.getUnclaimedKingsJourneyCount === 'function') {
@@ -671,16 +988,7 @@ export function attachProgressionMethods(ClashGame) {
         const arenaTitle = arenaInfo.name;
         const arenaEl = document.getElementById('lobby-arena-name');
         if (arenaEl) arenaEl.textContent = `Arena ${arenaNum} • ${arenaTitle}`;
-        const emblemEl = document.getElementById('lobby-arena-emblem');
-        if (emblemEl) emblemEl.textContent = arenaInfo.emblem || '🏟️';
-        const miniGrass = document.getElementById('lobby-arena-mini-grass');
-        if (miniGrass && arenaInfo.theme) {
-            miniGrass.style.background = `linear-gradient(180deg, ${arenaInfo.theme.grassA} 0%, ${arenaInfo.theme.grassB} 100%)`;
-        }
-        const miniRiver = document.getElementById('lobby-arena-mini-river');
-        if (miniRiver && arenaInfo.theme && Array.isArray(arenaInfo.theme.river2d)) {
-            miniRiver.style.background = `linear-gradient(90deg, ${arenaInfo.theme.river2d[0]}, ${arenaInfo.theme.river2d[1]}, ${arenaInfo.theme.river2d[2]})`;
-        }
+        this.renderLobbyArenaDiorama(arenaInfo);
         const barEl = document.getElementById('lobby-trophy-bar');
         if (barEl) barEl.style.width = `${arenaInfo.progressPct}%`;
 
@@ -766,7 +1074,7 @@ export function attachProgressionMethods(ClashGame) {
 
         const listEl = document.getElementById('trophy-road-list');
         let lastArena = '';
-        listEl.innerHTML = milestones.map(m => {
+        listEl.innerHTML = milestones.map((m, idx) => {
             const unlocked = this.trophies >= m.trophies;
             const claimed = this.claimedTrophyMilestones.includes(m.trophies);
             const visualHtml = m.type === 'chest'
@@ -776,38 +1084,56 @@ export function attachProgressionMethods(ClashGame) {
             if (m.arena !== lastArena) {
                 lastArena = m.arena;
                 headerHtml = `
-                    <div class="mt-1 mb-0.5 px-3 py-1 rounded-xl bg-sky-900/80 border border-sky-400/50 font-clash text-xs text-amber-300 flex items-center justify-between">
-                        <span>🏟️ ${m.arena}</span>
-                        <span class="text-[10px] text-sky-200">${m.trophies} 🏆</span>
+                    <div class="mt-2 mb-1 relative flex items-center justify-center">
+                        <div class="w-full px-3.5 py-2 rounded-2xl bg-gradient-to-b from-blue-500 via-blue-600 to-blue-800 border-2 border-sky-300 shadow-[0_4px_0_#1e3a8a] flex items-center justify-between gap-2">
+                            <span class="text-sky-200 text-[10px] shrink-0">◆</span>
+                            <div class="flex-1 text-center min-w-0">
+                                <div class="font-clash text-xs text-amber-300 tracking-wide truncate drop-shadow">🏟️ ${m.arena}</div>
+                                <div class="text-[9px] font-black text-sky-100/90">Ab ${m.trophies.toLocaleString('de-DE')} 🏆</div>
+                            </div>
+                            <span class="text-sky-200 text-[10px] shrink-0">◆</span>
+                        </div>
                     </div>
                 `;
             }
 
             let actionBtn = '';
             if (claimed) {
-                actionBtn = `<span class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 font-clash text-xs text-emerald-400">ABGEHOLT ✓</span>`;
+                actionBtn = `<span class="px-2.5 py-1 rounded-xl bg-slate-900/85 border border-emerald-400/50 font-clash text-[10px] text-emerald-400">ABGEHOLT ✓</span>`;
             } else if (unlocked) {
-                actionBtn = `<button onclick="game.claimTrophyMilestone(${m.trophies})" class="px-3.5 py-2 rounded-xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-300 hover:to-green-500 border-b-4 border-green-800 font-clash text-xs text-white animate-bounce cursor-pointer">EINSAMMELN</button>`;
+                actionBtn = `<button onclick="game.claimTrophyMilestone(${m.trophies})" class="px-3 py-1.5 rounded-xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-300 hover:to-green-500 border-b-4 border-green-800 font-clash text-[11px] text-white animate-bounce cursor-pointer shadow">EINSAMMELN</button>`;
             } else {
-                actionBtn = `<span class="px-2.5 py-1 rounded-xl bg-slate-950/80 border border-white/10 font-clash text-xs text-slate-400">🔒 ${m.trophies} 🏆</span>`;
+                actionBtn = `<span class="px-2 py-1 rounded-xl bg-slate-950/75 border border-white/15 font-clash text-[10px] text-slate-300">🔒 ${m.trophies}</span>`;
             }
 
-            return `
-                ${headerHtml}
-                <div class="rounded-2xl p-2.5 border-2 ${unlocked && !claimed ? 'bg-slate-800/95 border-amber-400 shadow-lg' : 'bg-slate-900/85 border-slate-700'} flex items-center justify-between gap-2.5">
-                    <div class="flex items-center gap-2.5">
-                        <div class="px-2.5 py-1.5 rounded-xl ${unlocked ? 'bg-amber-400 text-amber-950' : 'bg-slate-800 text-slate-400'} border border-white/25 font-clash text-xs shrink-0" style="${unlocked ? 'text-shadow:none;' : ''}">
-                            ${m.trophies} 🏆
-                        </div>
-                        <div class="w-11 h-11 rounded-xl bg-slate-950/80 border border-sky-400/40 flex items-center justify-center text-2xl shrink-0">
+            const alignRight = idx % 2 === 1;
+            const rewardCard = `
+                <div class="flex-1 rounded-xl px-2.5 py-2 border-2 ${unlocked && !claimed ? 'bg-gradient-to-b from-amber-100 to-amber-200 border-amber-400 shadow-lg' : 'bg-gradient-to-b from-slate-800/95 to-slate-900/95 border-sky-400/35'} flex items-center justify-between gap-2 min-w-0">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <div class="w-10 h-10 rounded-xl ${unlocked && !claimed ? 'bg-amber-950/85 border-amber-500' : 'bg-slate-950/85 border-sky-400/35'} border flex items-center justify-center text-xl shrink-0">
                             ${visualHtml}
                         </div>
-                        <div>
-                            <div class="font-clash text-sm text-white leading-tight">${m.title}</div>
-                            <div class="text-[10px] font-bold text-slate-400">Trophäen-Meilenstein</div>
+                        <div class="min-w-0">
+                            <div class="font-clash text-xs ${unlocked && !claimed ? 'text-amber-950' : 'text-white'} leading-tight truncate" style="${unlocked && !claimed ? 'text-shadow:none;' : ''}">${m.title}</div>
+                            <div class="text-[9px] font-bold ${unlocked && !claimed ? 'text-amber-900/80' : 'text-slate-300'}">Meilenstein</div>
                         </div>
                     </div>
                     <div class="shrink-0">${actionBtn}</div>
+                </div>
+            `;
+
+            const bridgeNode = `
+                <div class="cr-stone-bridge-strip w-14 py-1.5 rounded-xl border ${unlocked ? 'border-amber-300' : 'border-slate-500/60'} flex flex-col items-center justify-center shrink-0 shadow-inner">
+                    <span class="font-clash text-[11px] ${unlocked ? 'text-amber-300' : 'text-slate-200'} leading-none">${m.trophies}</span>
+                    <span class="text-[10px] leading-none mt-0.5">🏆</span>
+                </div>
+            `;
+
+            return `
+                ${headerHtml}
+                <div class="cr-wood-shelf rounded-2xl p-2 flex items-center gap-2 ${alignRight ? 'flex-row-reverse' : ''}">
+                    ${bridgeNode}
+                    ${rewardCard}
                 </div>
             `;
         }).join('');
@@ -1012,7 +1338,7 @@ export function attachProgressionMethods(ClashGame) {
 
         this.ensureDeckSlots();
 
-        // Render 1–10 Deck Slot Switcher Bar
+        // Render 1–10 Deck Slot Switcher Bar (wooden plank bar + purple-gold pennant active slot)
         const slotTabsEl = document.getElementById('deck-slot-tabs');
         if (slotTabsEl) {
             slotTabsEl.innerHTML = this.deckSlots.map((deck, idx) => {
@@ -1020,14 +1346,20 @@ export function attachProgressionMethods(ClashGame) {
                 const filled = deck.filter(Boolean).length;
                 const incompleteDot = filled < 8 ? `<span class="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-rose-500 border border-slate-900"></span>` : '';
                 const cls = isActive
-                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 border-yellow-100 scale-105 shadow-md'
-                    : 'bg-slate-800/90 hover:bg-slate-700 text-slate-300 border-white/15';
+                    ? 'bg-gradient-to-b from-fuchsia-500 via-purple-600 to-purple-800 text-amber-200 border-2 border-amber-300 scale-105 shadow-[0_3px_0_#4c1d95] z-10'
+                    : 'bg-amber-950/70 hover:bg-amber-900/80 text-amber-100/85 border border-amber-400/30';
                 return `
-                    <button type="button" onclick="game.switchDeckSlot(${idx})" title="Kampfdeck ${idx + 1} (${filled}/8)" class="relative h-7 rounded-lg border font-clash text-xs flex items-center justify-center cursor-pointer transition ${cls}" style="${isActive ? 'text-shadow:none;' : ''}">
+                    <button type="button" onclick="game.switchDeckSlot(${idx})" title="Kampfdeck ${idx + 1} (${filled}/8)" class="relative h-7 rounded-lg font-clash text-xs flex items-center justify-center cursor-pointer transition ${cls}">
                         ${idx + 1}${incompleteDot}
                     </button>
                 `;
             }).join('');
+        }
+
+        const towerPowerSub = document.getElementById('deck-tower-power-sub');
+        if (towerPowerSub) {
+            const tLv = typeof this.getTowerPowerLevel === 'function' ? this.getTowerPowerLevel() : 1;
+            towerPowerSub.textContent = `Turm-Kraft Level ${tLv}/16 • Tippe für Königsreise`;
         }
 
         const filledCards = this.selectedDeckIds.map(id => id ? CARD_DEFS.find(c => c.id === id) : null).filter(Boolean);

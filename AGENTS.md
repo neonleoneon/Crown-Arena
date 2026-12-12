@@ -78,15 +78,16 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-12 — `v1.0.44`)
+## 4. Current Status (Last Updated: 2026-12-12 — `v1.0.45`)
 - **Completed**:
-  - All core systems (`v1.0.0`–`v1.0.43`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, Admin Recovery Save Code generator, `uid`-based Leaderboards, The Log rectangular aim preview, Admin Joker/Specific Card gifting, Live Real-Player Global & 1-on-1 Direct Chat, Bottom-Edge Aim Artifact Fix, First-Hit Troop Locking, Varied Solo Bot Opponents, Authentic King's Journey + Max Lv. 16 Cards + Exact Tower Levels 1–16, King's Journey modal stacking fix, and Mega Knight/Spells/Goblin Barrel balance) live and verified.
-  - **12 Arenas, Extended Trophy Road (up to 7,500 🏆), Rich 3D Arena Details & Clash Royale–Style Menu Redesign** (`v1.0.44`, `js/renderer-3d.js`, `js/renderer.js`, `js/progression.js`, `js/battle.js`, `styles/main.css`, `index.html`):
-    - Expanded `ARENA_THEMES` & `getArenaForTrophies()` from 6 to **12 iconic Clash Royale arenas**: added **Arena 7 Gefrorener Gipfel ❄️** (`2,000+`), **Arena 8 Dschungelarena 🌴** (`2,600+`), **Arena 9 Elektrotal ⚡** (`3,300+`), **Arena 10 Gruselstadt 🎃** (`4,200+`), **Arena 11 Drachentherme 🐉** (`5,500+`), and **Arena 12 Legendäre Arena 🏆** (`7,000+`).
-    - Extended Trophy Road (`getTrophyRoadMilestones()`) to **31 milestones up to 7,500 🏆** with scaling Gold, Gems, Jokers, and Epic/Magic/Lightning/Mega Lightning/Legendary King Chests.
-    - Enhanced 3D in-game arenas (`_buildArenaEnvironment`) with **glowing bridge lanterns**, **team-colored side wall banners**, **inlaid center lane medallions**, **12 arena-specific 3D corner props** (glacier crystal spires, Mayan totems, copper Tesla coils, jack-o'-lanterns, golden dragon-spa braziers, celestial starlight trophies), and **animated ambient arena particles** (embers, snowflakes, sparks, stardust).
-    - Redesigned Main Lobby, Arena Showcase Diorama (dynamically themed for all 12 arenas with segmented blue trophy bar), glossy crimson-and-gold Battle Action Dock, Deck Selection panel, Shop header, and Bottom Nav Bar inspired by the user's Clash Royale screenshot.
-    - Verified with 23/23 automated Playwright + Node ESM syntax tests passing.
+  - All core systems (`v1.0.0`–`v1.0.44`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, Admin Recovery Save Code generator, `uid`-based Leaderboards, The Log rectangular aim preview, Admin Joker/Specific Card gifting, Live Real-Player Global & 1-on-1 Direct Chat, Bottom-Edge Aim Artifact Fix, First-Hit Troop Locking, Varied Solo Bot Opponents, Authentic King's Journey + Max Lv. 16 Cards + Exact Tower Levels 1–16, Mega Knight/Spells/Goblin Barrel balance, 12 Arenas & 31-milestone Trophy Road up to 7,500 🏆) live and verified.
+  - **1:1 Clash Royale Menu Overhaul & 3D Isometric Arena Diorama** (`v1.0.45`, `styles/main.css`, `index.html`, `js/progression.js`, `tests/test_game.py`):
+    - Built a true **3D Isometric Arena Diorama** (`renderLobbyArenaDiorama(arenaInfo)` on `#lobby-arena-diorama-canvas`) dynamically themed for all 12 Arenas with a 3D beveled stone-and-gold floating plinth, checkerboard arena floor, glowing river/lava/ice/electro moat, 3D raised bridges, miniature red & blue King/Princess Towers with crowns, and arena-specific 3D corner/arch ornaments (Dragon Spa golden arch, Frozen Peak ice spires, Electro Valley Tesla coils, Spooky Town jack-o'-lanterns, Spell Valley floating crystals, etc.).
+    - Restyled the **Main Menu** header with the fiery Player Banner + dark nameplate strip on the left and glossy royal-blue square buttons + lower-tucked golden Pass Royale card on the right.
+    - Restyled **Deck Builder** (`#tab-cards`) with Clash Royale quilted backdrop (`.cr-quilt-deck`), warm wooden 1–10 deck slot bar (`.cr-wood-bar`) with purple-and-gold pennant active slot badge, and a clickable live **Turm-Kraft / Königsreise** showcase bar directly below the 8-card deck.
+    - Restyled **Shop** (`#tab-shop`) with quilted teal backdrop (`.cr-quilt-shop`), golden ribbon header (`ANGEBOTE & SHOP`), steel-blue `Tägliche Angebote` ribbon + 3-column light-blue beveled `.cr-daily-card` offer cards, wooden shelf divider (`.cr-shelf-divider`), and purple quilted Chests showcase (`.cr-quilt-purple`).
+    - Restyled **Trophy Road** (`#trophy-road-modal`) with quilted deep-blue backdrop (`.cr-quilt-blue`), glossy royal-blue Arena banners, wooden plank bridge shelves (`.cr-wood-shelf` + `.cr-stone-bridge-strip`) with alternating left/right beveled reward cards, and classic sky-blue `O. K.` bottom button.
+    - Verified with 23/23 automated Playwright + Node ESM syntax tests passing (including `#lobby-arena-diorama-canvas` pixel verification).
 
 ---
 

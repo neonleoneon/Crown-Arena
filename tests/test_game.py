@@ -1977,6 +1977,17 @@ class CrownArenaTests(unittest.TestCase):
                 g.trophies = 5600;
                 g.updateLobbyUI();
                 const dragonSpaName = document.getElementById('lobby-arena-name').textContent;
+                const dioramaCanvas = document.getElementById('lobby-arena-diorama-canvas');
+                let dioramaHasPixels = false;
+                if (dioramaCanvas && dioramaCanvas.getContext) {
+                    const dCtx = dioramaCanvas.getContext('2d');
+                    const dData = dCtx.getImageData(160, 120, 160, 120).data;
+                    let nonZero = 0;
+                    for (let i = 3; i < dData.length; i += 4) {
+                        if (dData[i] > 20) nonZero++;
+                    }
+                    dioramaHasPixels = nonZero > 500;
+                }
                 const arena12Info = getArenaForTrophies(7334);
                 const trMilestones = g.getTrophyRoadMilestones();
                 const maxTrTrophies = trMilestones[trMilestones.length - 1].trophies;
@@ -2010,6 +2021,7 @@ class CrownArenaTests(unittest.TestCase):
                     hasLavaArena: ARENA_THEMES[4].propType === 'lava',
                     hasCrystalArena: ARENA_THEMES[5].propType === 'crystals',
                     hasDragonSpa: dragonSpaName.includes('Drachentherme') && ARENA_THEMES[11].propType === 'dragon_spa',
+                    dioramaHasPixels,
                     arena12Id: arena12Info.id,
                     trCount: trMilestones.length,
                     maxTrTrophies,
@@ -2031,6 +2043,7 @@ class CrownArenaTests(unittest.TestCase):
             self.assertTrue(res["hasLavaArena"])
             self.assertTrue(res["hasCrystalArena"])
             self.assertTrue(res["hasDragonSpa"])
+            self.assertTrue(res["dioramaHasPixels"])
             self.assertEqual(res["arena12Id"], 12)
             self.assertGreaterEqual(res["trCount"], 30)
             self.assertEqual(res["maxTrTrophies"], 7500)
