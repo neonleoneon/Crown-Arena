@@ -14,6 +14,7 @@ import {
     BRIDGE_RIGHT_X,
 } from './cards.js';
 import { getTowerStatsForLevel, MAX_TOWER_LEVEL, MAX_CARD_LEVEL } from './kings-journey.js';
+import { getArenaForTrophies } from './renderer-3d.js';
 
 export function attachBattleMethods(ClashGame) {
     Object.assign(ClashGame.prototype, {
@@ -131,7 +132,7 @@ export function attachBattleMethods(ClashGame) {
             const explicitEnemyLv = (options && typeof options.enemyLevel === 'number') ? options.enemyLevel : null;
             this.matchEnemyLevel = Math.max(1, Math.min(MAX_CARD_LEVEL, explicitEnemyLv !== null ? explicitEnemyLv : (blendedLvl + variance)));
 
-            const arenaNum = 1 + Math.floor(this.trophies / 300);
+            const arenaNum = getArenaForTrophies(this.trophies).id;
             document.getElementById('hud-enemy-badge').textContent = 'KI';
             document.getElementById('hud-enemy-name').textContent = this.enemyDisplayName;
             document.getElementById('hud-enemy-arena').textContent = `Arena ${arenaNum} • Lvl ${this.matchEnemyLevel}`;

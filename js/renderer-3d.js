@@ -176,9 +176,244 @@ export const ARENA_THEMES = {
         wallCap: 0xfbbf24,
         flameColor: 0xbae6fd,
         flameEmissive: 0x38bdf8,
-        propType: 'royal'
+        propType: 'royal',
+        emblem: '👑',
+        minTrophies: 1500,
+        nextTrophies: 2000,
+        particleColor: 0xfde047
+    },
+    7: {
+        id: 7,
+        name: 'Gefrorener Gipfel',
+        skyColor: 0x0c2440,
+        fogColor: 0x102a49,
+        hemiSky: 0xe0f2fe,
+        hemiGround: 0x38bdf8,
+        sunColor: 0xf0f9ff,
+        rimColor: 0x7dd3fc,
+        outerFloor: 0x94a3b8,
+        grassA: '#dbeafe',
+        grassB: '#bfdbfe',
+        pathColor: '#93c5fd',
+        pathLine: 'rgba(14, 116, 144, 0.35)',
+        riverBed: 0x0e7490,
+        waterColor: 0x38bdf8,
+        waterEmissive: 0x7dd3fc,
+        waterEmissiveIntensity: 0.45,
+        river2d: ['#0284c7', '#bae6fd', '#0369a1'],
+        bankColor: 0xe2e8f0,
+        plankColor: 0x7c5a3c,
+        railColor: 0xbae6fd,
+        bridge2d: '#7c5a3c',
+        wallColor: 0xcbd5e1,
+        wallCap: 0xf8fafc,
+        flameColor: 0xe0f2fe,
+        flameEmissive: 0x38bdf8,
+        propType: 'ice',
+        emblem: '❄️',
+        minTrophies: 2000,
+        nextTrophies: 2600,
+        particleColor: 0xf8fafc,
+        particleFall: true
+    },
+    8: {
+        id: 8,
+        name: 'Dschungelarena',
+        skyColor: 0x0c2419,
+        fogColor: 0x0f2b1e,
+        hemiSky: 0xbef264,
+        hemiGround: 0x14532d,
+        sunColor: 0xfef9c3,
+        rimColor: 0x22c55e,
+        outerFloor: 0x14331d,
+        grassA: '#2d6a36',
+        grassB: '#23572c',
+        pathColor: '#a89f78',
+        pathLine: 'rgba(20, 83, 45, 0.45)',
+        riverBed: 0x064e3b,
+        waterColor: 0x10b981,
+        waterEmissive: 0x059669,
+        waterEmissiveIntensity: 0.32,
+        river2d: ['#047857', '#34d399', '#065f46'],
+        bankColor: 0x78716c,
+        plankColor: 0x713f12,
+        railColor: 0xd97706,
+        bridge2d: '#78350f',
+        wallColor: 0x57534e,
+        wallCap: 0x84cc16,
+        flameColor: 0xfde047,
+        flameEmissive: 0x22c55e,
+        propType: 'jungle',
+        emblem: '🌴',
+        minTrophies: 2600,
+        nextTrophies: 3300,
+        particleColor: 0xa3e635
+    },
+    9: {
+        id: 9,
+        name: 'Elektrotal',
+        skyColor: 0x091326,
+        fogColor: 0x0a172e,
+        hemiSky: 0x7dd3fc,
+        hemiGround: 0x1e293b,
+        sunColor: 0xbae6fd,
+        rimColor: 0x38bdf8,
+        outerFloor: 0x131c31,
+        grassA: '#28354d',
+        grassB: '#1f2b40',
+        pathColor: '#475569',
+        pathLine: 'rgba(56, 189, 248, 0.45)',
+        riverBed: 0x082f49,
+        waterColor: 0x0ea5e9,
+        waterEmissive: 0x38bdf8,
+        waterEmissiveIntensity: 0.95,
+        river2d: ['#0369a1', '#38bdf8', '#0284c7'],
+        bankColor: 0x475569,
+        plankColor: 0xb45309,
+        railColor: 0x38bdf8,
+        bridge2d: '#92400e',
+        wallColor: 0x334155,
+        wallCap: 0x38bdf8,
+        flameColor: 0xe0f2fe,
+        flameEmissive: 0x0ea5e9,
+        propType: 'electro',
+        emblem: '⚡',
+        minTrophies: 3300,
+        nextTrophies: 4200,
+        particleColor: 0x38bdf8
+    },
+    10: {
+        id: 10,
+        name: 'Gruselstadt',
+        skyColor: 0x120b24,
+        fogColor: 0x160e2b,
+        hemiSky: 0xc084fc,
+        hemiGround: 0x1e1b2e,
+        sunColor: 0xe9d5ff,
+        rimColor: 0xa855f7,
+        outerFloor: 0x191426,
+        grassA: '#312c47',
+        grassB: '#262138',
+        pathColor: '#524c6b',
+        pathLine: 'rgba(192, 132, 252, 0.35)',
+        riverBed: 0x2e1065,
+        waterColor: 0x7e22ce,
+        waterEmissive: 0xa855f7,
+        waterEmissiveIntensity: 0.72,
+        river2d: ['#581c87', '#c084fc', '#3b0764'],
+        bankColor: 0x4c4563,
+        plankColor: 0x44403c,
+        railColor: 0xf97316,
+        bridge2d: '#44403c',
+        wallColor: 0x3f3a54,
+        wallCap: 0x6b21a8,
+        flameColor: 0xfdba74,
+        flameEmissive: 0xf97316,
+        propType: 'spooky',
+        emblem: '🎃',
+        minTrophies: 4200,
+        nextTrophies: 5500,
+        particleColor: 0xc084fc
+    },
+    11: {
+        id: 11,
+        name: 'Drachentherme',
+        skyColor: 0x26120b,
+        fogColor: 0x2c140c,
+        hemiSky: 0xfde68a,
+        hemiGround: 0x451a03,
+        sunColor: 0xffedd5,
+        rimColor: 0xf59e0b,
+        outerFloor: 0x382214,
+        grassA: '#c9b392',
+        grassB: '#b89f7d',
+        pathColor: '#7c6755',
+        pathLine: 'rgba(245, 158, 11, 0.42)',
+        riverBed: 0x7c2d12,
+        waterColor: 0xf59e0b,
+        waterEmissive: 0xf97316,
+        waterEmissiveIntensity: 1.05,
+        river2d: ['#c2410c', '#fbbf24', '#ea580c'],
+        bankColor: 0x78563c,
+        plankColor: 0x57534e,
+        railColor: 0xfbbf24,
+        bridge2d: '#6b5544',
+        wallColor: 0x6e4c36,
+        wallCap: 0xfbbf24,
+        flameColor: 0xfef08a,
+        flameEmissive: 0xf59e0b,
+        propType: 'dragon_spa',
+        emblem: '🐉',
+        minTrophies: 5500,
+        nextTrophies: 7000,
+        particleColor: 0xfbbf24
+    },
+    12: {
+        id: 12,
+        name: 'Legendäre Arena',
+        skyColor: 0x0b1a3b,
+        fogColor: 0x102552,
+        hemiSky: 0xfef3c7,
+        hemiGround: 0x1d4ed8,
+        sunColor: 0xffffff,
+        rimColor: 0xfbbf24,
+        outerFloor: 0x1e3a8a,
+        grassA: '#2a8568',
+        grassB: '#227259',
+        pathColor: '#f1f5f9',
+        pathLine: 'rgba(251, 191, 36, 0.55)',
+        riverBed: 0x1e3a8a,
+        waterColor: 0x38bdf8,
+        waterEmissive: 0x60a5fa,
+        waterEmissiveIntensity: 0.65,
+        river2d: ['#1d4ed8', '#93c5fd', '#0284c7'],
+        bankColor: 0xf1f5f9,
+        plankColor: 0xf59e0b,
+        railColor: 0xfef08a,
+        bridge2d: '#d97706',
+        wallColor: 0xe2e8f0,
+        wallCap: 0xfbbf24,
+        flameColor: 0xfef9c3,
+        flameEmissive: 0xf59e0b,
+        propType: 'legendary',
+        emblem: '🏆',
+        minTrophies: 7000,
+        nextTrophies: 7500,
+        particleColor: 0xfef08a
     }
 };
+
+export const ARENA_TROPHY_THRESHOLDS = [
+    { id: 1, min: 0, next: 300, name: 'Koboldstadion', emblem: '🏟️' },
+    { id: 2, min: 300, next: 600, name: 'Knochengrube', emblem: '🦴' },
+    { id: 3, min: 600, next: 900, name: 'Barbarenschüssel', emblem: '⚔️' },
+    { id: 4, min: 900, next: 1200, name: 'P.E.K.K.A-Spielplatz', emblem: '🌋' },
+    { id: 5, min: 1200, next: 1500, name: 'Zaubertal', emblem: '🔮' },
+    { id: 6, min: 1500, next: 2000, name: 'Königliche Arena', emblem: '👑' },
+    { id: 7, min: 2000, next: 2600, name: 'Gefrorener Gipfel', emblem: '❄️' },
+    { id: 8, min: 2600, next: 3300, name: 'Dschungelarena', emblem: '🌴' },
+    { id: 9, min: 3300, next: 4200, name: 'Elektrotal', emblem: '⚡' },
+    { id: 10, min: 4200, next: 5500, name: 'Gruselstadt', emblem: '🎃' },
+    { id: 11, min: 5500, next: 7000, name: 'Drachentherme', emblem: '🐉' },
+    { id: 12, min: 7000, next: 7500, name: 'Legendäre Arena', emblem: '🏆' }
+];
+
+export function getArenaForTrophies(trophies = 0) {
+    const tr = Math.max(0, Number(trophies) || 0);
+    let current = ARENA_TROPHY_THRESHOLDS[0];
+    for (const a of ARENA_TROPHY_THRESHOLDS) {
+        if (tr >= a.min) current = a;
+        else break;
+    }
+    const theme = ARENA_THEMES[current.id] || ARENA_THEMES[1];
+    return {
+        ...current,
+        theme,
+        progressPct: current.next > current.min
+            ? Math.min(100, Math.max(4, Math.round(((tr - current.min) / (current.next - current.min)) * 100)))
+            : 100
+    };
+}
 
 export class Arena3DRenderer {
     constructor(canvasEl) {
@@ -487,9 +722,56 @@ export class Arena3DRenderer {
         addWall(GRID_W / 2, -0.55, GRID_W + 1.8, 0.9, 1.35);
         addWall(GRID_W / 2, GRID_H + 0.55, GRID_W + 1.8, 0.9, 0.85);
 
-        // Corner Pillars + Signature Arena 3D Props!
+        // Corner Pillars + Signature Arena 3D Props + Bridge Lanterns + Team Banners + Ambient Particles!
         this.torches = [];
         this.floatingProps = [];
+        this.ambientParticles = [];
+
+        // Center Royal Medallion inlaid between the lanes
+        const centerRing = new THREE.Mesh(
+            new THREE.RingGeometry(1.15, 1.45, 24),
+            getMat(theme.wallCap, { emissive: theme.rimColor, emissiveIntensity: 0.25, roughness: 0.4, side: THREE.DoubleSide })
+        );
+        centerRing.rotation.x = -Math.PI / 2;
+        centerRing.position.set(GRID_W / 2, 0.025, RIVER_Y);
+        env.add(centerRing);
+
+        // Decorative Glowing Bridge Lantern Posts at all 4 bridge entrances
+        for (const bx of [BRIDGE_LEFT_X, BRIDGE_RIGHT_X]) {
+            for (const bz of [RIVER_Y - 1.35, RIVER_Y + 1.35]) {
+                for (const side of [-1.45, 1.45]) {
+                    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.95, 6), wallCap);
+                    post.position.set(bx + side, 0.48, bz);
+                    env.add(post);
+                    const orb = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.16, 8, 8),
+                        getMat(theme.flameColor, { emissive: theme.flameEmissive, emissiveIntensity: 1.9 })
+                    );
+                    orb.position.set(bx + side, 1.02, bz);
+                    env.add(orb);
+                    this.torches.push(orb);
+                }
+            }
+        }
+
+        // Team-Colored Side Wall Banners (Crimson on enemy half, Royal Blue on player half)
+        const bannerZSpots = [6.5, 11.5, 20.5, 25.5];
+        for (const bz of bannerZSpots) {
+            const isPlayerSide = bz > RIVER_Y;
+            const bCol = isPlayerSide ? 0x2563eb : 0xdc2626;
+            for (const bx of [-0.62, GRID_W + 0.62]) {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.3, 6), getMat(0xfbbf24, { metalness: 0.7, roughness: 0.3 }));
+                pole.position.set(bx, 1.45, bz);
+                env.add(pole);
+                const cloth = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.14, 1.05, 0.72),
+                    getMat(bCol, { roughness: 0.6, emissive: bCol, emissiveIntensity: 0.18 })
+                );
+                cloth.position.set(bx + (bx < 0 ? 0.12 : -0.12), 1.95, bz);
+                env.add(cloth);
+            }
+        }
+
         const corners = [[-0.55, -0.55], [GRID_W + 0.55, -0.55], [-0.55, GRID_H + 0.55], [GRID_W + 0.55, GRID_H + 0.55]];
         for (const [tx, tz] of corners) {
             const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.2, 1.42), wallCap);
@@ -498,7 +780,6 @@ export class Arena3DRenderer {
             env.add(pillar);
 
             if (theme.propType === 'crystals') {
-                // Floating glowing purple arcane crystals in Zaubertal!
                 const crystal = new THREE.Mesh(
                     new THREE.OctahedronGeometry(0.62, 0),
                     getMat(0xe879f9, { emissive: 0xa855f7, emissiveIntensity: 1.8, roughness: 0.2 })
@@ -507,7 +788,6 @@ export class Arena3DRenderer {
                 env.add(crystal);
                 this.floatingProps.push({ mesh: crystal, baseY: 2.9 });
             } else if (theme.propType === 'bones') {
-                // Giant ancient bone spikes in Knochengrube!
                 const bone = new THREE.Mesh(
                     new THREE.ConeGeometry(0.38, 1.4, 6),
                     getMat(0xf5f5f4, { roughness: 0.75 })
@@ -515,8 +795,85 @@ export class Arena3DRenderer {
                 bone.position.set(tx, 2.6, tz);
                 bone.rotation.z = tx < GRID_W / 2 ? -0.35 : 0.35;
                 env.add(bone);
+            } else if (theme.propType === 'ice') {
+                // Translucent cyan glacier crystal spire + snow pine!
+                const spire = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.55, 1.85, 6),
+                    getMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 0.85, roughness: 0.18 })
+                );
+                spire.position.set(tx, 2.85, tz);
+                env.add(spire);
+                this.floatingProps.push({ mesh: spire, baseY: 2.85 });
+            } else if (theme.propType === 'jungle') {
+                // Mossy Mayan Aztec totem + golden emerald gem!
+                const totem = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.95, 1.2, 0.95),
+                    getMat(0x57534e, { roughness: 0.85 })
+                );
+                totem.position.set(tx, 2.55, tz);
+                env.add(totem);
+                const gem = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.45, 0),
+                    getMat(0x4ade80, { emissive: 0x22c55e, emissiveIntensity: 1.5 })
+                );
+                gem.position.set(tx, 3.55, tz);
+                env.add(gem);
+                this.floatingProps.push({ mesh: gem, baseY: 3.55 });
+            } else if (theme.propType === 'electro') {
+                // Humming Copper Tesla Coil + glowing electric orb!
+                const coil = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.28, 0.44, 1.25, 8),
+                    getMat(0xd97706, { metalness: 0.8, roughness: 0.25 })
+                );
+                coil.position.set(tx, 2.55, tz);
+                env.add(coil);
+                const orb = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.44, 10, 10),
+                    getMat(0xe0f2fe, { emissive: 0x38bdf8, emissiveIntensity: 2.2 })
+                );
+                orb.position.set(tx, 3.45, tz);
+                env.add(orb);
+                this.floatingProps.push({ mesh: orb, baseY: 3.45 });
+            } else if (theme.propType === 'spooky') {
+                // Glowing Jack-o'-Lantern atop gothic pillar!
+                const pumpkin = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.55, 10, 8),
+                    getMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.35, roughness: 0.5 })
+                );
+                pumpkin.position.set(tx, 2.6, tz);
+                env.add(pumpkin);
+                this.torches.push(pumpkin);
+            } else if (theme.propType === 'dragon_spa') {
+                // Golden Dragon-Scale Spa Pillar + Molten Gold Brazier!
+                const goldCap = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.62, 0.48, 0.55, 8),
+                    getMat(0xfbbf24, { metalness: 0.85, roughness: 0.2, emissive: 0xb45309, emissiveIntensity: 0.45 })
+                );
+                goldCap.position.set(tx, 2.38, tz);
+                env.add(goldCap);
+                const dragonFlame = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.42, 1.15, 7),
+                    getMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 2.4 })
+                );
+                dragonFlame.position.set(tx, 3.1, tz);
+                env.add(dragonFlame);
+                this.torches.push(dragonFlame);
+            } else if (theme.propType === 'legendary') {
+                // Celestial Golden Trophy & Floating Starlight Diamond!
+                const pedestal = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.58, 0.45, 0.5, 10),
+                    getMat(0xfbbf24, { metalness: 0.85, roughness: 0.18, emissive: 0xd97706, emissiveIntensity: 0.45 })
+                );
+                pedestal.position.set(tx, 2.35, tz);
+                env.add(pedestal);
+                const star = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.58, 0),
+                    getMat(0xfef9c3, { emissive: 0x38bdf8, emissiveIntensity: 1.9, roughness: 0.15 })
+                );
+                star.position.set(tx, 3.25, tz);
+                env.add(star);
+                this.floatingProps.push({ mesh: star, baseY: 3.25 });
             } else if (theme.propType === 'royal') {
-                // Royal golden crown spire + glowing blue torch in Königliche Arena!
                 const crown = new THREE.Mesh(
                     new THREE.CylinderGeometry(0.52, 0.42, 0.45, 8),
                     getMat(0xfbbf24, { metalness: 0.75, roughness: 0.25, emissive: 0xb45309, emissiveIntensity: 0.4 })
@@ -539,6 +896,27 @@ export class Arena3DRenderer {
                 env.add(flame);
                 this.torches.push(flame);
             }
+        }
+
+        // Animated Ambient Arena Atmosphere Particles (embers, snowflakes, sparks, stardust!)
+        const pCol = theme.particleColor || theme.flameEmissive || 0xfde047;
+        const pMat = getMat(pCol, { emissive: pCol, emissiveIntensity: 1.8, transparent: true, opacity: 0.8 });
+        const pGeo = new THREE.SphereGeometry(0.12, 5, 5);
+        for (let i = 0; i < 18; i++) {
+            const pm = new THREE.Mesh(pGeo, pMat);
+            const px = (i % 2 === 0 ? -1.4 : GRID_W + 1.4) + (Math.random() - 0.5) * 1.6;
+            const pz = Math.random() * GRID_H;
+            const py = 0.6 + Math.random() * 4.5;
+            pm.position.set(px, py, pz);
+            env.add(pm);
+            this.ambientParticles.push({
+                mesh: pm,
+                baseX: px,
+                baseZ: pz,
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.55 + Math.random() * 0.65,
+                fall: Boolean(theme.particleFall)
+            });
         }
     }
 
@@ -622,12 +1000,12 @@ export class Arena3DRenderer {
         const THREE = window.THREE;
         const nowSec = performance.now() / 1000;
 
-        const arenaNum = Math.min(6, Math.max(1, 1 + Math.floor(((game && game.trophies) || 0) / 300)));
+        const arenaNum = getArenaForTrophies((game && game.trophies) || 0).id;
         if (this.activeArenaTheme !== arenaNum) {
             this.setArenaTheme(arenaNum);
         }
 
-        // Animate shimmering water/lava, flickering corner torches & floating arcane crystals
+        // Animate shimmering water/lava, flickering torches, floating props & ambient arena particles
         if (this.waterMesh) {
             this.waterMesh.position.y = 0.02 + Math.sin(nowSec * 3.0) * 0.025;
         }
@@ -640,6 +1018,14 @@ export class Arena3DRenderer {
             const fp = this.floatingProps[i];
             fp.mesh.position.y = fp.baseY + Math.sin(nowSec * 2.5 + i * 1.4) * 0.25;
             fp.mesh.rotation.y = nowSec * 1.1 + i;
+        }
+        if (Array.isArray(this.ambientParticles)) {
+            for (let i = 0; i < this.ambientParticles.length; i++) {
+                const ap = this.ambientParticles[i];
+                const cycle = ((nowSec * ap.speed + ap.phase) % 4.5);
+                ap.mesh.position.y = ap.fall ? (5.2 - cycle) : (0.5 + cycle);
+                ap.mesh.position.x = ap.baseX + Math.sin(nowSec * 1.6 + ap.phase) * 0.45;
+            }
         }
 
         // 1. Sync 6 Royal Towers

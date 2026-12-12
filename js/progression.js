@@ -12,6 +12,7 @@ import {
     RARITY_START_LEVEL,
     getCardUpgradeXp
 } from './kings-journey.js';
+import { getArenaForTrophies } from './renderer-3d.js';
 
 export function attachProgressionMethods(ClashGame) {
     Object.assign(ClashGame.prototype, {
@@ -665,13 +666,23 @@ export function attachProgressionMethods(ClashGame) {
             }
         }
 
-        const arenaNum = 1 + Math.floor(this.trophies / 300);
-        const arenaNames = ['Koboldstadion', 'Knochengrube', 'Barbarenschüssel', 'P.E.K.K.A-Spielplatz', 'Zaubertal', 'Königliche Arena'];
-        const arenaTitle = arenaNames[Math.min(arenaNames.length - 1, arenaNum - 1)];
+        const arenaInfo = getArenaForTrophies(this.trophies || 0);
+        const arenaNum = arenaInfo.id;
+        const arenaTitle = arenaInfo.name;
         const arenaEl = document.getElementById('lobby-arena-name');
         if (arenaEl) arenaEl.textContent = `Arena ${arenaNum} • ${arenaTitle}`;
+        const emblemEl = document.getElementById('lobby-arena-emblem');
+        if (emblemEl) emblemEl.textContent = arenaInfo.emblem || '🏟️';
+        const miniGrass = document.getElementById('lobby-arena-mini-grass');
+        if (miniGrass && arenaInfo.theme) {
+            miniGrass.style.background = `linear-gradient(180deg, ${arenaInfo.theme.grassA} 0%, ${arenaInfo.theme.grassB} 100%)`;
+        }
+        const miniRiver = document.getElementById('lobby-arena-mini-river');
+        if (miniRiver && arenaInfo.theme && Array.isArray(arenaInfo.theme.river2d)) {
+            miniRiver.style.background = `linear-gradient(90deg, ${arenaInfo.theme.river2d[0]}, ${arenaInfo.theme.river2d[1]}, ${arenaInfo.theme.river2d[2]})`;
+        }
         const barEl = document.getElementById('lobby-trophy-bar');
-        if (barEl) barEl.style.width = `${Math.max(4, ((this.trophies % 300) / 300) * 100)}%`;
+        if (barEl) barEl.style.width = `${arenaInfo.progressPct}%`;
 
         const unclaimedTr = this.getTrophyRoadMilestones().filter(m => this.trophies >= m.trophies && !this.claimedTrophyMilestones.includes(m.trophies)).length;
         const trBadge = document.getElementById('trophy-road-badge');
@@ -721,9 +732,22 @@ export function attachProgressionMethods(ClashGame) {
             { trophies: 1200, arena: 'Arena 5 • Zaubertal', icon: '🪙', title: '4.500 Gold', type: 'gold', val: 4500 },
             { trophies: 1350, arena: 'Arena 5 • Zaubertal', icon: '💎', title: '180 Juwelen', type: 'gems', val: 180 },
             { trophies: 1500, arena: 'Arena 6 • Königliche Arena', icon: '🎁', title: 'Mega-Blitz-Truhe', type: 'chest', tier: 'mega_lightning' },
-            { trophies: 1800, arena: 'Arena 6 • Königliche Arena', icon: '🃏', title: '140x Karten-Joker', type: 'joker', val: 140 },
-            { trophies: 2100, arena: 'Arena 6 • Königliche Arena', icon: '🪙', title: '8.000 Gold', type: 'gold', val: 8000 },
-            { trophies: 2500, arena: 'Arena 6 • Königliche Arena', icon: '👑', title: 'Legendäre Königs-Truhe', type: 'chest', tier: 'legendary_king' }
+            { trophies: 1750, arena: 'Arena 6 • Königliche Arena', icon: '🃏', title: '140x Karten-Joker', type: 'joker', val: 140 },
+            { trophies: 2000, arena: 'Arena 7 • Gefrorener Gipfel ❄️', icon: '🎁', title: 'Epische Truhe', type: 'chest', tier: 'epic' },
+            { trophies: 2300, arena: 'Arena 7 • Gefrorener Gipfel ❄️', icon: '🪙', title: '7.500 Gold', type: 'gold', val: 7500 },
+            { trophies: 2600, arena: 'Arena 8 • Dschungelarena 🌴', icon: '💎', title: '220 Juwelen', type: 'gems', val: 220 },
+            { trophies: 2950, arena: 'Arena 8 • Dschungelarena 🌴', icon: '🎁', title: 'Blitz-Truhe', type: 'chest', tier: 'lightning' },
+            { trophies: 3300, arena: 'Arena 9 • Elektrotal ⚡', icon: '🃏', title: '180x Karten-Joker', type: 'joker', val: 180 },
+            { trophies: 3750, arena: 'Arena 9 • Elektrotal ⚡', icon: '🪙', title: '12.000 Gold', type: 'gold', val: 12000 },
+            { trophies: 4200, arena: 'Arena 10 • Gruselstadt 🎃', icon: '🎁', title: 'Magie-Truhe', type: 'chest', tier: 'magic' },
+            { trophies: 4600, arena: 'Arena 10 • Gruselstadt 🎃', icon: '💎', title: '300 Juwelen', type: 'gems', val: 300 },
+            { trophies: 5000, arena: 'Arena 10 • Gruselstadt 🎃', icon: '👑', title: 'Legendäre Königs-Truhe', type: 'chest', tier: 'legendary_king' },
+            { trophies: 5500, arena: 'Arena 11 • Drachentherme 🐉', icon: '🪙', title: '18.000 Gold', type: 'gold', val: 18000 },
+            { trophies: 6000, arena: 'Arena 11 • Drachentherme 🐉', icon: '🃏', title: '250x Karten-Joker', type: 'joker', val: 250 },
+            { trophies: 6500, arena: 'Arena 11 • Drachentherme 🐉', icon: '🎁', title: 'Mega-Blitz-Truhe', type: 'chest', tier: 'mega_lightning' },
+            { trophies: 7000, arena: 'Arena 12 • Legendäre Arena 🏆', icon: '💎', title: '500 Juwelen', type: 'gems', val: 500 },
+            { trophies: 7250, arena: 'Arena 12 • Legendäre Arena 🏆', icon: '🪙', title: '30.000 Gold', type: 'gold', val: 30000 },
+            { trophies: 7500, arena: 'Arena 12 • Legendäre Arena 🏆', icon: '👑', title: 'Legendäre Königs-Truhe', type: 'chest', tier: 'legendary_king' }
         ];
     },
 

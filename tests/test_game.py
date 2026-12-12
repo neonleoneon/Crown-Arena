@@ -1954,25 +1954,32 @@ class CrownArenaTests(unittest.TestCase):
         ctx, owns, page, errors, failed_local = self._open_game_page()
         try:
             res = page.evaluate("""async () => {
-                const { ARENA_THEMES } = await import('./js/renderer-3d.js');
+                const { ARENA_THEMES, getArenaForTrophies } = await import('./js/renderer-3d.js');
                 const g = window.game;
                 g.dismissLoadingScreen(true);
 
-                // 1. Verify all 6 Arena Themes switch cleanly in 3D/2D
+                // 1. Verify all 12 Arena Themes switch cleanly in 3D/2D & Trophy Road extends to 7,500
                 const themeNames = [];
                 g.trophies = 950; // Arena 4: P.E.K.K.A-Spielplatz (Lava)
                 g.startMatch();
                 const arena4Theme = g.renderer3d ? g.renderer3d.activeArenaTheme : 4;
                 if (g.renderer3d && g.renderer3d.ready) {
-                    for (let a = 1; a <= 6; a++) {
+                    for (let a = 1; a <= 12; a++) {
                         g.renderer3d.setArenaTheme(a);
                         themeNames.push(ARENA_THEMES[a].name);
                     }
                 } else {
-                    for (let a = 1; a <= 6; a++) themeNames.push(ARENA_THEMES[a].name);
+                    for (let a = 1; a <= 12; a++) themeNames.push(ARENA_THEMES[a].name);
                 }
                 g.running = false;
                 document.getElementById('lobby-screen')?.classList.remove('hidden');
+
+                g.trophies = 5600;
+                g.updateLobbyUI();
+                const dragonSpaName = document.getElementById('lobby-arena-name').textContent;
+                const arena12Info = getArenaForTrophies(7334);
+                const trMilestones = g.getTrophyRoadMilestones();
+                const maxTrTrophies = trMilestones[trMilestones.length - 1].trophies;
 
                 // 2. Daily Card Deals in Shop
                 g.switchTab('shop');
@@ -2002,6 +2009,10 @@ class CrownArenaTests(unittest.TestCase):
                     arena4Theme,
                     hasLavaArena: ARENA_THEMES[4].propType === 'lava',
                     hasCrystalArena: ARENA_THEMES[5].propType === 'crystals',
+                    hasDragonSpa: dragonSpaName.includes('Drachentherme') && ARENA_THEMES[11].propType === 'dragon_spa',
+                    arena12Id: arena12Info.id,
+                    trCount: trMilestones.length,
+                    maxTrTrophies,
                     dealCount,
                     boughtFree,
                     boughtFreeAgain,
@@ -2015,10 +2026,14 @@ class CrownArenaTests(unittest.TestCase):
                 };
             }""")
 
-            self.assertEqual(res["themeCount"], 6)
+            self.assertEqual(res["themeCount"], 12)
             self.assertEqual(res["arena4Theme"], 4)
             self.assertTrue(res["hasLavaArena"])
             self.assertTrue(res["hasCrystalArena"])
+            self.assertTrue(res["hasDragonSpa"])
+            self.assertEqual(res["arena12Id"], 12)
+            self.assertGreaterEqual(res["trCount"], 30)
+            self.assertEqual(res["maxTrTrophies"], 7500)
             self.assertEqual(res["dealCount"], 6)
             self.assertTrue(res["boughtFree"])
             self.assertFalse(res["boughtFreeAgain"])

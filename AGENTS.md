@@ -78,13 +78,14 @@
 
 ---
 
-## 4. Current Status (Last Updated: 2026-12-10 — `v1.0.43`)
+## 4. Current Status (Last Updated: 2026-12-12 — `v1.0.44`)
 - **Completed**:
-  - All core systems (`v1.0.0`–`v1.0.42`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, Admin Recovery Save Code generator, `uid`-based Leaderboards, The Log rectangular aim preview, Admin Joker/Specific Card gifting, Live Real-Player Global & 1-on-1 Direct Chat, Bottom-Edge Aim Artifact Fix, First-Hit Troop Locking, Varied Solo Bot Opponents, Authentic King's Journey + Max Lv. 16 Cards + Exact Tower Levels 1–16, and King's Journey modal stacking fix) live and verified.
-  - **Balance & Responsiveness Update (Friend Feedback)** (`v1.0.43`, `js/cards.js`, `js/battle.js`):
-    - **Mega Knight (`megaknight`)**: Buffed attack speed (`hitSpeed`) from `1.7s` to `1.2s`.
-    - **Instant Spells**: Removed the spell spawn-time delay (`pendingSpells` cooldown) so all spells execute immediately on placement again.
-    - **Goblin Barrel (`goblinbarrel`)**: Removed the post-landing deploy cooldown so all 3 Goblins spawn with `deployTimer = 0` and `cooldown = 0` (plus exact card level) and attack immediately on landing.
+  - All core systems (`v1.0.0`–`v1.0.43`, including Temu Royale rebrand, PWA icons, Self/Admin Account Deletion, Admin Recovery Save Code generator, `uid`-based Leaderboards, The Log rectangular aim preview, Admin Joker/Specific Card gifting, Live Real-Player Global & 1-on-1 Direct Chat, Bottom-Edge Aim Artifact Fix, First-Hit Troop Locking, Varied Solo Bot Opponents, Authentic King's Journey + Max Lv. 16 Cards + Exact Tower Levels 1–16, King's Journey modal stacking fix, and Mega Knight/Spells/Goblin Barrel balance) live and verified.
+  - **12 Arenas, Extended Trophy Road (up to 7,500 🏆), Rich 3D Arena Details & Clash Royale–Style Menu Redesign** (`v1.0.44`, `js/renderer-3d.js`, `js/renderer.js`, `js/progression.js`, `js/battle.js`, `styles/main.css`, `index.html`):
+    - Expanded `ARENA_THEMES` & `getArenaForTrophies()` from 6 to **12 iconic Clash Royale arenas**: added **Arena 7 Gefrorener Gipfel ❄️** (`2,000+`), **Arena 8 Dschungelarena 🌴** (`2,600+`), **Arena 9 Elektrotal ⚡** (`3,300+`), **Arena 10 Gruselstadt 🎃** (`4,200+`), **Arena 11 Drachentherme 🐉** (`5,500+`), and **Arena 12 Legendäre Arena 🏆** (`7,000+`).
+    - Extended Trophy Road (`getTrophyRoadMilestones()`) to **31 milestones up to 7,500 🏆** with scaling Gold, Gems, Jokers, and Epic/Magic/Lightning/Mega Lightning/Legendary King Chests.
+    - Enhanced 3D in-game arenas (`_buildArenaEnvironment`) with **glowing bridge lanterns**, **team-colored side wall banners**, **inlaid center lane medallions**, **12 arena-specific 3D corner props** (glacier crystal spires, Mayan totems, copper Tesla coils, jack-o'-lanterns, golden dragon-spa braziers, celestial starlight trophies), and **animated ambient arena particles** (embers, snowflakes, sparks, stardust).
+    - Redesigned Main Lobby, Arena Showcase Diorama (dynamically themed for all 12 arenas with segmented blue trophy bar), glossy crimson-and-gold Battle Action Dock, Deck Selection panel, Shop header, and Bottom Nav Bar inspired by the user's Clash Royale screenshot.
     - Verified with 23/23 automated Playwright + Node ESM syntax tests passing.
 
 ---

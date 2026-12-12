@@ -1,5 +1,5 @@
 import { GRID_W, GRID_H, RIVER_Y, BRIDGE_LEFT_X, BRIDGE_RIGHT_X } from './cards.js';
-import { ARENA_THEMES } from './renderer-3d.js';
+import { ARENA_THEMES, getArenaForTrophies } from './renderer-3d.js';
 
 export function attachRendererMethods(ClashGame) {
     Object.assign(ClashGame.prototype, {
@@ -36,8 +36,8 @@ export function attachRendererMethods(ClashGame) {
 
         const arenaW = GRID_W * ts;
         const arenaH = GRID_H * ts;
-        const arenaNum = Math.min(6, Math.max(1, 1 + Math.floor((this.trophies || 0) / 300)));
-        const theme = ARENA_THEMES[arenaNum] || ARENA_THEMES[1];
+        const arenaInfo = getArenaForTrophies(this.trophies || 0);
+        const theme = arenaInfo.theme || ARENA_THEMES[1];
 
         // 1. Themed Arena Checkerboard Floor
         for (let r = 0; r < GRID_H; r++) {
